@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>mcx-web-ide（試作）</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<h1>mcx-web-ide（試作）</h1>
+<p>FRDM-MCXA153用。ビルドも書き込みも、このブラウザーの中で行います。</p>
+<div class="row">
+  <label>スケッチ <input id="name" size="24" spellcheck="false" autocomplete="off"></label>
+  <span id="saved" class="quiet"></span>
+</div>
+<div class="row">
+  <button id="new">新規</button>
+  <label>例 <select id="examples"><option value="">選んでください</option></select></label>
+  <button id="open">フォルダーを開く</button>
+  <button id="save">フォルダーに保存</button>
+</div>
+<div class="row" id="tabs" role="tablist" aria-label="ファイル"></div>
+<div id="editor"></div>
+<div class="row">
+  <button id="build">ビルド</button>
+  <button id="write" class="primary">ビルドして書き込む</button>
+  <button id="choose">ボードを選び直す</button>
+  <span id="status" role="status"></span>
+</div>
+<div class="row" id="downloads"></div>
+<pre class="output" id="log" aria-label="ビルドの出力"></pre>
+<h2>シリアルモニター</h2>
+<div class="row">
+  <button id="connect">接続</button>
+  <label>速度 <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select></label>
+  <button id="clear">消去</button>
+  <span id="serial-status" role="status"></span>
+</div>
+<pre class="output" id="monitor" aria-label="シリアルの受信"></pre>
+<form class="row" id="send">
+  <input id="input" aria-label="送る文字" autocomplete="off">
+  <button>送信</button>
+</form>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

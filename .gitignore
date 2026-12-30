@@ -1,0 +1,9 @@
+# Fetched by tools/fetch_toolchain.py (about 98 MB)
+/web/toolchain/
+# Made by tools/make_sdk.py
+/web/sdk/
+# Made by tools/make_probe.py
+/web/probe/
+/build/
+.DS_Store
+__pycache__/

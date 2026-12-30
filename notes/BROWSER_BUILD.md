@@ -1,0 +1,78 @@
+# ブラウザーの中でのビルド（2026-12-30）
+
+FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコンパイル・リンクできた。書き込みと実機での動作は [FLASHING.md](FLASHING.md)。
+
+## 再現の手順
+
+要るもの: `python3`、`curl`、`git`、`arduino-cli`、Boards Managerで入れたツール（`arm-none-eabi-gcc` 14.2.1-1.1）、隣の`mcx-arduino-core`。
+`brotli`があれば使う（無ければgzip）。Node.jsは要らない。
+
+1. `python3 tools/fetch_toolchain.py` … npmからclangのwasm版を取り、ハッシュを確かめて`web/toolchain/`に置く
+2. `python3 tools/make_sdk.py` … コア1.0.2をタグから取り出し、gccでビルドして`web/sdk/frdm_mcxa153.pack.gz`を作る。比較用のgccの結果は`build/ref/`
+3. `python3 tools/make_probe.py` … 書き込みの部品（`probe-web`）を取り、esbuildでJavaScriptに変換して`web/probe/`に置く
+4. `python3 tools/serve.py` … http://localhost:8153/ を開き、「ビルド」を押す
+5. 比較: ブラウザーのコンソールで次を実行してから、`python3 tools/compare.py`（終了コード0なら合格）
+
+```js
+const w = new Worker('/builder.js', { type: 'module' });
+w.onmessage = async ({ data: r }) => { if (r.type === 'done') for (const [k, v] of Object.entries(r.files)) await fetch('/out/' + k, { method: 'PUT', body: v }); };
+w.postMessage({ board: 'frdm_mcxa153', name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('/examples/BlinkSerial/BlinkSerial.ino')).text() } });
+```
+
+`web/toolchain/`・`web/sdk/`・`web/probe/`・`build/`はGitに入れない。`make_sdk.py`は、コアのリポジトリの作業ツリーとブランチ、普段のArduinoの環境を変えない
+（`git archive`と、使い捨てのデータフォルダーを使う）。
+
+## しくみ
+
+- `web/sketch.js`: `.ino`（複数なら、つなげて）をC++にする（`Arduino.h`と、関数の宣言を足す）
+- `web/builder.js`: Workerの中でclangとlldを動かす。`.bin`はELFから自分で作る
+- コンパイルとリンクの引数は`make_sdk.py`がgccのビルドの記録から作り、詰め合わせの先頭に入れる。手書きの一覧は無い
+- コアはgccでビルドした`.a`・`.o`（デバッグ情報なし）。ヘッダーとnewlib nano・libstdc++・libgccはgccのもの。clangからは`stddef.h`などだけ使う
+- 同梱ライブラリ（`EEPROM` `MsTimer2` `Servo` `TimerOne` `WDT` `mcxPinState` `mcxRCServo` `mcxTicker`）も、先にgccでコンパイルして
+  詰め合わせに入れる。スケッチが読んだヘッダーをclangに書き出させ（`-MD`）、使ったライブラリだけをリンクする。
+  `MCXEthernet`はN947用なので入れていない（`--skip-libraries`）
+- 例は`frdm_mcxa153.examples.json.gz`に入る（106本、143KB）。名前が別ボード用のものと、詰め合わせに無いヘッダーを使うものは除く
+- パッケージ付属のライブラリ（micro:bitのCortex-M4用、35MB）は読み込まない
+
+## 確かめたこと
+
+環境: MacBook（M1 Pro）、Claudeアプリの内蔵ブラウザー（Chromium 156）、手元のサーバー。
+
+- `microbit-clang-wasm` 21.11.0-alpha.1の中身: ハッシュはnpmの登録値と一致。外部への通信は、同じ場所のwasmとtarの読み込みだけ。
+  LLVMはApache-2.0（LLVM例外つき）、JavaScriptはISC
+- Cortex-M33・FPUなし・`nodsp`のコードを出せる: ELFの属性がgccと同じ。`short * short + int`は`mla`、floatの掛け算は`__aeabi_fmul`になる
+- 時間: 2回目以降は約0.5秒（コンパイル0.47、リンク0.01）。ページを開いて最初は約1.2秒（通信の時間はほぼ0の条件）
+- ダウンロード（最初だけ）: brotliで17.8MB、gzipで22.5MB。内訳は、コンパイラーが14.8MB（gzipなら19.4MB）、SDKの詰め合わせが3.0MB
+- Lチカ＋シリアル出力（`BlinkSerial`）をgccと比べた結果:
+
+| | gcc | ブラウザー |
+|---|---|---|
+| `.text` | 40440 | 40388 |
+| `.data` / `.bss` | 504 / 3304 | 504 / 3304 |
+| `.ARM.exidx` | 8 | 16 |
+| `.bin` | 40952 | 40908 |
+
+  ベクターテーブル（91語）は、指しているシンボルが全部同じ。起動時のコピー表も各セクションと合う。シンボルの過不足は無い
+- 1.0.2の例のうち、ライブラリを使わない1ファイルのもの84本: 79本がビルドでき、5本は別ボード用でgccでも失敗。成否は84本ともgccと一致。
+  `.bin`の大きさの差は-368〜+2328バイト（中央値-12）
+- 例の一覧に出る106本（ライブラリを使う30本と、複数ファイルの2本を含む）: 全部ビルドでき、gccでも全部成功。使うライブラリの判定も106本ともarduino-cliと同じ。
+  `.bin`の大きさの差は-368〜+4736バイト（中央値-8）。実機で動かしたのは`BlinkSerial`と、`mcxTicker`の`Blink`（ユーザーの確認）だけ
+- `.c`と`.cpp`と複数の`.ino`が混ざったスケッチをビルドできる。2つ目以降のファイルのエラーも、そのファイルの行番号で出る
+- `.ino`の変換は、arduino-cliと82本を比べて72本が同じ。10本は`#if`のあるスケッチで、宣言の数か位置が違う（下の制限。ビルドの成否は同じ）
+- ふつうのChrome（159、同じMac）でもビルドできる。その`.elf`を書いたボードの中身は、内蔵ブラウザーで作った`.bin`と全バイト同じ
+- 文法エラーと未定義の関数は、終了コード1と行番号つきのメッセージになる
+
+## まだのこと
+
+- 同梱でないライブラリ（`P3T1755`、`Ethernet`など）を足すこと。スケッチの中の`src/`フォルダー
+- Edge、Windows、遅い回線や非力なPCでの動作と時間。使うメモリーの量
+- 最適化（-Os）とEEPROMなしのメニュー。いまは既定（-O2、EEPROMあり）だけ
+- `.ino`の変換の制限: `#if`で外れた側の関数にも宣言を出す。引数の既定値がある関数とテンプレートには宣言を出さない
+- 公開するときのライセンスの整理。libgcc・libstdc++（GPLv3、Runtime Library Exceptionつき）をそのまま配ることになる
+
+## 分かったこと
+
+- `-specs=nano.specs`のgccは`include/newlib-nano`を最初に読む。`clang_trial/clang_wrapper.py`にはこれが無い。今回は入れた
+- `__UINT32_TYPE__`などは、`-U`してから`-D`しないと警告が4つ出る
+- このパッケージの`objcopy`は、出力ファイルを書けない（`Function not implemented`）
+- alpha.2・alpha.3も出ている（未確認）
