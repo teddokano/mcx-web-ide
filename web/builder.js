@@ -1,6 +1,7 @@
 // The build, in a worker so that the page stays responsive: the sketch goes through clang and is
 // linked by lld with the core that gcc has built.
 import { load } from './assets.js';
+import { isSource } from './kinds.js';
 import { folderOf, priority } from './library.js';
 import { get, put } from './library-store.js';
 import { inoToCpp } from './sketch.js';
@@ -79,7 +80,7 @@ let sdk = null; // the pack that is unpacked in it
 
 async function startTools() {
   // The number: raised when fetch_toolchain.py changes the file, which browsers keep for a year
-  const { createSession, setAssetLoader } = await import(new URL('bundle.js?2', TOOLCHAIN));
+  const { createSession, setAssetLoader } = await import(new URL('bundle.js?3', TOOLCHAIN));
   // Its libraries are for the micro:bit's Cortex-M4: 35 MB that need not be fetched. An empty tar
   setAssetLoader((name) => (name === 'llvm-resources.tar' ? new Uint8Array(1024) : download(`toolchain/${name}`)));
   const session = createSession();
@@ -137,7 +138,7 @@ async function librariesRead(session, depFiles) {
   const read = { bundled: new Set(), added: new Set() };
   for (const f of depFiles) {
     const text = decoder.decode(await session.readFile(f));
-    for (const m of text.matchAll(/(\/core)?\/libraries\/([^/]+)\//g)) read[m[1] ? 'bundled' : 'added'].add(m[2]);
+    for (const m of text.matchAll(/(?<!\S)(\/core)?\/libraries\/([^/]+)\//g)) read[m[1] ? 'bundled' : 'added'].add(m[2]);
   }
   return read;
 }
@@ -165,6 +166,13 @@ async function mountLibraries(session, keys) {
     mounted = keys.join('\n');
   }
   return libraries;
+}
+
+/** src/../a.h is a.h */
+function direct(path) {
+  let old;
+  do { old = path; path = path.replace(/(^|\/)\.\//, '$1').replace(/(^|\/)(?!\.\.\/)[^/]+\/\.\.\//, '$1'); } while (path !== old);
+  return path;
 }
 
 /**
@@ -217,7 +225,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   const cppText = inoToCpp([main, ...inos].map((f) => [f, files[f]]));
   await session.writeFile(`${dir}/${main}.cpp`, cppText);
   for (const [f, text] of Object.entries(files)) await session.writeFile(`${dir}/${f}`, text);
-  const sources = [`${main}.cpp`, ...Object.keys(files).filter((f) => /\.(cpp|c)$/.test(f)).sort()];
+  const sources = [`${main}.cpp`, ...Object.keys(files).filter(isSource).sort()];
 
   const result = { type: 'done', step: 'compile', code: 0, files: {}, times, libraries: [] };
   const elf = `${dir}/${main}.elf`;
@@ -314,7 +322,8 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     result.files[`${main}.bin`] = flashImage(result.files[`${main}.elf`]);
   }
   times.total = elapsed(total);
-  result.log = log.replaceAll(`/${dir}/`, '').replace(/(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'));
+  result.log = log.replaceAll(`/${dir}/`, '').replace(/(?<![\w.-])(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'))
+    .replace(/^((?:In file included from |\s+from )?)([\w./-]+)(?=:\d+)/gm, (_, before, path) => before + direct(path));
   return result;
 }
 

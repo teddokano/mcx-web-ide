@@ -4,8 +4,9 @@ import { LIBRARY_LIST } from './config.js';
 import { ExampleList, FIRST_SKETCH, firstSketch } from './examples.js';
 import { characterAt, explain } from './explain.js';
 import { FindBar } from './find.js';
-import { NAME, SOURCE, openSketch, readFolder, saveSketch } from './files.js';
+import { NAME, openSketch, readFolder, saveSketch } from './files.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
+import { PLACE, SOURCE } from './kinds.js';
 import { fit, isOpen, onPanel, openPanel } from './classic-layout.js';
 import { compareVersions, folderOf } from './library.js';
 import { coreOf, librariesOf, optionsOf, withCore, withLibraries, withOptions } from './project.js';
@@ -144,7 +145,7 @@ function show(file) {
 }
 
 function addFile() {
-  const file = prompt('ファイルの名前（.ino、.h、.hpp、.cpp、.c）')?.trim();
+  const file = prompt('ファイルの名前（.ino、.h、.cppなど）')?.trim();
   if (!file) return;
   if (!SOURCE.test(file)) say(`使えない名前です: ${file}`);
   else if (Object.keys(sketch.files).some((f) => f.toLowerCase() === file.toLowerCase())) say(`同じ名前のファイルがあります: ${file}`);
@@ -605,7 +606,7 @@ const HINTS = [
   { when: /error: .*EEPROM is set to None/, menu: 'eeprom', value: 'on', text: '→ 設定の「EEPROM」を「あり」にする' },
 ];
 
-const MESSAGE = /^([\w.-]+):(\d+):(\d+): (?:fatal )?(error|warning): /;
+const MESSAGE = new RegExp(`^(${PLACE}):(\\d+):(\\d+): (?:fatal )?(error|warning): `);
 
 /**
  * Shows the tools' output; a message about a line of the sketch leads to it.

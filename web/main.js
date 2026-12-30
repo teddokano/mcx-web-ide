@@ -7,11 +7,12 @@ import { BOARD_ID, MENUS, coreInfo, newest, versions } from './cores.js';
 import { Editor } from './editor.js';
 import { ExampleList } from './examples.js';
 import { characterAt, explain, repair } from './explain.js';
-import { NAME, SOURCE, openSketch, saveSketch } from './files.js';
+import { LETTERS, NAME, openSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
 import { FindBar } from './find.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
 import { format } from './format.js';
 import { inOwnWindow, key, mac, pressed } from './keys.js';
+import { PLACE, isC, isCode } from './kinds.js';
 import { EMPTY, LESSONS, lessonFiles } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
@@ -58,9 +59,15 @@ function keep() {
 // ---- the program and its files
 
 const mainFile = () => `${program.name}.ino`;
-const bareCode = () => Object.values(program.files).map(bare).join('\n');
+const codeFiles = () => Object.keys(program.files).filter(isCode);
+const bareCode = () => codeFiles().map((f) => bare(program.files[f])).join('\n');
 /** What a build depends on: the same key gives the same result */
-const keyOf = (p) => JSON.stringify([p.core, p.options, p.name, p.files, p.libraries.map((l) => l.key)]);
+const keyOf = (p) => {
+  const all = Object.entries(p.files);
+  const code = all.filter(([f]) => isCode(f));
+  const files = Object.fromEntries(all.filter(([f]) => isCode(f) || code.some(([, text]) => text.includes(f.split('/').at(-1))))); // #include "table.txt"
+  return JSON.stringify([p.core, p.options, p.name, files, p.libraries.map((l) => l.key)]);
+};
 
 function edited() {
   if (!program.kept) {
@@ -109,6 +116,7 @@ function addEditor(file) {
   editors[file] = new Editor({
     value: program.files[file],
     label: file,
+    plain: !isCode(file),
     onInput(text) { program.files[file] = text; edited(); find.refresh(); },
     onCursor: () => { showMeaning(); showCursor(); showMistakeWhenLeft(); },
   });
@@ -121,6 +129,7 @@ function showFile(file) {
   const files = Object.keys(program.files);
   for (const f of files) editors[f].element.hidden = f !== file;
   $('tabs').hidden = files.length < 2 && !view.tabs;
+  $('menu-tidy').disabled = $('bar-tidy').disabled = !isC(file);
   $('tabs').replaceChildren(...files.map((f) => {
     const tab = button(f, () => showFile(f));
     tab.setAttribute('role', 'tab');
@@ -134,6 +143,8 @@ function showFile(file) {
     edited();
     note(`${file}を外しました。`);
   })]), ...(view.tabs ? [Object.assign(button('＋', addFile), { title: 'ファイルを足す', ariaLabel: 'ファイルを足す' })] : []));
+  const tab = $('tabs').querySelector('[aria-selected=true]');
+  $('tabs').scrollTop = tab.offsetTop - $('tabs').offsetTop - ($('tabs').clientHeight - tab.offsetHeight) / 2;
   find.refresh();
   showMeaning();
   showCursor();
@@ -153,6 +164,7 @@ $('search').onclick = $('bar-search').onclick = () => { $('menu').hidePopover();
 /** Puts the file in sight in order */
 async function tidy() {
   $('menu').hidePopover();
+  if (!isC(shown)) { note(`${shown}は、整形できる種類のファイルではありません。`); return; }
   const editor = editors[shown];
   const loading = setTimeout(() => note('整形の道具を読み込んでいます…', 60), 400);
   try {
@@ -189,18 +201,52 @@ function renamed(p, name) {
   return { ...p, name, files: { [`${name}.ino`]: text, ...rest } };
 }
 
-function addFile() {
+/**
+ * Asks for a name, and says there what is wrong with it until it is a good one
+ * @param {{ title: string, label: string, hint: string, does: string, name?: string, wrong: (name: string) => string }} about does: the button
+ * @returns {Promise<string | null>} null: never mind
+ */
+function askName({ title, label, hint, does, name = '', wrong }) {
+  const dialog = $('name');
+  const form = dialog.querySelector('form');
+  const text = $('name-text');
+  const say = (what) => { $('name-wrong').textContent = what; text.setAttribute('aria-invalid', Boolean(what)); };
+  $('name-title').textContent = title;
+  form.querySelector('label').textContent = label;
+  form.querySelector('button').textContent = does;
+  $('name-hint').textContent = hint;
+  text.value = name;
+  say('');
+  text.oninput = () => say('');
+  return new Promise((done) => {
+    let good = null;
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const what = wrong(text.value.trim());
+      if (what) { say(what); text.focus(); return; }
+      good = text.value.trim();
+      dialog.close();
+    };
+    dialog.onclose = () => done(good);
+    dialog.showModal();
+    text.select();
+  });
+}
+
+async function addFile() {
   $('menu').hidePopover();
-  const file = prompt('ファイルの名前（.ino、.h、.cpp など）')?.trim();
-  if (!file) return;
-  if (!SOURCE.test(file)) note(`使えない名前です: ${file}`);
-  else if (Object.keys(program.files).some((f) => f.toLowerCase() === file.toLowerCase())) note(`同じ名前のファイルがあります: ${file}`);
-  else {
-    program.files[file] = '';
-    addEditor(file);
-    showFile(file);
-    edited();
-  }
+  const answer = await askName({
+    title: 'ファイルを足す', label: 'ファイルの名前', does: '足す',
+    hint: say('例: sensor.h、memo.txt（種類を付けないと、.inoになります）', '例: sensor.h、src/filter.cpp、memo.txt（種類を付けないと、.inoになります）'),
+    wrong: (name) => wrongFile(withKind(name), Object.keys(program.files)),
+  });
+  if (!answer) return;
+  const file = withKind(answer);
+  program.files[file] = '';
+  addEditor(file);
+  showFile(file);
+  edited();
+  editors[file].select(0, 0);
 }
 $('add-file').onclick = addFile;
 
@@ -209,7 +255,7 @@ $('add-file').onclick = addFile;
 const board = new BoardView($('board'), ({ names }) => {
   // From the label to the code: the next place that has one of the names
   const pattern = new RegExp(`\\b(?:${names.join('|')})\\b`, 'g');
-  const file = [shown, ...Object.keys(program.files)].find((f) => bare(program.files[f]).search(pattern) >= 0);
+  const file = [shown, ...codeFiles()].find((f) => isCode(f) && bare(program.files[f]).search(pattern) >= 0);
   if (!file) return;
   if (file !== shown) showFile(file);
   const places = [...bare(program.files[file]).matchAll(pattern)].map((m) => [m.index, m.index + m[0].length]);
@@ -224,7 +270,7 @@ function showMeaning() {
   const editor = editors[shown];
   if (!editor) return;
   touched ||= editor.element.contains(document.activeElement);
-  const found = touched ? wordsFor(editor.value, editor.selection[1]) : null;
+  const found = touched && isCode(shown) ? wordsFor(editor.value, editor.selection[1]) : null;
   $('meaning').classList.toggle('idle', !found);
   $('meaning').firstElementChild.textContent = found?.code ?? '';
   $('meaning').lastElementChild.textContent = found ? found.says : touched ? '' : 'コードの気になる所を押すと、ここに意味が出ます';
@@ -280,7 +326,8 @@ function build() {
   return result;
 }
 
-const MESSAGE = /^([\w.-]+):(\d+):(\d+): (?:fatal )?error: (.*)$/m;
+const MESSAGE = new RegExp(`^(${PLACE}):(\\d+):(\\d+): (?:fatal )?error: (.*)$`, 'm');
+const POINTER = new RegExp(`^(${PLACE}:\\d+:\\d+: (?:fatal )?(?:error|warning|note): .*)$`, 'm');
 
 /** What is wrong, when it is no place in the code. setting: the one that may help: [menu, value, what to say of it] */
 function troubleIn(log, step) {
@@ -301,7 +348,7 @@ function troubleIn(log, step) {
 function mistakeIn({ log, code, step }) {
   if (code === 0) return null;
   const m = MESSAGE.exec(log);
-  const header = /fatal error: '([\w./-]+)' file not found/.exec(log)?.[1];
+  const header = /fatal error: '(?!\.|src\/)([\w./-]+)' file not found/.exec(log)?.[1];
   if (!m || !(m[1] in program.files)) return { log, header, ...(header ? null : troubleIn(log, step)) ?? { says: explain(/^.*error: .*$/m.exec(log)?.[0] ?? log, log) } };
   const [message, file] = m;
   const lines = program.files[file].split('\n');
@@ -425,7 +472,7 @@ function showLog(text) {
   $('log-box').hidden = !text;
   if (text === logShown) return;
   logShown = text;
-  $('log').replaceChildren(...text.split(/^([\w.-]+:\d+:\d+: (?:fatal )?(?:error|warning|note): .*)$/m).map((piece, i) => {
+  $('log').replaceChildren(...text.split(POINTER).map((piece, i) => {
     const [, file, line, column] = i % 2 ? /^([^:]+):(\d+):(\d+)/.exec(piece) : [];
     if (!(file in program.files)) return piece;
     const link = button(piece, () => {
@@ -491,7 +538,7 @@ const USB_PLACE = 'USB端子を上にして右側の、「MCU-Link」とある�
 /** The next change to try in a lesson, or the next lesson */
 function takeAdvice() {
   const lesson = LESSONS[program.from];
-  const text = Object.values(program.files).join('\n');
+  const text = codeFiles().map((f) => program.files[f]).join('\n');
   const done = (t) => t.done(bareCode(), text);
   advice = lesson?.tries.find((t) => !done(t))?.say ?? null;
   // Changed in some other way, it does what only its author knows
@@ -934,6 +981,7 @@ function card(files, title, about, onclick) {
 }
 
 async function showShelf() {
+  $('open-wrong').textContent = '';
   const mine = programs.list();
   $('mine').hidden = !mine.length;
   $('none').hidden = mine.length > 0 || !$('first-examples').hidden;
@@ -1024,16 +1072,18 @@ $('menu').onbeforetoggle = () => {
 // ---- to and from the computer, and links
 
 $('open-folder').onclick = async () => {
+  $('open-wrong').textContent = '';
   try {
     const opened = await openSketch();
-    const { name, files, project, projectFile, folder } = opened;
+    const { name, files, project, projectFile, folder, left } = opened;
     openProgram(programs.make({
       title: programs.freeTitle(name), name, files, project, projectFile, folder, kept: true, core: coreOf(project, BOARD_ID),
       options: Object.fromEntries(Object.entries(optionsOf(project, BOARD_ID)).filter(([menu]) => menu in MENUS)),
       libraries: await readLibraries(opened),
     }));
+    if (left.length) note(`読まなかったファイル: ${left.slice(0, 5).join('、')}${left.length > 5 ? `、ほか${left.length - 5}個` : ''}（大きすぎるか、使えない文字が名前にあるか、文字コードがUTF-8ではありません。フォルダーには、そのまま残ります）`, 30);
   } catch (error) {
-    if (!cancelled(error)) { $('shelf').close(); note(error.message, 20); }
+    if (!cancelled(error)) $('open-wrong').textContent = error.message;
   }
 };
 
@@ -1041,9 +1091,10 @@ $('save').onclick = $('bar-save').onclick = async () => {
   $('menu').hidePopover();
   let saving = program;
   if (!saving.folder) {
-    const name = NAME.test(program.title) ? program.title : prompt('フォルダーの名前（英数字と _ - . だけ）', program.name)?.trim();
+    const name = NAME.test(program.title) ? program.title : await askName({
+      title: say('パソコンに保存', 'フォルダーに保存'), label: '作るフォルダーの名前', does: '置き場所を選ぶ', hint: `使える文字: ${LETTERS}`, name: program.name, wrong: wrongName,
+    });
     if (!name) return;
-    if (!NAME.test(name)) { note(`使えない名前です: ${name}`); return; }
     if (name !== program.name) { saving = renamed(program, name); openProgram(saving); saving = program; }
   }
   const { core, options, libraries: added, projectFile } = saving;

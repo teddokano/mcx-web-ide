@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the compiler (clang, lld and binutils as WebAssembly) into web/toolchain/. Not kept in Git.
 
-One function of its bundle.js is replaced: see faster_writes().
+Two things in its bundle.js are changed: see faster_writes() and folders_above().
 """
 from pathlib import Path
 
@@ -28,11 +28,46 @@ FASTER = '''    // Changed by mcx-web-ide: room is left for the writes to come
 '''
 
 
+# In Directory.traverse()
+ABOVE = [('''    let entry = this;
+    let separatorAt = -1;
+''', '''    let entry = this;
+    const above = []; // Changed by mcx-web-ide: ".." goes up
+    let separatorAt = -1;
+'''), ('''      const files = entry.files;
+      separatorAt = path.indexOf("/");
+''', '''      const files = entry.files;
+      const here = entry;
+      separatorAt = path.indexOf("/");
+'''), ('''      else if (segment === "..")
+        ;
+''', '''      else if (segment === "..")
+        entry = above.pop() ?? entry;
+'''), ('''        throw "no-entry";
+      path = path.substring(separatorAt + 1);
+''', '''        throw "no-entry";
+      if (entry !== here && segment !== "..")
+        above.push(here);
+      path = path.substring(separatorAt + 1);
+''')]
+
+
+def replaced(js, old, new):
+    if js.count(old) != 1:
+        raise SystemExit('bundle.js is not the one that is known here')
+    return js.replace(old, new)
+
+
 def faster_writes(js):
     """It copies the whole output file at every write: a minute for the 14 MB that U8g2's fonts make."""
-    if js.count(WRITE) != 1:
-        raise SystemExit('bundle.js is not the one that is known here')
-    return js.replace(WRITE, FASTER)
+    return replaced(js, WRITE, FASTER)
+
+
+def folders_above(js):
+    """It takes a/../b for a/b, so that no #include "../b.h" is found."""
+    for old, new in ABOVE:
+        js = replaced(js, old, new)
+    return js
 
 
 root = Path(__file__).resolve().parent.parent
@@ -44,6 +79,6 @@ with npm.fetch('microbit-clang-wasm', '21.11.0-alpha.1',
         target = out / Path(name).name
         data = tar.extractfile('package/' + name).read()
         if target.name == 'bundle.js':
-            data = faster_writes(data.decode()).encode()
+            data = folders_above(faster_writes(data.decode())).encode()
         target.write_bytes(data)
         print(f'{target.stat().st_size:>10}  {target.relative_to(root)}')

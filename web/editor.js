@@ -34,9 +34,11 @@ export class Editor {
   #marks = new Set();
   #leaving = false;
   #notes = [];
+  #plain;
 
-  /** @param {(at: number) => void} [job.onCursor] when the cursor has moved */
-  constructor({ value, label, onInput, onCursor }) {
+  /** @param {(at: number) => void} [job.onCursor] when the cursor has moved @param {boolean} [job.plain] it is no code */
+  constructor({ value, label, onInput, onCursor, plain = false }) {
+    this.#plain = plain;
     this.element = document.createElement('div');
     this.element.className = 'editor';
     this.element.innerHTML = '<div class="gutter" aria-hidden="true"></div><div class="code"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>';
@@ -196,7 +198,7 @@ export class Editor {
   #draw() {
     this.showNotes([]);
     // The added newline: a last empty line has no height of its own
-    this.#paint.innerHTML = highlight(this.value) + '\n';
+    this.#paint.innerHTML = (this.#plain ? escape : highlight)(this.value) + '\n';
     const lines = this.value.split('\n').length;
     let html = '';
     for (let i = 1; i <= lines; i++) html += this.#marks.has(i) ? `<div class="marked">${i}</div>` : `<div>${i}</div>`;
@@ -244,7 +246,7 @@ export class Editor {
 
   #key(e) {
     if (e.isComposing) return;
-    if (e.key === '/' && (e.metaKey || e.ctrlKey) && !e.altKey) { e.preventDefault(); this.#toggleComment(); return; }
+    if (e.key === '/' && (e.metaKey || e.ctrlKey) && !e.altKey && !this.#plain) { e.preventDefault(); this.#toggleComment(); return; }
     const { selectionStart: start, selectionEnd: end } = this.#text;
     const text = this.value;
     if (e.key === 'Escape') {

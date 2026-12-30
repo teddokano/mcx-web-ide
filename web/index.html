@@ -109,6 +109,7 @@
 </aside>
 <dialog id="shelf" aria-labelledby="shelf-title">
   <header><h2 id="shelf-title">開く</h2><button id="new" data-usual="新規">新しく作る</button><button id="open-folder">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
+  <p id="open-wrong" class="wrong" role="alert"></p>
   <section id="mine"><h3 data-usual="保存してあるスケッチ">作ったもの</h3><div class="cards"></div></section>
   <p id="none" class="quiet" hidden>保存してあるスケッチは、まだありません。</p>
   <section id="first-examples"><h3><span data-usual="例">お手本</span> <small>ボードだけで試せます</small></h3><div class="cards" id="lessons"></div>
@@ -158,6 +159,16 @@
       <li>ボードのRESETを押すと、プログラムが動きます。終わったら、そのタブを閉じます。開いている間は、このページから動かせません。</li>
     </ol>
   </details>
+</dialog>
+<dialog id="name" aria-labelledby="name-title">
+  <header><h2 id="name-title"></h2><button class="close" aria-label="閉じる">×</button></header>
+  <form novalidate>
+    <label for="name-text"></label>
+    <input id="name-text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="name-hint name-wrong" autofocus>
+    <button></button>
+    <p id="name-hint" class="quiet"></p>
+    <p id="name-wrong" class="wrong" role="alert"></p>
+  </form>
 </dialog>
 <dialog id="view" aria-labelledby="view-title">
   <header><h2 id="view-title">画面の種類と文字</h2><button class="close" aria-label="閉じる">×</button></header>

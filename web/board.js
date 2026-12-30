@@ -2,6 +2,8 @@
 // from the figures of mcx-arduino-core (fritzing/, MIT), measured there from a photo to about 1 mm.
 // The USB connectors are at the top.
 
+import { isCode } from './kinds.js';
+
 const SVG = 'http://www.w3.org/2000/svg';
 export const WIDTH = 53.34;
 export const HEIGHT = 88.9;
@@ -47,7 +49,7 @@ export const forPin = (name) => /pin(?:_?\d+)?$/i.test(name);
  * @returns {{ id: string, at: [number, number], label: string, names: string[], colours?: string[] }[]} names: as they are in the code
  */
 export function partsIn(files) {
-  const code = Object.values(files).map(bare).join('\n');
+  const code = Object.keys(files).filter(isCode).map((f) => bare(files[f])).join('\n');
   const given = givenNames(code);
   const words = new Set(code.replace(/^[ \t]*#[ \t]*include.*$/gm, '').match(/[A-Za-z_]\w*/g)); // <Wire.h> uses no pins
   const parts = [];

@@ -1,12 +1,13 @@
 // A library as Arduino defines it: which of its files count, how they are laid out, and which
 // library a header is taken from when two have it.
 
+import { SOURCE as SKETCH_FILE, isCode } from './kinds.js';
+
 const TEXT = new TextDecoder();
 const ASIDE = /^(examples?|extras?|docs?|tests?|images?|\..*)$/i; // folders at the top that are no code
 const NOT_CODE = /\.(png|jpe?g|gif|bmp|svg|ico|pdf|zip|gz|docx?|xlsx?|mp[34]|wav|ttf|otf|stl|step|sch|brd|kicad_\w+|a|o|elf|hex|bin|exe)$/i;
 const SOURCE = /\.(c|cpp|cc|cxx|S)$/;
 const HEADER = /\.(h|hpp|hh|hxx)$/;
-const SKETCH_FILE = /\.(ino|h|hpp|cpp|c)$/;
 
 /** The folder it gets in the build and in a sketch's folder */
 export const folderOf = (name) => name.replace(/[^\w.-]+/g, '_').replace(/^\.+/, '_');
@@ -36,8 +37,11 @@ export function makeLibrary(entries, fallback = null) {
     const rel = path.slice(base.length);
     const dirs = rel.split('/').slice(0, -1);
     if (/^examples?$/i.test(dirs[0] ?? '')) {
-      const name = dirs.at(-1);
-      if (dirs.length > 1 && SKETCH_FILE.test(rel)) (examples[name] ??= {})[rel.split('/').at(-1)] = TEXT.decode(entries.get(path));
+      // The sketch's folder, or for what is in its src the one that has it
+      const src = dirs.findIndex((d, i) => d === 'src' && entries.has(`${base}${dirs.slice(0, i).join('/')}/${dirs[i - 1]}.ino`));
+      const depth = src < 0 ? dirs.length : src;
+      const file = rel.split('/').slice(depth).join('/');
+      if (depth > 1 && isCode(rel) && (src < 0 || SKETCH_FILE.test(file))) (examples[dirs[depth - 1]] ??= {})[file] = TEXT.decode(entries.get(path));
     } else if (!(dirs.length && ASIDE.test(dirs[0])) && !NOT_CODE.test(rel)) files[rel] = entries.get(path);
   }
   for (const [name, sketch] of Object.entries(examples)) if (!(`${name}.ino` in sketch)) delete examples[name];

@@ -1,5 +1,6 @@
 // A sketch in a link: compressed, after the #, which browsers do not send to the server
-import { NAME, SOURCE } from './files.js';
+import { NAME } from './files.js';
+import { SOURCE } from './kinds.js';
 
 const MARK = '#sketch=';
 const LIMIT = 2 << 20; // bytes of a sketch, unpacked

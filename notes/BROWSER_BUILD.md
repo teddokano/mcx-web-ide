@@ -8,7 +8,7 @@ FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコン
 `brotli`があれば使う（無ければgzip）。Node.jsは要らない。
 
 1. `python3 tools/fetch_toolchain.py` … npmからclangのwasm版を取り、ハッシュを確かめて`web/toolchain/`に置く。
-   `bundle.js`の書き込みの部分だけは、速いものに置き換える（下の「分かったこと」）
+   `bundle.js`は2か所だけ置き換える: 書き込みの速さと、`..`の扱い（下の「分かったこと」）
 2. `python3 tools/make_sdk.py` … コア1.0.2をタグから取り出し、gccでビルドして`web/sdk/frdm_mcxa153/1.0.2.pack.gz`を作る。比較用のgccの結果は`build/ref/1.0.2/`。
    ほかの版は`--tag 1.0.1`のように指定する（[CORE_VERSIONS.md](CORE_VERSIONS.md)）
 3. `python3 tools/make_probe.py` … 書き込みの部品（`probe-web`）を取り、esbuildでJavaScriptに変換して`web/probe/`に置く
@@ -91,6 +91,9 @@ w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files
 - このパッケージの`objcopy`は、出力ファイルを書けない（`Function not implemented`）
 - このパッケージの`bundle.js`は、書き込むたびに出力全体をコピーし直すので、大きい出力ほど急に遅くなる。
   U8g2のフォント（出力14MB）で58秒。置き換えたあとは、U8g2全体（134ファイル）で9秒
+- このパッケージのファイル置き場は、パスの中の`..`を無視する（`a/../b.h`を`a/b.h`として探す）ので、`#include "../b.h"`が見つからなかった。
+  スケッチの`src`フォルダーを試していて気づき、1つ上へ進むように置き換えた（2026-12-31）。ライブラリの中の`../`も同じ。
+  コアの例106本の`.bin`は、置き換える前と同じ
 - gccは`__cxa_pure_virtual`への参照を弱いシンボルで出すが、clangは普通のシンボルで出す。`provide.ld`で0を与えて同じにした
 - 波かっこの中で値が狭まる変換は、gccでは警告、clangではエラー。`-Wno-c++11-narrowing`で通す
 - alpha.2・alpha.3も出ている（未確認）
