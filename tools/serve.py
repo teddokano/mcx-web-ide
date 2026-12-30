@@ -4,6 +4,8 @@
 Sends the large files compressed (brotli if tools/serve.py has made it, else gzip), as a static
 host would, so that the browser reports realistic transfer sizes. PUT /out/<name> saves a build
 result to build/out/, for tools/compare.py.
+
+    tools/serve.py [port] [folder]        another folder (build/site) is sent as it is
 """
 import gzip
 import re
@@ -38,7 +40,7 @@ def compressed(path):
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = Path(self.translate_path(self.path))
-        if path.suffix not in ('.wasm', '.js') or not path.is_file():
+        if folder != root / 'web' or path.suffix not in ('.wasm', '.js') or not path.is_file():
             return super().do_GET()
         out, encoding = compressed(path)
         body = out.read_bytes()
@@ -66,5 +68,6 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8153
+folder = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root / 'web'
 print(f'http://localhost:{port}/', flush=True)
-ThreadingHTTPServer(('127.0.0.1', port), partial(Handler, directory=root / 'web')).serve_forever()
+ThreadingHTTPServer(('127.0.0.1', port), partial(Handler, directory=folder)).serve_forever()

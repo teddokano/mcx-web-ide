@@ -1,0 +1,65 @@
+// A sketch in a link: compressed, after the #, which browsers do not send to the server
+import { NAME, SOURCE } from './files.js';
+
+const MARK = '#sketch=';
+const LIMIT = 2 << 20; // bytes of a sketch, unpacked
+
+const through = (bytes, stream) => new Response(new Blob([bytes]).stream().pipeThrough(stream));
+
+/** @returns {Promise<string>} the page's address with the sketch in it. Libraries from a .zip cannot go along */
+export async function linkTo({ name, files, core, options, libraries }) {
+  const listed = libraries.filter((l) => !l.dir).map(({ name, version, dependency }) => ({ name, version, dependency }));
+  const text = JSON.stringify({ name, files, core, options, libraries: listed });
+  const packed = await through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')).bytes();
+  let binary = '';
+  for (const byte of packed) binary += String.fromCharCode(byte);
+  const page = new URL(location.href);
+  page.hash = '';
+  page.search = '';
+  return `${page.href.replace(/#$/, '')}${MARK}${btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')}`;
+}
+
+async function unpack(packed) {
+  const reader = through(packed, new DecompressionStream('deflate-raw')).body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let text = '';
+  let size = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.length;
+    if (size > LIMIT) { reader.cancel(); throw new Error('大きすぎます'); }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+const isText = (v, limit = 200) => typeof v === 'string' && v.length > 0 && v.length <= limit;
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/** Whatever somebody has put in a link: only what a sketch can be is taken from it */
+function checked({ name, files, core = null, options = {}, libraries = [] }) {
+  if (!isText(name) || !NAME.test(name) || !isPlain(files)) throw new Error('スケッチではありません');
+  const main = `${name}.ino`;
+  const kept = Object.entries(files).filter(([f, text]) => SOURCE.test(f) && typeof text === 'string');
+  if (kept.length !== Object.keys(files).length || !kept.some(([f]) => f === main)) throw new Error('スケッチではありません');
+  if (core !== null && !(isText(core) && /^\d+\.\d+\.\d+[\w.+-]*$/.test(core))) throw new Error('コアの版が読めません');
+  if (!isPlain(options) || !Object.entries(options).every(([k, v]) => /^\w+$/.test(k) && isText(v) && /^\w+$/.test(v))) throw new Error('設定が読めません');
+  if (!Array.isArray(libraries) || !libraries.every((l) => isPlain(l) && isText(l.name) && isText(l.version) && !/[\r\n():"'#]/.test(l.name + l.version))) throw new Error('ライブラリが読めません');
+  return {
+    name, files: Object.fromEntries(kept), core, options: { ...options },
+    libraries: libraries.map((l) => ({ name: l.name, version: l.version, key: `${l.name}@${l.version}`, ...(l.dependency ? { dependency: true } : {}) })),
+  };
+}
+
+/** @returns {Promise<object | null>} the sketch in the page's address, or null when there is none */
+export async function sketchInLink() {
+  if (!location.hash.startsWith(MARK)) return null;
+  const code = location.hash.slice(MARK.length);
+  history.replaceState(null, '', location.pathname + location.search); // else a reload would bring it back
+  try {
+    const binary = atob(code.replaceAll('-', '+').replaceAll('_', '/'));
+    return checked(JSON.parse(await unpack(Uint8Array.from(binary, (c) => c.charCodeAt(0)))));
+  } catch (error) {
+    throw new Error(`リンクのスケッチを読めません。途中で切れているかもしれません（${error.message}）`);
+  }
+}

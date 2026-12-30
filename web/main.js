@@ -1,9 +1,13 @@
 import { Editor } from './editor.js';
+import { LIBRARY_LIST } from './config.js';
+import { FindBar } from './find.js';
 import { NAME, SOURCE, openSketch, readFolder, saveSketch } from './files.js';
 import { chooseBoard, writeSketch } from './flash.js';
 import { compareVersions, folderOf } from './library.js';
-import { coreOf, librariesOf, withCore, withLibraries } from './project.js';
+import { coreOf, librariesOf, optionsOf, withCore, withLibraries, withOptions } from './project.js';
+import { Plotter } from './plotter.js';
 import { SerialMonitor } from './serial.js';
+import { linkTo, sketchInLink } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 const BOARD_ID = 'frdm_mcxa153';
@@ -18,7 +22,8 @@ const cancelled = (error) => error.name === 'AbortError' || error.name === 'NotF
 // ---- the sketch
 
 /**
- * core: the version of the core it is built with; libraries: those added to it, as
+ * core: the version of the core it is built with; options: the choices of the board's menus that are
+ * not the default, as { opt: 'os' }; libraries: those added to it, as
  * { name, version, key in the browser's storage, dependency: another needs it, dir: where the
  * sketch's folder has a copy, for one that came from a .zip }; project: its sketch.yaml, as in the folder;
  * folder: where it was opened from or saved to; changed: not saved there since
@@ -44,12 +49,14 @@ function edited() {
   keep();
 }
 
-function load({ name, files, core = null, libraries = [], project = null, projectFile = 'sketch.yaml', folder = null, changed = false }) {
+function load({ name, files, core = null, options = null, libraries = [], project = null, projectFile = 'sketch.yaml', folder = null, changed = false }) {
   const main = `${name}.ino`;
   const rest = Object.keys(files).filter((f) => f !== main).sort();
   sketch = {
     name, files: Object.fromEntries([main, ...rest].map((f) => [f, files[f]])),
-    core: core ?? coreOf(project, BOARD_ID) ?? newest, libraries, project, projectFile, folder, changed,
+    core: core ?? coreOf(project, BOARD_ID) ?? newest,
+    options: options ?? Object.fromEntries(Object.entries(optionsOf(project, BOARD_ID)).filter(([menu]) => menu in MENUS)),
+    libraries, project, projectFile, folder, changed,
   };
   editors = {};
   $('name').value = name;
@@ -57,23 +64,36 @@ function load({ name, files, core = null, libraries = [], project = null, projec
   for (const file of Object.keys(sketch.files)) addEditor(file);
   show(main);
   keep();
-  $('log').replaceChildren();
-  $('downloads').replaceChildren();
+  clearResult();
   status('');
   showCore();
   showLibraries();
+}
+
+const find = new FindBar($('find'), () => editors[current]);
+$('search').onclick = () => find.show();
+document.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+  const here = $('editor').contains(document.activeElement) || $('find').contains(document.activeElement);
+  if (e.key === 'f' && !e.shiftKey && here) { e.preventDefault(); find.show(); } // elsewhere it is the browser's
+  if (e.key.toLowerCase() === 'g' && find.open) { e.preventDefault(); find.step(e.shiftKey ? -1 : 1); }
+});
+
+function clearResult() {
+  for (const id of ['log', 'usage', 'downloads']) $(id).replaceChildren();
 }
 
 function addEditor(file) {
   editors[file] = new Editor({
     value: sketch.files[file],
     label: file,
-    onInput: (text) => { sketch.files[file] = text; edited(); },
+    onInput: (text) => { sketch.files[file] = text; edited(); find.refresh(); },
   });
   $('editor').append(editors[file].element);
 }
 
 function show(file) {
+  editors[current]?.showMatches([]);
   current = file;
   for (const [f, editor] of Object.entries(editors)) editor.element.hidden = f !== file;
   const button = (text, attributes, onclick) => Object.assign(document.createElement('button'), { textContent: text, onclick, ...attributes });
@@ -86,6 +106,7 @@ function show(file) {
     }),
     button('＋', { title: 'ファイルを追加' }, addFile),
     ...(file === `${sketch.name}.ino` ? [] : [button('外す', { title: `${file} をスケッチから外す` }, removeFile)]));
+  find.refresh();
 }
 
 function addFile() {
@@ -124,7 +145,7 @@ function showCore() {
   $('core').replaceChildren(...list);
   $('core').value = core ?? '';
   $('newer').textContent = core && newest && compareVersions(newest, core) > 0 ? `新しい版 ${newest} があります` : '';
-  loadExamples().catch((error) => status(error.message));
+  loading = loadExamples().catch((error) => status(error.message));
 }
 
 $('core').onchange = () => {
@@ -132,6 +153,31 @@ $('core').onchange = () => {
   edited();
   showCore();
 };
+
+// ---- the board's menus
+
+const MENUS = {
+  opt: { label: '最適化', values: { o2: '速さ優先（-O2）', os: '小ささ優先（-Os）' } },
+  eeprom: { label: 'EEPROM', values: { on: 'あり（1KB）', off: 'なし' } },
+};
+
+/** @param {Record<string, Record<string, string>>} menus of the core's version, with its own names of the choices */
+function showOptions(menus) {
+  $('options').replaceChildren(...Object.entries(menus).filter(([menu]) => menu in MENUS).map(([menu, values]) => {
+    const [first] = Object.keys(values); // the default
+    const select = Object.assign(document.createElement('select'), { id: `option-${menu}` });
+    select.append(...Object.entries(values).map(([v, name]) => new Option(MENUS[menu].values[v] ?? name, v)));
+    select.value = sketch.options[menu] in values ? sketch.options[menu] : first;
+    select.onchange = () => {
+      const { [menu]: old, ...rest } = sketch.options;
+      sketch.options = select.value === first ? rest : { ...rest, [menu]: select.value };
+      edited();
+    };
+    const label = document.createElement('label');
+    label.append(`${MENUS[menu].label} `, select);
+    return label;
+  }));
+}
 
 // ---- new, open, save
 
@@ -167,17 +213,18 @@ $('open').onclick = async () => {
 
 async function save() {
   const saving = sketch;
-  const { core, libraries } = saving;
+  const { core, options, libraries } = saving;
   const files = { ...saving.files }; // typing may go on meanwhile
   let { project } = saving;
-  let note = core ? `コアの版（${core}）${libraries.length ? 'とライブラリ' : ''}は${saving.projectFile}に書きました。` : '';
+  const what = ['コアの版', ...(Object.keys(options).length ? ['設定'] : []), ...(libraries.length ? ['ライブラリ'] : [])].join('・');
+  let note = core ? `${what}は${saving.projectFile}に書きました。` : '';
   try {
     let text = project;
     if (core && coreOf(text, BOARD_ID) !== core) text = withCore(text, BOARD_ID, core);
-    if (text !== null) text = withLibraries(text, BOARD_ID, libraries);
+    if (text !== null) text = withLibraries(withOptions(text, BOARD_ID, Object.keys(MENUS), options), BOARD_ID, libraries);
     project = text;
   } catch (error) {
-    note = `コアの版${libraries.length ? 'とライブラリ' : ''}は${saving.projectFile}に書けませんでした: ${error.message}`;
+    note = `${what}は${saving.projectFile}に書けませんでした: ${error.message}`;
   }
   try {
     const written = project === null ? { ...files } : { ...files, [saving.projectFile]: project };
@@ -190,7 +237,7 @@ async function save() {
     saving.folder = folder;
     saving.project = project;
     const names = Object.keys(saving.files);
-    saving.changed = saving.core !== core || saving.libraries !== libraries || names.length !== Object.keys(files).length || names.some((f) => files[f] !== saving.files[f]);
+    saving.changed = saving.core !== core || saving.options !== options || saving.libraries !== libraries || names.length !== Object.keys(files).length || names.some((f) => files[f] !== saving.files[f]);
     if (saving !== sketch) return;
     keep();
     status(`フォルダー「${folder.name}」に保存しました。${note}`);
@@ -202,6 +249,39 @@ $('save').onclick = save;
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key === 's') { e.preventDefault(); save(); }
 });
+
+// ---- share
+
+const HERE_ONLY = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+$('share').onclick = async () => {
+  const { libraries } = sketch;
+  try {
+    const link = await linkTo(sketch);
+    await navigator.clipboard.writeText(link);
+    const left = libraries.filter((l) => l.dir).map((l) => l.name);
+    status([
+      `このスケッチを開くリンクをコピーしました（${link.length.toLocaleString()}文字）。`,
+      left.length ? `zipで追加したライブラリ（${left.join('、')}）は入っていません。` : '',
+      link.length > 8000 ? '長いので、送り方によっては途中で切れます。' : '',
+      HERE_ONLY ? 'いまの画面はこのコンピューターの中だけのものなので、ほかの人は開けません。' : '',
+    ].join(''));
+  } catch (error) {
+    status(`リンクをコピーできません: ${error.message}`);
+  }
+};
+
+async function openLink() {
+  try {
+    const shared = await sketchInLink();
+    if (!shared || !mayLeave()) return;
+    load({ ...shared, changed: true });
+    status('リンクのスケッチを開きました。知らない人のものは、書き込む前に中身を確かめてください。');
+  } catch (error) {
+    status(error.message);
+  }
+}
+window.addEventListener('hashchange', openLink);
 
 // ---- libraries
 
@@ -238,12 +318,15 @@ function setLibraries(libraries) {
 }
 
 let described = {}; // what library-worker.js says of the sketch's, by key
+let updates = {}; // the newer versions there are, by name
 
-async function showLibraries() {
+async function showLibraries({ lookForUpdates = true } = {}) {
   const { libraries } = sketch;
   $('library-list').replaceChildren(...libraries.map((l) => {
     const chip = Object.assign(document.createElement('span'), { className: l.dependency ? 'chip dependency quiet' : 'chip' });
     chip.append(`${l.name} ${l.version}`);
+    if (updates[l.name] && compareVersions(updates[l.name], l.version) > 0)
+      chip.append(Object.assign(document.createElement('button'), { textContent: `${updates[l.name]}に更新`, ariaLabel: `${l.name}を${updates[l.name]}に更新`, onclick: () => updateLibrary(l) }));
     if (l.dependency) chip.title = 'ほかのライブラリに必要なもの';
     else chip.append(Object.assign(document.createElement('button'), { textContent: '外す', ariaLabel: `${l.name}を外す`, onclick: () => removeLibrary(l.name) }));
     return chip;
@@ -253,6 +336,26 @@ async function showLibraries() {
   if (libraries !== sketch.libraries) return;
   described = Object.fromEntries(libraries.map((l, i) => [l.key, found[i]]));
   showExamples();
+  if (!lookForUpdates) return;
+  const newer = await library('updates', libraries).catch(() => ({})); // no connection: nothing to say
+  if (libraries !== sketch.libraries || !Object.keys(newer).length) return;
+  updates = newer;
+  showLibraries({ lookForUpdates: false });
+}
+
+async function updateLibrary({ name, dependency }) {
+  const { libraries } = sketch;
+  const version = updates[name];
+  status(`${name} ${version} を取得中…`);
+  try {
+    const now = await library('add', name, version, libraries);
+    if (libraries !== sketch.libraries) return;
+    if (dependency) now.find((l) => l.name === name).dependency = true;
+    setLibraries(now);
+    status(`${name}を${version}に更新しました。動かないときは、「ライブラリを追加」で前の版を選ぶと戻せます。`);
+  } catch (error) {
+    status(`${name}を更新できません: ${error.message}`);
+  }
 }
 
 /** Removes it, and those that were there only for it */
@@ -339,6 +442,7 @@ async function searchLibraries() {
 }
 
 function openLibraries(text = null) {
+  if (!LIBRARY_LIST) { $('library-dialog').showModal(); return; }
   if (text !== null) $('library-query').value = text;
   $('library-dialog').showModal();
   $('library-query').select();
@@ -348,6 +452,10 @@ function openLibraries(text = null) {
 let typing = null;
 $('library-query').oninput = () => { clearTimeout(typing); typing = setTimeout(searchLibraries, 250); };
 $('add-library').onclick = () => openLibraries();
+if (!LIBRARY_LIST) {
+  $('library-query').hidden = true;
+  librarySays('ライブラリの.zipを選んでください。GitHubなら「Code → Download ZIP」や「Releases」にあります。');
+}
 $('library-close').onclick = () => $('library-dialog').close();
 $('library-zip').onchange = async () => {
   const [file] = $('library-zip').files;
@@ -371,13 +479,15 @@ $('library-zip').onchange = async () => {
 const GROUPS = { Arduino_compatible_API: '基本', Arduino_incompatible_API: 'このボード独自の機能', release_check: '動作確認' };
 let examples = {}; // of the core
 let examplesCore = null;
+let loading = null;
+let menus = {}; // of the board in this version of the core
 let bundled = []; // the names of the libraries that come with the core
 let choices = [];
 
 /** Those of the sketch's version, or of the newest when that is not here */
 async function loadExamples() {
   const core = versions.includes(sketch.core) ? sketch.core : newest;
-  if (core === examplesCore) return;
+  if (core === examplesCore) { showOptions(menus); return; }
   examplesCore = core;
   examples = {};
   showExamples();
@@ -386,8 +496,9 @@ async function loadExamples() {
   if (!response.ok) { examplesCore = null; throw new Error(`例を読み込めません（${response.status}）`); }
   const loaded = JSON.parse(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text());
   if (core !== examplesCore) return; // another version has been chosen meanwhile
-  ({ examples, libraries: bundled } = loaded);
+  ({ examples, options: menus, libraries: bundled } = loaded);
   showExamples();
+  showOptions(menus);
 }
 
 function showExamples() {
@@ -419,7 +530,9 @@ const builder = new Worker(new URL('./builder.js', import.meta.url), { type: 'mo
 let waiting = null;
 
 builder.onmessage = ({ data }) => {
+  const mega = (n) => (n / 1e6).toFixed(1);
   if (data.type === 'step') status(`${STEPS[data.label]}中… ${data.detail}`);
+  else if (data.type === 'download') status(`コンパイラーとコアの部品を読み込み中… ${mega(data.done)}${data.total ? ` / ${mega(data.total)}` : ''}MB（最初だけ）`);
   else waiting?.(data);
 };
 builder.onerror = (e) => waiting?.({ step: 'crash', code: -1, log: e.message, files: {}, times: {}, libraries: [] });
@@ -432,7 +545,7 @@ function showLog(text) {
   let first = null;
   $('log').replaceChildren(...text.split('\n').flatMap((line) => {
     const header = /fatal error: '([\w.-]+)' file not found/.exec(line)?.[1];
-    const find = header ? [Object.assign(document.createElement('button'), { textContent: `→ ${header} を持つライブラリを探す`, onclick: () => openLibraries(header) }), '\n'] : [];
+    const find = header && LIBRARY_LIST ? [Object.assign(document.createElement('button'), { textContent: `→ ${header} を持つライブラリを探す`, onclick: () => openLibraries(header) }), '\n'] : [];
     const m = MESSAGE.exec(line);
     if (!m || !editors[m[1]]) return [`${line}\n`, ...find];
     const go = () => { show(m[1]); editors[m[1]].goTo(Number(m[2]), Number(m[3])); };
@@ -446,10 +559,20 @@ function showLog(text) {
   first?.();
 }
 
+/** The share of the board's memory that the sketch takes */
+function showUsage(usage) {
+  $('usage').replaceChildren(...Object.entries({ flash: 'フラッシュ', ram: 'RAM' }).map(([kind, name]) => {
+    const { used, size } = usage[kind];
+    const label = document.createElement('label');
+    const meter = Object.assign(document.createElement('meter'), { max: size, high: 0.9 * size, optimum: 0, value: used });
+    label.append(`${name} `, meter, ` ${Math.round(100 * used / size)}%（${used.toLocaleString()} / ${size.toLocaleString()}バイト）`);
+    return label;
+  }));
+}
+
 async function buildSketch() {
-  $('downloads').replaceChildren();
-  $('log').replaceChildren();
-  const { name, files, core, libraries } = sketch;
+  clearResult();
+  const { name, files, core, options, libraries } = sketch;
   if (!versions.includes(core)) {
     status(`コア${core ?? ''}の部品が、この画面にありません。「コア」で別の版を選んでください。`);
     return { code: -1 };
@@ -463,10 +586,11 @@ async function buildSketch() {
       return { code: -1 };
     }
   }
-  status('準備中…（初回はコンパイラーの約20MB、コアの版を替えた直後は約3MBを読み込みます）');
+  await loading; // it has the menus
+  status('準備中…');
   const result = await new Promise((resolve) => {
     waiting = resolve;
-    builder.postMessage({ board: BOARD_ID, core, name, files, libraries: libraries.map((l) => l.key) });
+    builder.postMessage({ board: BOARD_ID, core, options: Object.fromEntries(Object.entries(options).filter(([m, v]) => v in (menus[m] ?? {}))), name, files, libraries: libraries.map((l) => l.key) });
   });
   waiting = null;
   const used = result.libraries?.length ? `、ライブラリ: ${result.libraries.join('、')}` : '';
@@ -475,6 +599,7 @@ async function buildSketch() {
     : `ビルドに失敗しました: ${STEPS[result.step]}（終了コード ${result.code}）`);
   const hidden = (result.hidden ?? []).map((n) => `${n}は、追加したものでなく、コアに同梱のものを使います。\n`).join('');
   showLog(hidden + result.log);
+  if (result.usage) showUsage(result.usage);
   for (const [file, data] of Object.entries(result.files)) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([data]));
@@ -534,8 +659,11 @@ $('choose').onclick = async () => {
 
 const MONITOR_LIMIT = 100_000; // characters kept
 
+const plotter = new Plotter({ canvas: $('plot-canvas'), legend: $('plot-legend'), tip: $('plot-tip') });
+
 const monitor = new SerialMonitor({
   onText(text) {
+    plotter.feed(text);
     const box = $('monitor');
     const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 20;
     box.textContent = (box.textContent + text.replaceAll('\r', '')).slice(-MONITOR_LIMIT);
@@ -556,13 +684,31 @@ function showSerial() {
 $('connect').onclick = async () => {
   try {
     if (monitor.connected) await monitor.close();
-    else await monitor.open(Number($('baud').value));
+    else {
+      plotter.begin();
+      await monitor.open(Number($('baud').value));
+    }
     showSerial();
   } catch (error) {
     $('serial-status').textContent = cancelled(error) ? 'ポートが選ばれませんでした。' : `接続できません: ${error.message}`;
   }
 };
-$('clear').onclick = () => { $('monitor').textContent = ''; };
+$('clear').onclick = () => { $('monitor').textContent = ''; plotter.clear(); };
+
+function showPlot(on) {
+  $('plot').hidden = !on;
+  $('monitor').hidden = on;
+  $('as-plot').setAttribute('aria-pressed', on);
+  $('as-text').setAttribute('aria-pressed', !on);
+  if (!on) $('monitor').scrollTop = $('monitor').scrollHeight;
+}
+$('as-text').onclick = () => showPlot(false);
+$('as-plot').onclick = () => showPlot(true);
+$('plot-points').onchange = () => { plotter.shown = Number($('plot-points').value); };
+$('plot-pause').onclick = () => {
+  plotter.paused = !plotter.paused;
+  $('plot-pause').textContent = plotter.paused ? '再開' : '一時停止';
+};
 $('send').onsubmit = async (event) => {
   event.preventDefault();
   if (!monitor.connected) { $('serial-status').textContent = '先に「接続」を押してください。'; return; }
@@ -576,3 +722,4 @@ let kept = null;
 try { kept = JSON.parse(localStorage.getItem('sketch')); } catch { /* damaged: start afresh */ }
 if (kept?.files?.[`${kept.name}.ino`] !== undefined) load(kept);
 else load({ name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('./examples/BlinkSerial/BlinkSerial.ino')).text() } });
+openLink();

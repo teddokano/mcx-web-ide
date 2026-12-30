@@ -1,5 +1,6 @@
 // The build, in a worker so that the page stays responsive: the sketch goes through clang and is
 // linked by lld with the core that gcc has built.
+import { load } from './assets.js';
 import { folderOf, priority } from './library.js';
 import { get, put } from './library-store.js';
 import { inoToCpp } from './sketch.js';
@@ -18,24 +19,48 @@ function bundledLibraries({ libraries, cxxflags, files }) {
   });
 }
 
-async function loadPack(board, core) {
-  const response = await fetch(new URL(`./sdk/${board}/${core}.pack.gz`, import.meta.url));
-  if (!response.ok) throw new Error(`${response.url}: ${response.status}`);
+const downloads = new Map(); // of this build: path -> [bytes so far, in all]
+
+function download(path) {
+  return load(path, (done, total) => {
+    downloads.set(path, [done, total]);
+    const all = [...downloads.values()];
+    postMessage({ type: 'download', done: all.reduce((n, d) => n + d[0], 0), total: all.every((d) => d[1]) ? all.reduce((n, d) => n + d[1], 0) : null });
+  });
+}
+
+async function readPack(path) {
+  const response = await download(`sdk/${path}.pack.gz`);
   const plain = response.body.pipeThrough(new DecompressionStream('gzip'));
   const data = new Uint8Array(await new Response(plain).arrayBuffer());
   const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
   const headLength = new DataView(data.buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + headLength)));
-  const tree = {};
   let at = 4 + headLength;
-  for (const [path, size] of head.files) {
+  return { ...head, id, contents: head.files.map(([path, size]) => [path, data.subarray(at, at += size)]) };
+}
+
+/** The choices of the board's menus by which its packs are named; one left out is the default */
+const variant = (defaults, options) => Object.entries(defaults).map(([menu, value]) => options[menu] ?? value).join('-');
+
+async function loadPack(board, core, options) {
+  let pack = await readPack(`${board}/${core}`);
+  const { files } = pack;
+  const chosen = variant(pack.options, options);
+  if (chosen !== variant(pack.options, {})) {
+    const other = await readPack(`${board}/${core}/${chosen}`); // what differs from the default
+    pack = { ...pack, ...other, id: `${pack.id}-${other.id}`, contents: [...pack.contents, ...other.contents] };
+  }
+  const tree = {};
+  for (const [path, data] of pack.contents) {
     const dirs = path.split('/');
     const file = dirs.pop();
     let dir = tree;
     for (const d of dirs) dir = dir[d] ??= {};
-    dir[file] = data.subarray(at, at += size);
+    dir[file] = data;
   }
-  return { ...head, id, tree, bundled: bundledLibraries(head) };
+  delete pack.contents;
+  return { ...pack, asked: JSON.stringify([board, core, options]), tree, bundled: bundledLibraries({ ...pack, files }) };
 }
 
 /** The compiler's arguments for a .c file: without C++'s own, and without its stdlib.h, math.h and so on */
@@ -56,18 +81,18 @@ async function startTools() {
   // The number: raised when fetch_toolchain.py changes the file, which browsers keep for a year
   const { createSession, setAssetLoader } = await import(new URL('bundle.js?2', TOOLCHAIN));
   // Its libraries are for the micro:bit's Cortex-M4: 35 MB that need not be fetched. An empty tar
-  setAssetLoader((name) => (name === 'llvm-resources.tar' ? new Uint8Array(1024) : undefined));
+  setAssetLoader((name) => (name === 'llvm-resources.tar' ? new Uint8Array(1024) : download(`toolchain/${name}`)));
   const session = createSession();
   await session.writeFile('work/ready', '');
   return session;
 }
 
-/** Makes the compiler ready, with this version of the core and no other. */
-async function prepare(board, core, times) {
+/** Makes the compiler ready, with this version of the core and these options, and no other. */
+async function prepare(board, core, options, times) {
   const since = performance.now();
   tools ??= startTools().then((s) => { times.toolchain = elapsed(since); return s; }, (error) => { tools = null; throw error; });
-  const wanted = sdk?.board === board && sdk.core === core ? sdk
-    : loadPack(board, core).then((p) => { times.sdk = elapsed(since); return p; });
+  const wanted = sdk?.asked === JSON.stringify([board, core, options]) ? sdk
+    : loadPack(board, core, options).then((p) => { times.sdk = elapsed(since); return p; });
   const [session, pack] = await Promise.all([tools, wanted]);
   if (pack.tree) {
     const start = performance.now();
@@ -97,6 +122,14 @@ function flashImage(elf) {
   const image = new Uint8Array(Math.max(...segments.map((s) => s.address + s.size)) - base);
   for (const s of segments) image.set(elf.subarray(s.offset, s.offset + s.size), s.address - base);
   return image;
+}
+
+/** How much of the board's flash and RAM is taken, counted from `size -A` as arduino-cli does */
+function usage(table, limits) {
+  return Object.fromEntries(Object.entries(limits).map(([kind, { size, sections }]) => {
+    const used = [...table.matchAll(new RegExp(sections, 'gm'))].reduce((sum, m) => sum + Number(m[1]), 0);
+    return [kind, { used, size }];
+  }));
 }
 
 /** The libraries whose headers the compiler has read (its -MD output): the package's, and added ones by folder */
@@ -155,13 +188,14 @@ function choose(added, bundled) {
 }
 
 /**
- * @param {{ board: string, core: string, name: string, files: Record<string, string>, libraries?: string[] }} sketch
- * the main file is <name>.ino; libraries: the keys of the added ones in the browser's storage
+ * @param {{ board: string, core: string, options?: Record<string, string>, name: string, files: Record<string, string>, libraries?: string[] }} sketch
+ * the main file is <name>.ino; options: of the board's menus, those that are not the default; libraries: the keys of the added ones in the browser's storage
  */
-async function build({ board, core, name, files, libraries = [] }) {
+async function build({ board, core, options = {}, name, files, libraries = [] }) {
   const total = performance.now();
   const times = {};
-  const session = await prepare(board, core, times);
+  downloads.clear();
+  const session = await prepare(board, core, options, times);
   let log = '';
   const output = new TextDecoder();
   const stream = (bytes) => { if (bytes !== null) log += output.decode(bytes, { stream: true }); };
@@ -260,18 +294,27 @@ async function build({ board, core, name, files, libraries = [] }) {
     result.libraries = [...[...used.added].map((l) => `${l.name} ${l.version}`), ...used.bundled].sort();
     objects.push(...[...used.bundled].sort().flatMap((l) => sdk.libraries[l].objects));
     result.code = await step('link', ['ld.lld', '-o', `/${elf}`, ...sdk.ldflags.flatMap((f) => (f === '{objects}' ? objects : f))]);
+    const [, region, over] = /will not fit in region '(\w+)': overflowed by (\d+) bytes/.exec(log) ?? [];
+    if (region) log = `${/FLASH/i.test(region) ? 'フラッシュ' : 'RAM'}が${over}バイト足りません。\n${log}`;
   }
   result.hidden = visible.hidden.map((l) => l.name);
   if (result.code === 0) {
     result.step = 'size';
+    const before = log.length;
     result.code = await step('size', ['size', '-A', `/${elf}`]);
+    result.usage = usage(log.slice(before), sdk.limits);
+    for (const [kind, { used, size }] of Object.entries(result.usage)) {
+      if (used <= size) continue;
+      log = `${{ flash: 'フラッシュ', ram: 'RAM' }[kind]}に入りません: ${used}バイト（使えるのは${size}バイト）\n${log}`;
+      result.code = 1;
+    }
   }
   if (result.code === 0) {
     result.files[`${main}.elf`] = await session.readFile(elf);
     result.files[`${main}.bin`] = flashImage(result.files[`${main}.elf`]);
   }
   times.total = elapsed(total);
-  result.log = log.replaceAll(`/${dir}/`, '').replaceAll('/libraries/', 'libraries/');
+  result.log = log.replaceAll(`/${dir}/`, '').replace(/(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'));
   return result;
 }
 

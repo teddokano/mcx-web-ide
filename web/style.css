@@ -9,6 +9,11 @@
 * { box-sizing: border-box; }
 body { background: var(--page); color: var(--text); font: 14px/1.6 system-ui, sans-serif; margin: 0; }
 header { align-items: center; background: var(--card); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: .2rem .7rem; padding: .7rem max(1rem, 50% - 32rem); }
+footer { display: flex; flex-wrap: wrap; gap: .2rem 1.5rem; margin: 0 auto; max-width: 66rem; padding: 0 1rem 1rem; }
+.document { max-width: 50rem; }
+.document table { border-collapse: collapse; width: 100%; }
+.document :is(th, td) { border-bottom: 1px solid var(--line); padding: .5rem .6rem .5rem 0; text-align: left; vertical-align: top; }
+.document h2 { margin: 1.5rem 0 .5rem; }
 main { margin: 0 auto; max-width: 66rem; padding: 1rem; }
 h1 { font-size: 1.15rem; margin: 0; }
 h2 { font-size: 1rem; margin: 0; }
@@ -23,13 +28,23 @@ button:hover:enabled, ::file-selector-button:hover { background: var(--soft-hove
 button.primary { background: var(--accent); color: #fff; }
 button.primary:hover:enabled { background: var(--accent-hover); }
 button:disabled { cursor: default; opacity: .5; }
-select, input:not([type=file]) { background: var(--card); border: 1px solid var(--field); color: inherit; padding: .2rem .6rem; }
+select, input:not([type=file], [type=checkbox]) { background: var(--card); border: 1px solid var(--field); color: inherit; padding: .2rem .6rem; }
+input[type=checkbox] { min-height: 0; vertical-align: middle; }
 :is(button, select, input, summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 a { color: var(--accent); }
 .row { align-items: center; display: flex; flex-wrap: wrap; gap: .6rem; margin: .5rem 0; }
 .quiet { color: var(--quiet); font-size: .9em; }
 #examples { max-width: 22rem; }
-#downloads:empty { display: none; }
+#downloads:empty, #usage:empty { display: none; }
+#options { margin: 0; }
+[hidden] { display: none !important; }
+#find { background: var(--page); border: 1px solid var(--line); border-bottom: 0; margin: 0; padding: .4rem .6rem; }
+#find .row { margin: 0; }
+#find [name=count] { min-width: 6rem; }
+::highlight(match) { background: #ffe08a; }
+::highlight(current-match) { background: #f0883e; }
+#usage { font-size: .9em; gap: .2rem 1.5rem; }
+meter { height: 1rem; vertical-align: middle; width: 8rem; }
 
 #library-list { margin: 0; }
 .chip { background: var(--page); border: 1px solid var(--line); border-radius: 1rem; padding: 0 .3rem 0 .7rem; }
@@ -77,3 +92,14 @@ dialog h2 { margin: 1rem 0 .5rem; }
 .output button { background: none; border: 0; color: #ff9d96; font: inherit; min-height: 0; padding: 0; text-align: left; text-decoration: underline; }
 #monitor { height: 14rem; }
 #input { flex: 1; font: 13px ui-monospace, monospace; }
+
+.switch { display: inline-flex; }
+.switch button:first-child { border-radius: var(--round) 0 0 var(--round); }
+.switch button:last-child { border-radius: 0 var(--round) var(--round) 0; }
+.switch button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-hover); }
+#plot-legend { flex: 1; gap: .2rem 1.2rem; margin: 0; }
+#plot i { border-radius: 2px; display: inline-block; height: 3px; margin-right: .4rem; vertical-align: middle; width: 1rem; }
+#plot b { font-variant-numeric: tabular-nums; }
+#plot-area { height: 18rem; position: relative; }
+#plot-canvas { display: block; height: 100%; width: 100%; }
+#plot-tip { background: var(--card); border: 1px solid var(--line); border-radius: var(--round); box-shadow: 0 2px 8px #0002; display: flex; flex-direction: column; font-size: .85em; padding: .2rem .6rem; pointer-events: none; position: absolute; top: 1rem; white-space: nowrap; }

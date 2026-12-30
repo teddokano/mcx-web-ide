@@ -14,6 +14,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
 ap.add_argument('--core', default='1.0.2')
+ap.add_argument('--options', default='', help='of the build, when not the default: os-on, o2-off, os-off')
 ap.add_argument('--name', default='BlinkSerial')
 ap.add_argument('--gcc', type=Path,
                 default=Path.home() / 'Library/Arduino15/packages/nxp/tools/arm-none-eabi-gcc/14.2.1-1.1')
@@ -45,7 +46,7 @@ def load(elf):
     return e
 
 
-gcc = load(root / f'build/ref/{opt.core}/{opt.name}.ino.elf')
+gcc = load(root / f'build/ref/{opt.core}' / opt.options / f'{opt.name}.ino.elf')
 web = load(root / f'build/out/{opt.name}.ino.elf')
 bad = 0
 

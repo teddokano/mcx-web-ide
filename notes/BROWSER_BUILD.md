@@ -68,9 +68,19 @@ w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files
 
 - スケッチの中の`src/`フォルダー
 - Edge、Windows、遅い回線や非力なPCでの動作と時間。使うメモリーの量
-- 最適化（-Os）とEEPROMなしのメニュー。いまは既定（-O2、EEPROMあり）だけ
 - `.ino`の変換の制限: `#if`で外れた側の関数にも宣言を出す。引数の既定値がある関数とテンプレートには宣言を出さない
-- 公開するときのライセンスの整理。libgcc・libstdc++（GPLv3、Runtime Library Exceptionつき）をそのまま配ることになる
+
+公開については [PUBLISHING.md](PUBLISHING.md)。
+
+## ビルドの設定と使用量（2026-12-30）
+
+- 「最適化」（-O2 / -Os）と「EEPROM」（あり / なし）を選べる。コアの`boards.txt`のメニューから作る。スケッチごとに持ち、保存すると`sketch.yaml`の
+  `fqbn`に`opt=os,eeprom=off`の形で書く。ほかのメニューの指定は、そのまま残す
+- `make_sdk.py`が、組み合わせごとにgccでビルドする。既定と違うファイルだけを`web/sdk/<ボード>/<版>/<設定>.pack.gz`に入れる（最大約128KB）
+- フラッシュとRAMの使用量は、`platform.txt`の数え方で出す（arduino-cliと同じ区画）。RAMにはヒープの8KBを含む
+- EEPROMなしで`EEPROM.h`を使うと、コアの`#error`で止まる（Arduino IDEと同じ）
+- 確かめたこと（コア1.0.2）: 例106本は既定で全部成功。-Os・EEPROMなしでは101本が成功し、残り5本はEEPROMを使う例。
+  `tools/compare.py --options os-off`も合格（`.bin`はgccより32バイト小さい）。実機では未確認
 
 ## 分かったこと
 

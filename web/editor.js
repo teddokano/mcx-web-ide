@@ -70,6 +70,63 @@ export class Editor {
     this.#gutter.children[line - 1]?.scrollIntoView({ block: 'nearest' });
   }
 
+  get selection() { return [this.#text.selectionStart, this.#text.selectionEnd]; }
+
+  select(start, end) {
+    this.#text.focus({ preventScroll: true });
+    this.#text.setSelectionRange(start, end);
+  }
+
+  /** Puts text there in place of what is there; the browser's undo takes it back. */
+  replace(start, end, text) {
+    this.select(start, end);
+    if (text) this.#insert(text);
+    else if (start !== end) document.execCommand('delete');
+  }
+
+  #matches = [];
+  #match = -1;
+
+  /** Marks what a search has found: [start, end] of each, and which of them is the current one */
+  showMatches(matches, current = -1) {
+    this.#matches = matches;
+    this.#match = current;
+    this.#paintMatches();
+  }
+
+  /** The drawn text from start to end */
+  #range(start, end) {
+    const range = document.createRange();
+    const walk = document.createTreeWalker(this.#paint, NodeFilter.SHOW_TEXT);
+    let at = 0;
+    for (let node = walk.nextNode(); node; at += node.length, node = walk.nextNode()) {
+      if (start >= at && start <= at + node.length) range.setStart(node, start - at);
+      if (end <= at + node.length) { range.setEnd(node, end - at); break; }
+    }
+    return range;
+  }
+
+  #paintMatches() {
+    CSS.highlights?.delete('match');
+    CSS.highlights?.delete('current-match');
+    if (!this.#matches.length || !CSS.highlights) return;
+    // Those near the current one: thousands would be slow to draw
+    const from = Math.max(0, this.#match - 500);
+    const ranges = this.#matches.slice(from, from + 1000).map((m) => this.#range(...m));
+    const [current] = ranges.splice(this.#match - from, 1);
+    CSS.highlights.set('match', new Highlight(...ranges));
+    CSS.highlights.set('current-match', new Highlight(current));
+  }
+
+  /** Scrolls so that it is seen, some lines away from the edge. */
+  reveal(start, end) {
+    const box = this.element.getBoundingClientRect();
+    const at = this.#range(start, end).getBoundingClientRect();
+    const left = box.left + this.#gutter.offsetWidth;
+    if (at.top < box.top + 40 || at.bottom > box.bottom - 40) this.element.scrollTop += at.top - box.top - box.height / 2;
+    if (at.left < left + 10 || at.right > box.right - 20) this.element.scrollLeft += at.left - left - (box.right - left) / 2;
+  }
+
   #draw() {
     // The added newline: a last empty line has no height of its own
     this.#paint.innerHTML = highlight(this.value) + '\n';
@@ -77,6 +134,7 @@ export class Editor {
     let html = '';
     for (let i = 1; i <= lines; i++) html += this.#marks.has(i) ? `<div class="marked">${i}</div>` : `<div>${i}</div>`;
     this.#gutter.innerHTML = html;
+    if (this.#matches.length) { this.#matches = []; this.#paintMatches(); } // they are not where they were
   }
 
   // execCommand, for all its age, is what keeps the browser's undo working

@@ -4,8 +4,21 @@
     {
       "name": "web",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["tools/serve.py", "8153"],
+      "runtimeArgs": [
+        "tools/serve.py",
+        "8153"
+      ],
       "port": 8153
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/serve.py",
+        "8154",
+        "build/site"
+      ],
+      "port": 8154
     }
   ]
 }

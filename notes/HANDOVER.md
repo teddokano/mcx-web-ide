@@ -4,6 +4,7 @@
 編集・ビルド・書き込み・シリアルモニターを1画面にまとめ、A153の実機で動作も確認済み: [FLASHING.md](FLASHING.md)。
 色分け・保存・例の一覧: [EDITOR.md](EDITOR.md)。コアの版の切り替え: [CORE_VERSIONS.md](CORE_VERSIONS.md)。
 3rd-partyのライブラリ: [LIBRARIES.md](LIBRARIES.md)。
+公開の準備: [PUBLISHING.md](PUBLISHING.md)。
 
 ## ユーザーが決めたこと
 - 目標: Arduino IDEと同等の「編集・ビルド・書き込み」を、ローカルへのインストールなしで行う

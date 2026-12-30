@@ -1,5 +1,5 @@
-// sketch.yaml, the project file of arduino-cli: the core's version and the libraries that a sketch
-// is built with. Only those are read and written, line by line, so that the rest of the file stays
+// sketch.yaml, the project file of arduino-cli: the core's version, the board's options and the
+// libraries that a sketch is built with. Only those are read and written, line by line, so that the rest of the file stays
 // as it is.
 
 const PACKAGE = 'nxp:mcx';
@@ -17,8 +17,8 @@ const blank = (line) => /^\s*(#.*)?$/.test(line);
 const plain = (value) => value.replace(/\s+#.*$/, '').trim().replace(/^(["'])(.*)\1$/, '$2');
 
 /**
- * The profiles: name, fqbn, the number of the line that has the core's version (at), of the last
- * line, of "libraries:", and of its items
+ * The profiles: name, fqbn, the number of the line that has the core's version (at), of the fqbn's
+ * (board), of the last line, of "libraries:", and of its items
  */
 function read(text, board) {
   const lines = text.split(/\r?\n/);
@@ -32,7 +32,7 @@ function read(text, board) {
     if (indent(line) === 0) break;
     depth ??= indent(line);
     if (indent(line) === depth) {
-      profiles.push({ name: plain(line.trim().replace(/:\s*(#.*)?$/, '')), fqbn: null, at: null, last: i, libraries: null, items: [] });
+      profiles.push({ name: plain(line.trim().replace(/:\s*(#.*)?$/, '')), fqbn: null, board: null, at: null, last: i, libraries: null, items: [] });
       key = null;
       continue;
     }
@@ -42,7 +42,7 @@ function read(text, board) {
     if (/^\s*libraries:/.test(line)) profile.libraries = i;
     else if (key === 'libraries' && /^\s*-\s/.test(line)) profile.items.push(i);
     const fqbn = /^\s*fqbn:\s*(.+)$/.exec(line);
-    if (fqbn) profile.fqbn = plain(fqbn[1]);
+    if (fqbn) { profile.fqbn = plain(fqbn[1]); profile.board = i; }
     if (PLATFORM.test(line)) profile.at = i;
   }
   const chosen = lines.map((l) => /^default_profile:\s*(.+)$/.exec(l)).find(Boolean);
@@ -84,6 +84,32 @@ export function withCore(text, board, version) {
     lines.push('profiles:', ...block, '');
   }
   return lines.join(text?.includes('\r\n') ? '\r\n' : '\n');
+}
+
+const optionsIn = (fqbn) => Object.fromEntries((fqbn.split(':')[3] ?? '').split(',').filter(Boolean).map((o) => o.split('=')));
+
+/** @returns {Record<string, string>} the options of the board's menus that are written in the file: opt=os and so on */
+export function optionsOf(text, board) {
+  const profile = text === null ? null : read(text, board).profile;
+  return profile ? optionsIn(profile.fqbn) : {};
+}
+
+/**
+ * @param {string} text a file that has the board's profile: see withCore
+ * @param {string[]} menus those that are known here; the options of others stay as they are
+ * @param {Record<string, string>} options those that are not the default
+ */
+export function withOptions(text, board, menus, options) {
+  const { lines, profile } = read(text, board);
+  const now = optionsIn(profile.fqbn);
+  if (menus.every((m) => now[m] === options[m])) return text;
+  for (const m of menus) {
+    if (m in options) now[m] = options[m];
+    else delete now[m];
+  }
+  const all = Object.entries(now).map((o) => o.join('=')).join(',');
+  lines[profile.board] = lines[profile.board].replace(profile.fqbn, () => `${PACKAGE}:${board}${all && `:${all}`}`);
+  return lines.join(text.includes('\r\n') ? '\r\n' : '\n');
 }
 
 /**

@@ -1,6 +1,7 @@
 // Arduino's Library Manager, in a worker: its list is 60 MB of JSON. Searches it, and fetches
 // libraries into the browser's storage. A message { id, op, args } is answered with { id, result }
 // or { id, error }.
+import { LIBRARY_LIST } from './config.js';
 import { compareVersions, makeLibrary, satisfies } from './library.js';
 import { get, has, put } from './library-store.js';
 import { unzip } from './zip.js';
@@ -34,10 +35,11 @@ async function fetchIndex() {
   return { at: Date.now(), libraries };
 }
 
-/** The list, fetched anew when it is a day old; without a connection the old one does */
-async function ready() {
+/** The list, fetched anew when it is older than that; without a connection the old one does */
+async function ready(age = DAY) {
+  if (!LIBRARY_LIST) throw new Error('この画面では、ライブラリの一覧を使えません。.zipをダウンロードして、「ライブラリを追加」から入れてください');
   index ??= await get('index', 'index') ?? null;
-  if (index && Date.now() - index.at < DAY) return index.libraries;
+  if (index && Date.now() - index.at < age) return index.libraries;
   try {
     index = await fetchIndex();
     await put('index', 'index', index);
@@ -110,9 +112,27 @@ const operations = {
       result.push({ name: n, version: entry.version, key: key(n, entry.version), ...(dependency ? { dependency } : {}) });
       wanted.push(...entry.dependencies.map((d) => ({ name: d.name, condition: d.version ?? '', dependency: true, by: n })));
     }
+    // What stays may need another version of what is new
+    for (const l of result) {
+      const entry = l.dir ? null : libraries[l.name]?.versions.find((v) => v.version === l.version);
+      for (const d of entry?.dependencies ?? []) {
+        const other = result.find((o) => o.name === d.name && !o.dir);
+        if (other && !satisfies(other.version, d.version ?? ''))
+          throw new Error(`${l.name}には${d.name}の${d.version}が要ります（${other.version}では動きません）`);
+      }
+    }
     if (before?.dependency) delete result.find((l) => l.name === name).dependency; // now asked for by itself
     await operations.fetch(result);
     return result;
+  },
+
+  /** @returns {Promise<Record<string, string>>} the newest release of those that have a newer one, by a list at most a week old */
+  async updates(present) {
+    const listed = present.filter((l) => !l.dir);
+    if (!listed.length) return {};
+    const libraries = await ready(7 * DAY);
+    const newest = listed.map((l) => [l.name, l.version, find(libraries, l.name, '')?.version]);
+    return Object.fromEntries(newest.filter(([, now, v]) => v && !v.includes('-') && compareVersions(v, now) > 0).map(([name, , v]) => [name, v]));
   },
 
   /** Fetches those that the browser's storage does not have (any more). */
