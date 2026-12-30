@@ -695,7 +695,7 @@ async function run() {
     await listenAhead();
     let first = true;
     const since = performance.now();
-    await writeSketch({
+    const took = await writeSketch({
       elf: result.files[`${program.name}.ino.elf`],
       serial,
       onProgress(operation, done, total) {
@@ -703,7 +703,8 @@ async function run() {
         showWriting(operation, done, total);
       },
     });
-    report.more = `書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒`;
+    const parts = Object.entries({ 接続: took.connect, 消去: took.erase, 書き込み: took.program, 照合: took.verify });
+    report.more = `書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒（${parts.map(([what, s]) => `${what} ${s.toFixed(1)}`).join('、')}）`;
     onBoard = { id, key, sizes: sizesOf(result) };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
