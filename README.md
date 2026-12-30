@@ -26,7 +26,9 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Three views**, chosen in the menu: for beginners (the drawing, and what to do next), for
   those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
   monitor side by side), and one that you put together yourself
-- **Auto format**, from the menu or with Shift+Alt+F (⇧⌥F on a Mac), puts the indents and spaces in order
+- **Auto format**, from the menu or with a key, puts the indents and spaces in order
+- **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
+  its tabs: they work when the page is installed in a window of its own. In a tab, auto format is ⌃T on a Mac and Shift+Alt+F elsewhere
 - **Fonts and sizes** can be chosen for the code, the compiler's output and the serial monitor
 - **Settings** such as the core's version, optimisation and EEPROM stay out of sight, and are offered when a sketch needs them
 - **Sketches are kept in the browser** as you type, and can be saved in folders, as the Arduino IDE

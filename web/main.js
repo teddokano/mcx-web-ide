@@ -11,6 +11,7 @@ import { NAME, SOURCE, openSketch, saveSketch } from './files.js';
 import { FindBar } from './find.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
 import { format } from './format.js';
+import { inOwnWindow, key, mac, pressed } from './keys.js';
 import { EMPTY, LESSONS, lessonFiles } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
@@ -19,7 +20,7 @@ import { coreOf, optionsOf, withCore, withLibraries, withOptions } from './proje
 import { SerialMonitor } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
 import { linkTo, sketchInLink } from './share.js';
-import { TIDY, inWords, key, mac, modeTitle, openView, say, setTalk, showsOrder, startView, view } from './view.js';
+import { inWords, modeTitle, openView, say, setTalk, showsOrder, startView, view } from './view.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1015,9 +1016,9 @@ $('open-view').onclick = () => { $('menu').hidePopover(); openView(); };
 $('open-settings').onclick = $('made-with').onclick = () => { $('menu').hidePopover(); showSpeeds(); settings.open(); };
 $('menu').onbeforetoggle = () => {
   const names = program.libraries.filter((l) => !l.dependency).map((l) => l.name);
-  $('add-library').lastElementChild.textContent = names.length ? `${names[0]}${names.length > 1 ? `ほか${names.length - 1}` : ''}` : 'センサーや画面など';
-  $('open-settings').lastElementChild.textContent = unusual(program);
-  $('open-view').lastElementChild.textContent = modeTitle();
+  $('add-library').querySelector('small').textContent = names.length ? `${names[0]}${names.length > 1 ? `ほか${names.length - 1}` : ''}` : 'センサーや画面など';
+  $('open-settings').querySelector('small').textContent = unusual(program);
+  $('open-view').querySelector('small').textContent = modeTitle();
 };
 
 // ---- to and from the computer, and links
@@ -1118,25 +1119,40 @@ function takeDraft() {
 
 // ---- keys, and the sizes of the places
 
-for (const kbd of document.querySelectorAll('kbd[data-key]')) {
-  kbd.textContent = 'alone' in kbd.dataset ? TIDY : key(kbd.dataset.key, 'shift' in kbd.dataset);
+function stepFile(by) {
+  const files = Object.keys(program.files);
+  showFile(files[(files.indexOf(shown) + by + files.length) % files.length]);
+  editors[shown].select(...editors[shown].selection);
 }
+const DOES = {
+  run, verify, tidy, open: showShelf, new: newProgram, addFile, monitor: toggleTalk,
+  save: () => $('save').click(), libraries: () => $('add-library').click(), settings: () => $('open-settings').click(), view: () => $('open-view').click(),
+  find: () => find.show(), findSelected: () => find.show(), findNext: () => find.go(1), findPrevious: () => find.go(-1),
+  nextFile: () => stepFile(1), previousFile: () => stepFile(-1),
+};
 document.addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return;
-  if (e.shiftKey && e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyF') { // on a Mac the key gives another letter
-    e.preventDefault();
-    if (!e.repeat) tidy();
-    return;
-  }
-  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-  const inCode = $('editor').contains(document.activeElement) || $('find').contains(document.activeElement);
-  const does = (e.shiftKey ? { m: toggleTalk } : {
-    Enter: run, u: run, s: () => $('save').click(), f: inCode ? () => find.show() : null, ...(view.keys ? { r: verify, o: showShelf } : {}),
-  })[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-  if (!does) return;
+  const name = pressed(e, view.keys);
+  if (!name) return;
+  // Elsewhere in the page the browser's own search is of more use to a beginner
+  if (name === 'find' && !view.keys && !$('editor').contains(document.activeElement) && !$('find').contains(document.activeElement)) return;
   e.preventDefault();
-  if (!e.repeat) does();
+  if (!e.repeat || name.startsWith('findN') || name.startsWith('findP')) DOES[name]();
 }, { capture: true });
+
+// In a window of its own, all of these reach the page. The browser says when it can make one
+let offer = null;
+const showOffer = () => { $('own-window').hidden = !offer || !view.keys || inOwnWindow(); };
+addEventListener('beforeinstallprompt', (e) => { offer = e; showOffer(); });
+addEventListener('appinstalled', () => { offer = null; showOffer(); });
+$('own-window').lastElementChild.textContent = `${key('T')}と${key('N')}も使える`;
+$('own-window').onclick = async () => {
+  $('menu').hidePopover();
+  const asked = offer;
+  offer = null; // it can ask only once
+  showOffer();
+  await asked.prompt();
+};
 
 const SIZES = 'mcx-web-ide.sizes';
 let sizes = {};
@@ -1195,6 +1211,7 @@ startView(() => {
   showKept();
   showSpeeds();
   showAll();
+  showOffer();
   toEnd();
 });
 takeDraft();

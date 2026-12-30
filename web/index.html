@@ -6,6 +6,8 @@
 <title>FRDM-MCXA153のプログラムを作る — mcx-web-ide</title>
 <meta name="description" content="NXPのFRDM-MCXA153のプログラムを、ブラウザーだけで書いて動かすページ。インストールは要りません。">
 <link rel="stylesheet" href="./style.css">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body class="app">
 <main id="code">
@@ -23,21 +25,22 @@
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden>整形</button>
     <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-usual="シリアルモニター">ボードからの文字</button><button id="menu-button" data-icon="menu" popovertarget="menu">メニュー</button></div>
     <div id="menu" popover>
-      <button id="menu-verify" data-for="known"><span data-usual="検証（コンパイルだけ）">変換できるか確かめる</span><kbd data-key="R" data-if="keys"></kbd></button>
-      <button id="menu-new" data-for="known"><span data-usual="新しいスケッチ">新しく作る</span></button>
+      <button id="menu-verify" data-for="known"><span data-usual="検証（コンパイルだけ）">変換できるか確かめる</span><kbd data-keys="verify"></kbd></button>
+      <button id="menu-new" data-for="known"><span data-usual="新しいスケッチ">新しく作る</span><kbd data-keys="new"></kbd></button>
       <button id="menu-examples" data-for="known"><span data-usual="スケッチ例">ほかのお手本</span></button>
       <hr data-for="known">
-      <button id="save"><span data-usual="フォルダーに保存">パソコンに保存</span><kbd data-key="S"></kbd></button>
+      <button id="save"><span data-usual="フォルダーに保存">パソコンに保存</span><kbd data-keys="save"></kbd></button>
       <button id="share"><span data-usual="リンクで共有">リンクで人に渡す</span></button>
-      <button id="search"><span data-usual="検索・置換">文字をさがす・置きかえる</span><kbd data-key="F"></kbd></button>
-      <button id="menu-tidy"><span data-usual="自動整形">コードの形をととのえる</span><kbd data-key="F" data-alone></kbd></button>
-      <button id="add-file">ファイルを足す</button>
+      <button id="search"><span data-usual="検索・置換">文字をさがす・置きかえる</span><kbd data-keys="find"></kbd></button>
+      <button id="menu-tidy"><span data-usual="自動整形">コードの形をととのえる</span><kbd data-keys="tidy"></kbd></button>
+      <button id="add-file">ファイルを足す<kbd data-keys="addFile"></kbd></button>
       <hr>
-      <button id="add-library"><span data-usual="ライブラリの管理">ライブラリを足す</span><small></small></button>
-      <button id="menu-monitor" data-for="known"><span data-usual="シリアルモニター">ボードからの文字</span><kbd data-key="M" data-shift></kbd></button>
+      <button id="add-library"><span data-usual="ライブラリの管理">ライブラリを足す</span><small></small><kbd data-keys="libraries"></kbd></button>
+      <button id="menu-monitor" data-for="known"><span data-usual="シリアルモニター">ボードからの文字</span><kbd data-keys="monitor"></kbd></button>
       <button id="choose">ボードを選び直す</button>
-      <button id="open-settings"><span data-usual="ボードとビルドの設定">くわしい設定</span><small></small></button>
-      <button id="open-view">画面の種類と文字<small></small></button>
+      <button id="open-settings"><span data-usual="ボードとビルドの設定">くわしい設定</span><small></small><kbd data-keys="settings"></kbd></button>
+      <button id="open-view">画面の種類と文字<small></small><kbd data-keys="view"></kbd></button>
+      <button id="own-window" hidden>専用のウィンドウで使う<small></small></button>
       <hr>
       <a href="./licenses.html">このページの部品とライセンス</a>
       <p>mcx-web-ide（試作）。独立したプロジェクトで、NXPやArduinoの公式のものではありません。ArduinoはArduino S.r.l.の商標です。</p>

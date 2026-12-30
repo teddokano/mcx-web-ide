@@ -59,6 +59,17 @@ export class FindBar {
     if (this.open) this.#search(this.#matches[this.#current]?.[0] ?? 0);
   }
 
+  /** The next one, or the one before, from the cursor; the bar opens when it is closed */
+  go(by) {
+    if (!this.open) {
+      const before = this.#editor().selection;
+      this.show();
+      const first = this.#matches[this.#current];
+      if (by > 0 && !(first?.[0] === before[0] && first[1] === before[1])) return; // that is the next one
+    }
+    this.step(by);
+  }
+
   step(by) {
     if (!this.#matches.length) return;
     this.#current = (this.#current + by + this.#matches.length) % this.#matches.length;

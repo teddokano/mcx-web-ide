@@ -38,6 +38,9 @@ missing = [n for n in ('toolchain/llvm.core.wasm', 'probe/wasm/index.js', 'forma
 if missing:
     raise SystemExit(f'not there yet: {missing}. See notes/BROWSER_BUILD.md')
 
+# Next to index.html, as an installed page is known by the address of its manifest
+beside = {name: files.pop(name) for name in ('manifest.webmanifest', 'icon.svg')}
+
 assets = {}
 for name in list(files):
     file = name
@@ -52,8 +55,8 @@ files['config.js'] = (f'// Made by tools/make_site.py\nexport const LIBRARY_LIST
 
 index = (web / 'index.html').read_text()
 total = hashlib.sha256(index.encode())
-for name in sorted(files):
-    total.update(name.encode() + b'\0' + hashlib.sha256(files[name]).digest())
+for name, data in sorted({**files, **beside}.items()):
+    total.update(name.encode() + b'\0' + hashlib.sha256(data).digest())
 version = total.hexdigest()[:12]
 head = '<head>\n<meta charset="utf-8">\n'
 if index.count(head) != 1:
@@ -66,6 +69,11 @@ for name, data in files.items():
     out.write_bytes(data)
 page = files['licenses.html'].decode().replace('href="./"', 'href="../../"')
 (site / 'v' / version / 'licenses.html').write_text(page)
+for name, data in beside.items():
+    if index.count(f'href="./{name}"') != 1:
+        raise SystemExit(f'index.html does not name {name} as expected')
+    index = index.replace(f'href="./{name}"', f'href="../../{name}"')
+    (site / name).write_bytes(data)
 (site / 'index.html').write_text(index.replace(head, f'{head}<base href="./v/{version}/">\n'))
 (site / '.nojekyll').write_text('')  # for GitHub Pages: serve the files as they are
 

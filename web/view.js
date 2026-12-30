@@ -2,13 +2,10 @@
 // somebody has put it together. It is the same page each time: only what is shown, where, and in which
 // words differs. notes/VIEWS.md says why
 
+import { hint, key, onWindowChange } from './keys.js';
+
 const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
-export const mac = /^Mac/.test(navigator.platform);
-export const key = (k, shift = false) => `${shift ? (mac ? '⇧' : 'Shift+') : ''}${mac ? '⌘' : 'Ctrl+'}${k}`;
-
-/** The key that puts the code in order. The one others have for it, Ctrl/⌘ + T, is the browser's */
-export const TIDY = mac ? '⇧⌥F' : 'Shift+Alt+F';
 
 /** The buttons that can be at the top, in their order. The menu has all of them */
 const BUTTONS = {
@@ -57,7 +54,7 @@ const ITEMS = [
     { name: 'serial', label: 'シリアルモニターの操作（速さ、改行、時刻など）' },
     { name: 'graph', label: '数が届いたら、すぐグラフに' },
   ]],
-  ['キー', [{ name: 'keys', label: `${key('R')}で検証、${key('O')}で開く（ページの再読み込みには使えなくなる）` }]],
+  ['キー', [{ name: 'keys', label: `Arduino IDEと同じキー（${key('R')}で検証、${key('O')}で開くなど。${key('R')}は、ページの再読み込みに使えなくなる）` }]],
 ];
 
 /** Where the letters can be chosen, whichever the view: their names there, and the size at first */
@@ -184,17 +181,21 @@ function arrange() {
   }
   // For a beginner the menu stays short
   for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = state.mode === 'beginner';
-  for (const e of document.querySelectorAll('kbd[data-if=keys]')) e.hidden = !view.keys;
+  for (const e of document.querySelectorAll('kbd[data-keys]')) {
+    e.textContent = hint(e.dataset.keys, view.keys);
+    e.hidden = !e.textContent;
+  }
   page.classList.toggle('icons', view.icons);
   if (view.icons) $('graph').after($('talk-tools')); // what comes and goes is first, so that nothing moves
   else $('talk').firstElementChild.after($('talk-tools'));
+  const names = { 'bar-verify': 'verify', 'bar-new': 'new', open: 'open', 'bar-libraries': 'libraries', 'bar-save': 'save', 'bar-search': 'find', 'bar-tidy': 'tidy', 'bar-monitor': 'monitor' };
   const hints = {
-    run: key(say('Enter', 'U')), 'bar-verify': view.keys ? key('R') : '', open: view.keys ? key('O') : '', 'bar-save': key('S'), 'bar-search': key('F'), 'bar-tidy': TIDY,
-    'bar-monitor': key('M', true), 'bar-state': 'ボードを選び直す',
+    run: say(key('Enter'), hint('run')), 'bar-state': 'ボードを選び直す',
+    ...Object.fromEntries(Object.entries(names).map(([id, name]) => [id, hint(name, view.keys)])),
   };
-  for (const [id, hint] of Object.entries(hints)) {
-    $(id).dataset.hint = hint;
-    $(id).title = view.icons ? '' : hint; // with the name, in showTip()
+  for (const [id, text] of Object.entries(hints)) {
+    $(id).dataset.hint = text;
+    $(id).title = view.icons ? '' : text; // with the name, in showTip()
   }
 }
 
@@ -330,4 +331,5 @@ export function openView() {
 export function startView(onChange) {
   arrange();
   changed = onChange;
+  onWindowChange(arrange); // other keys
 }
