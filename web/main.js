@@ -464,7 +464,11 @@ function guide(kind, text, detail = '', ways = []) {
   if ($('guide-text').textContent !== inWords(text)) $('guide-text').textContent = inWords(text); // or a screen reader says it again
   $('guide-detail').textContent = inWords(detail);
   $('ways').replaceChildren(...ways.map(([label, does]) => button(inWords(label), does)));
-  $('progress').hidden = $('stages').hidden = true;
+  const mark = $('mark'); // of what has come of it; while it goes on, progress() shows how far it is
+  mark.hidden = kind !== 'ok' && kind !== 'bad';
+  mark.ariaHidden = String(kind !== 'busy'); // the text says it
+  mark.classList.remove('turning');
+  $('part').hidden = true;
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
   $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: 'やってみよう' }), advice ?? '');
@@ -529,11 +533,14 @@ function output() {
   return running && view.verbose && waiting[0]?.key === building?.key ? saying : '';
 }
 
+/** The pie left of the heading; without a total it turns */
 function progress(done, total) {
-  $('stages').hidden = true;
-  $('progress').hidden = false;
-  if (total) Object.assign($('progress'), { max: total, value: Math.min(done, total) });
-  else $('progress').removeAttribute('value');
+  const mark = $('mark');
+  const share = total ? Math.min(1, done / total) : 0.25;
+  mark.hidden = false;
+  mark.classList.toggle('turning', !total);
+  mark.style.setProperty('--done', share);
+  mark.ariaValueNow = total ? String(Math.round(100 * share)) : null;
 }
 
 function showGuide() {
@@ -599,36 +606,21 @@ for (const event of ['connect', 'disconnect']) navigator.usb?.addEventListener(e
 
 // ---- running it on the board
 
-/** Of the writing, in their order: where each starts in the one bar, its share of it, and what it is called */
-const PARTS = {
-  Erase: { from: 0, share: 0.2, name: '消去', now: '消去しています' },
-  Program: { from: 0.2, share: 0.6, name: '書き込み', now: '書き込んでいます' },
-  Verify: { from: 0.8, share: 0.2, name: '照合', now: '照合しています' },
-};
-const UNPLUG = 'ケーブルを抜かないでください。';
-$('stages').append(...Object.values(PARTS).map(({ name }) => {
-  const item = document.createElement('li');
-  item.append(Object.assign(document.createElement('progress'), { max: 1, ariaLabel: name }), document.createElement('span'));
-  return item;
-}));
-let part = null; // the one that is going on
+/** Of the writing: where each starts in the pie, its share of it, and what it is called */
+const PARTS = { Erase: [0, 0.2, '消去'], Program: [0.2, 0.6, '書き込み'], Verify: [0.8, 0.2, '照合'] };
 
-/** One bar for a beginner; else one for each part, with how much of it is done */
+/** One pie and one heading for all of it, as it is short; what goes on is in small letters */
 function showWriting(operation, done, total) {
-  const its = PARTS[operation];
-  if (!its || !total) return;
-  const share = Math.min(1, done / total);
-  if (view.words !== 'usual') { progress(its.from + its.share * share, 1); return; }
-  if (part !== operation) { part = operation; guide('busy', its.now, UNPLUG); }
-  $('progress').hidden = true;
-  $('stages').hidden = false;
-  const at = Object.keys(PARTS).indexOf(operation);
-  Object.values(PARTS).forEach(({ name }, i) => {
-    const item = $('stages').children[i];
-    item.className = i < at ? 'done' : i === at ? 'now' : '';
-    item.firstChild.value = i < at ? 1 : i === at ? share : 0;
-    item.lastChild.textContent = i < at ? `✓ ${name}` : i === at ? `${name} ${Math.floor(100 * share)}%` : name;
-  });
+  const [from, share, name] = PARTS[operation] ?? [];
+  if (!name || !total) return;
+  const all = from + share * Math.min(1, done / total);
+  progress(all, 1);
+  showPart(`${name} ${Math.floor(100 * all + 1e-6)}%`);
+}
+
+function showPart(text) {
+  $('part').hidden = view.words !== 'usual';
+  $('part').textContent = text;
 }
 
 function showStep(data) {
@@ -637,7 +629,7 @@ function showStep(data) {
   if (now && data?.type !== 'step') {
     guide('busy', say('はじめてなので、道具を取りよせています', 'はじめてなので、コンパイラーを読み込んでいます'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。次からは待ちません。`);
     progress(...now);
-  } else if (data?.label === 'library') guide('busy', 'ライブラリを準備しています', data.detail || 'はじめて使うものは、少しかかります。');
+  } else if (data?.label === 'library') { guide('busy', 'ライブラリを準備しています', data.detail || 'はじめて使うものは、少しかかります。'); progress(0, null); }
   else { guide('busy', say('ボード用に変換しています', 'コンパイルしています')); progress(0, null); }
 }
 
@@ -689,9 +681,9 @@ async function run() {
     onStep = null;
     report = { result, more: '' };
     if (result.code !== 0) { cannotBuild(result, run); return; }
-    part = null;
-    guide('busy', say('ボードに送っています', 'ボードにつないでいます'), UNPLUG);
+    guide('busy', say('ボードに送っています', '書き込んでいます'), say('ケーブルを抜かないでください。', '')); // a line that comes and goes would move the output
     progress(0, null);
+    showPart('接続');
     await listenAhead();
     let first = true;
     const since = performance.now();
