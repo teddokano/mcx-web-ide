@@ -1,4 +1,4 @@
-// The keys. They are those of the Arduino IDE, for what this page can do too; notes/VIEWS.md has the list
+// The keys. They are those of the Arduino IDE, for what this page can do too; B is that of VS Code. notes/VIEWS.md has the list
 
 export const mac = /^Mac/.test(navigator.platform);
 
@@ -11,7 +11,7 @@ export const onWindowChange = (then) => ownWindow.addEventListener('change', the
 const KEYS = {
   run: 'U', save: 'S', find: 'F', tidy: 'T', monitor: 'Shift+M',
   verify: 'R', open: 'O', new: 'N', addFile: 'Shift+N', findNext: 'G', findPrevious: 'Shift+G', findSelected: 'E',
-  libraries: 'Shift+I', settings: 'Shift+B', view: ',', nextFile: 'Alt+ArrowRight', previousFile: 'Alt+ArrowLeft',
+  rail: 'B', libraries: 'Shift+I', settings: 'Shift+B', view: ',', nextFile: 'Alt+ArrowRight', previousFile: 'Alt+ArrowLeft',
 };
 const ALWAYS = ['run', 'save', 'find', 'tidy', 'monitor']; // the others only for those who want them: they replace the browser's own
 const BROWSERS = ['tidy', 'new', 'addFile'];

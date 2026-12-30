@@ -585,7 +585,7 @@ builder.onmessage = ({ data }) => {
     status('busy', 'ビルドの準備中…', `コンパイラーなどを読み込んでいます。${mega(data.done)}${data.total ? ` / ${mega(data.total)}` : ''}MB（最初だけ）`);
     progress(data.done, data.total);
   }
-  else waiting?.(data);
+  else if (data.type === 'done') waiting?.(data);
 };
 builder.onerror = (e) => waiting?.({ step: 'crash', code: -1, log: e.message, files: {}, times: {}, libraries: [] });
 

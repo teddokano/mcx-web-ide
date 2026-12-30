@@ -10,8 +10,10 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body class="app">
+<nav id="rail" aria-label="スケッチとライブラリ" hidden></nav>
 <main id="code">
   <header>
+    <button id="rail-toggle" data-icon="rail" class="bar" aria-controls="rail" hidden></button>
     <button id="bar-verify" data-icon="check" class="bar" hidden>検証</button>
     <button id="bar-state" data-icon="board" class="bar" hidden></button>
     <button id="bar-new" data-icon="new" class="bar" hidden>新規</button>
@@ -27,6 +29,7 @@
     <div id="menu" popover>
       <button id="menu-verify" data-for="known"><span data-usual="検証（コンパイルだけ）">変換できるか確かめる</span><kbd data-keys="verify"></kbd></button>
       <button id="menu-new" data-for="known"><span data-usual="新しいスケッチ">新しく作る</span><kbd data-keys="new"></kbd></button>
+      <button id="menu-open" data-for="known">開く<kbd data-keys="open"></kbd></button>
       <button id="menu-examples" data-for="known"><span data-usual="スケッチ例">ほかのお手本</span></button>
       <hr data-for="known">
       <button id="save"><span data-usual="フォルダーに保存">パソコンに保存</span><kbd data-keys="save"></kbd></button>
@@ -70,9 +73,12 @@
   <div id="board"></div>
   <div id="go"><button id="run"><span data-usual="書き込む">ボードで動かす</span></button></div>
   <section id="guide" data-kind="rest">
-    <div role="status">
-      <p id="guide-text"></p>
-      <p id="guide-detail"></p>
+    <div id="guide-head">
+      <div role="status">
+        <p id="guide-text"></p>
+        <p id="guide-detail"></p>
+      </div>
+      <button id="verbose" data-icon="verbose" hidden>ビルド中のメッセージ</button>
     </div>
     <progress id="progress" aria-label="進み具合" hidden></progress>
     <p id="try" hidden></p>

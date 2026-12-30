@@ -1,5 +1,6 @@
 // The build, in a worker so that the page stays responsive: the sketch goes through clang and is
-// linked by lld with the core that gcc has built.
+// linked by lld with the core that gcc has built. While it goes on, it sends what it does and what the tools
+// say ({ type: 'said', text }); all of that is in the result too.
 import { load } from './assets.js';
 import { isSource } from './kinds.js';
 import { folderOf, priority } from './library.js';
@@ -76,6 +77,7 @@ function cFlags(cxxflags) {
 }
 
 let tools = null; // the compiler's session, once started
+let versions = ''; // of clang and lld, as they say it
 let sdk = null; // the pack that is unpacked in it
 
 async function startTools() {
@@ -85,6 +87,10 @@ async function startTools() {
   setAssetLoader((name) => (name === 'llvm-resources.tar' ? new Uint8Array(1024) : download(`toolchain/${name}`)));
   const session = createSession();
   await session.writeFile('work/ready', '');
+  let text = '';
+  const stdout = (bytes) => { if (bytes !== null) text += decoder.decode(bytes); };
+  for (const tool of ['clang', 'ld.lld']) await session.run([tool, '--version'], { stdout, stderr() {} });
+  versions = (text.match(/^(clang version|LLD) [\d.]+/gm) ?? []).join('、').replace('version ', '');
   return session;
 }
 
@@ -168,6 +174,9 @@ async function mountLibraries(session, keys) {
   return libraries;
 }
 
+/** A command as one would type it */
+const typed = (argv) => argv.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : `'${a.replaceAll("'", "'\\''")}'`)).join(' ');
+
 /** src/../a.h is a.h */
 function direct(path) {
   let old;
@@ -204,20 +213,28 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   const times = {};
   downloads.clear();
   const session = await prepare(board, core, options, times);
-  let log = '';
-  const output = new TextDecoder();
-  const stream = (bytes) => { if (bytes !== null) log += output.decode(bytes, { stream: true }); };
+  // A folder made anew each time, so that no file of the last sketch is found
+  const dir = `work/${name}`;
+  let log = ''; // what the tools say: nothing but the sizes, when all is well
+  let said = ''; // that and what is being done, for those who want to see it
+  const tell = (text) => { said += text; postMessage({ type: 'said', text }); };
+  const tidy = (text) => text.replaceAll(`/${dir}/`, '').replace(/(?<![^\s"'(=])(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'))
+    .replace(/^((?:In file included from |\s+from )?)([^:\n]+)(?=:\d+)/gm, (_, before, path) => before + direct(path));
 
-  async function step(label, argv, detail = '') {
+  async function step(label, argv, { detail = '', of = '' } = {}) {
     const since = performance.now();
     postMessage({ type: 'step', label, detail });
+    tell(`${tidy(of && `${of}\n`)}${typed(argv).replaceAll(`/${dir}/`, '')}\n`);
+    let text = '';
+    const output = new TextDecoder();
+    const stream = (bytes) => { if (bytes !== null) text += output.decode(bytes, { stream: true }); };
     const code = await session.run(argv, { stdout: stream, stderr: stream });
+    log += text;
+    if (text) tell(`${tidy(text).trimEnd()}\n`);
     times[label] = (times[label] ?? 0) + elapsed(since);
     return code;
   }
 
-  // A folder made anew each time, so that no file of the last sketch is found
-  const dir = `work/${name}`;
   await session.remove(dir);
   await session.remove('objects');
   const main = `${name}.ino`;
@@ -236,9 +253,11 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   const c = cFlags(cxx);
   const compile = (label, from, to, extra = [], detail = '') => {
     const isC = /\.(c|S)$/.test(from);
-    return step(label, [isC ? 'clang' : 'clang++', ...extra, ...(isC ? c : cxx), '-MD', '-MF', `${to}.d`, '-o', `${to}.o`, from], detail);
+    return step(label, [isC ? 'clang' : 'clang++', ...extra, ...(isC ? c : cxx), '-MD', '-MF', `${to}.d`, '-o', `${to}.o`, from], { detail, of: from });
   };
 
+  const menus = Object.entries(sdk.options).map(([menu, value]) => `${menu}=${options[menu] ?? value}`).join(',');
+  tell(`FQBN: nxp:mcx:${board}${menus && `:${menus}`}\nコア: ${core}（gcc ${sdk.gcc}で作ってあるものを使います）\nコンパイラーとリンカー: ${versions}\n\nスケッチをコンパイルしています…\n`);
   for (const f of sources) {
     result.code = await compile('compile', `/${dir}/${f}`, `/${dir}/${f}`);
     if (result.code !== 0) break;
@@ -265,6 +284,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     };
     need(await librariesRead(session, sources.map((f) => `${dir}/${f}.d`)));
     for (const library of waiting) {
+      tell(`\nライブラリ: ${library.name} ${library.version}\n`);
       const built = await buildLibrary(library);
       if (!built) { result.step = 'library'; result.code = 1; break; }
       const files = [];
@@ -277,12 +297,20 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     }
   }
 
+  function complain(text) {
+    log = `${text}\n${log}`;
+    tell(`${text}\n`);
+  }
+
   /** From the storage, unless it was compiled with another core or another library */
   async function buildLibrary(library) {
     const key = `${library.key}|${sdk.id}|${OBJECTS}`;
     const kept = await get('objects', key);
     const here = (list, names) => list.every((n) => names.includes(n));
-    if (kept && here(kept.added, visible.added.map((l) => l.key)) && here(kept.bundled, visible.bundled.map((l) => l.name))) return kept;
+    if (kept && here(kept.added, visible.added.map((l) => l.key)) && here(kept.bundled, visible.bundled.map((l) => l.name))) {
+      tell('前にコンパイルしたものを使います\n');
+      return kept;
+    }
     const built = { objects: {}, bundled: [], added: [] };
     const read = { bundled: new Set(), added: new Set() };
     for (const [i, f] of library.sources.entries()) {
@@ -304,19 +332,22 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     result.step = 'link';
     result.libraries = [...[...used.added].map((l) => `${l.name} ${l.version}`), ...used.bundled].sort();
     objects.push(...[...used.bundled].sort().flatMap((l) => sdk.libraries[l].objects));
+    tell(`${used.bundled.size ? `\n同梱のライブラリ（作ってあるものを使います）: ${[...used.bundled].sort().join('、')}\n` : ''}\nリンクしています…\n`);
+    // Without --print-memory-usage: it counts up to the stack at the end of the RAM, 92% for any sketch
     result.code = await step('link', ['ld.lld', '-o', `/${elf}`, ...sdk.ldflags.flatMap((f) => (f === '{objects}' ? objects : f))]);
     const [, region, over] = /will not fit in region '(\w+)': overflowed by (\d+) bytes/.exec(log) ?? [];
-    if (region) log = `${/FLASH/i.test(region) ? 'フラッシュ' : 'RAM'}が${over}バイト足りません。\n${log}`;
+    if (region) complain(`${/FLASH/i.test(region) ? 'フラッシュ' : 'RAM'}が${over}バイト足りません。`);
   }
   result.hidden = visible.hidden.map((l) => l.name);
   if (result.code === 0) {
     result.step = 'size';
+    tell('\n大きさを調べています…\n');
     const before = log.length;
     result.code = await step('size', ['size', '-A', `/${elf}`]);
     result.usage = usage(log.slice(before), sdk.limits);
     for (const [kind, { used, size }] of Object.entries(result.usage)) {
       if (used <= size) continue;
-      log = `${{ flash: 'フラッシュ', ram: 'RAM' }[kind]}に入りません: ${used}バイト（使えるのは${size}バイト）\n${log}`;
+      complain(`${{ flash: 'フラッシュ', ram: 'RAM' }[kind]}に入りません: ${used}バイト（使えるのは${size}バイト）`);
       result.code = 1;
     }
   }
@@ -325,8 +356,8 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     result.files[`${main}.bin`] = flashImage(result.files[`${main}.elf`]);
   }
   times.total = elapsed(total);
-  result.log = log.replaceAll(`/${dir}/`, '').replace(/(?<![^\s"'(=])(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'))
-    .replace(/^((?:In file included from |\s+from )?)([^:\n]+)(?=:\d+)/gm, (_, before, path) => before + direct(path));
+  result.log = tidy(log);
+  result.said = said;
   return result;
 }
 

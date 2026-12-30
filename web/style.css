@@ -112,6 +112,10 @@ input, select { background: var(--paper); border-color: #8790a0; padding: .3rem 
 #run:hover:enabled { background: var(--accent-dark); }
 #run:disabled { cursor: default; opacity: .55; }
 #guide { font-size: calc(var(--log-size, 12px) * 1.25); padding: .8rem .2rem; }
+#guide-head { align-items: flex-start; display: flex; gap: .6rem; }
+#guide-head > [role=status] { flex: 1; min-width: 0; }
+#verbose { flex: none; font-size: .85em; margin-top: -.1rem; }
+#verbose[aria-pressed=true] { background: #d3daf7; color: var(--accent-dark); }
 #guide-text { font-weight: 600; }
 #guide[data-kind=ok] #guide-text { color: var(--good); }
 #guide[data-kind=ok] #guide-text::before { content: '✓ '; }
@@ -246,6 +250,14 @@ summary { cursor: pointer; }
 
 /* The code alone, with the rest below it */
 .app.alone { grid-template-columns: minmax(0, 1fr); }
+/* The bar on the left. Its first button hides it, and then is at the same place at the top */
+.app.railed { grid-template-columns: auto minmax(0, 1fr) auto var(--side); }
+.app.railed.alone { grid-template-columns: auto minmax(0, 1fr); }
+#rail { background: var(--desk); display: flex; flex-direction: column; gap: .4rem; overflow-y: auto; padding: calc(.7rem + 1px) .5rem .7rem; }
+#rail button { border-color: transparent; flex: none; padding-inline: .6rem; text-align: left; }
+#rail #rail-toggle { margin-bottom: .5rem; }
+#code > header:has(> #rail-toggle:not([hidden])) { padding-left: .5rem; }
+#rail-toggle { color: var(--quiet); }
 .dense .editor { line-height: 1.5; }
 .dense #meaning { min-height: 0; padding-block: .35rem; }
 #dock-grip { background: var(--desk); }
@@ -261,10 +273,11 @@ summary { cursor: pointer; }
 #talk-grip::before { height: 2.5rem; width: 3px; }
 .output #log-box[open] { display: flex; flex-direction: column; }
 .output #log-box summary { display: none; }
-.output #log { max-height: none; }
-.output #dock #log-box[open] { flex: 1 0 auto; }
-.output #dock #log-box::details-content { display: flex; flex: 1; flex-direction: column; }
-.output #dock #log { flex: 1; }
+.output #log { max-height: 24rem; }
+#log .command { color: var(--quiet); white-space: pre; } /* long: one line each, to be scrolled */
+.output #dock #log-box[open] { flex: 1 1 0; min-height: 6.5rem; }
+.output #dock #log-box::details-content { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.output #dock #log { flex: 1; max-height: none; min-height: 0; }
 #log button { border-radius: 3px; display: inline; font: inherit; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; white-space: pre-wrap; }
 #log button.error { color: var(--bad); }
 #talk-tools { align-items: center; display: flex; flex-wrap: wrap; font-size: .82em; gap: .2rem .7rem; padding: 0 .9rem .3rem; }
@@ -278,6 +291,7 @@ summary { cursor: pointer; }
 #made-with { padding: 0 .4rem; }
 
 /* Buttons as icons: their text stays, out of sight, for screen readers and for the name that comes up */
+[data-icon=rail] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5h17v14h-17zM9.5 5v14'/%3E%3C/svg%3E"); }
 [data-icon=check] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
 [data-icon=board] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10H7zM10 3.5V7M14 3.5V7M10 17v3.5M14 17v3.5M3.5 10H7M3.5 14H7M17 10h3.5M17 14h3.5'/%3E%3C/svg%3E"); }
 [data-icon=new] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 3.5H6v17h12V8zM13.5 3.5V8H18M12 11.5v6M9 14.5h6'/%3E%3C/svg%3E"); }
@@ -288,6 +302,7 @@ summary { cursor: pointer; }
 [data-icon=search] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5'/%3E%3C/svg%3E"); }
 [data-icon=tidy] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16M11 10h9M11 14h9M4 19h16M4 9.5l3 2.5-3 2.5'/%3E%3C/svg%3E"); }
 [data-icon=monitor] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5h17v14h-17zM7 9.5l3 2.5-3 2.5M12.5 15H17'/%3E%3C/svg%3E"); }
+[data-icon=verbose] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h7M15 18h.01M19.5 18h.01'/%3E%3C/svg%3E"); }
 [data-icon=menu] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 7h15M4.5 12h15M4.5 17h15'/%3E%3C/svg%3E"); }
 [data-icon=plug] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3.5V8M15 3.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5'/%3E%3C/svg%3E"); }
 [data-icon=unplug] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3.5V8M15 3.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5M4 4l16 16'/%3E%3C/svg%3E"); }
@@ -299,13 +314,15 @@ summary { cursor: pointer; }
 [data-icon=clock] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 7.5V12l3 2'/%3E%3C/svg%3E"); }
 [data-icon=follow] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5.5h14M5 10h14M7.5 15l4.5 4.5 4.5-4.5'/%3E%3C/svg%3E"); }
 [data-icon=send] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20V5M6 11l6-6 6 6'/%3E%3C/svg%3E"); }
-.app.icons :is(#code, #talk) [data-icon] { border-color: transparent; border-radius: 8px; color: var(--ink); cursor: pointer; flex: none; height: 2.2rem; overflow: clip; padding: 0; position: relative; text-indent: 4rem; white-space: nowrap; width: 2.2rem; }
-.app.icons :is(#code, #talk) [data-icon]::before { background: currentColor; border-radius: 0; content: ''; height: auto; inset: 0; margin: 0; mask: var(--icon) center / 1.35rem no-repeat; position: absolute; width: auto; }
-.app.icons #talk [data-icon] { height: 1.9rem; width: 1.9rem; }
-.app.icons #talk [data-icon]::before { mask-size: 1.15rem; }
+.app.icons :is(#code, #guide, #rail, #talk) [data-icon] { border-color: transparent; border-radius: 8px; color: var(--ink); cursor: pointer; flex: none; height: 2.2rem; overflow: clip; padding: 0; position: relative; text-indent: 4rem; white-space: nowrap; width: 2.2rem; }
+.app.icons :is(#code, #guide, #rail, #talk) [data-icon]::before { background: currentColor; border-radius: 0; content: ''; height: auto; inset: 0; margin: 0; mask: var(--icon) center / 1.35rem no-repeat; position: absolute; width: auto; }
+.app.icons #verbose[aria-pressed=true] { background: #d3daf7; color: var(--accent-dark); }
+.app.icons :is(#guide, #talk) [data-icon] { height: 1.9rem; width: 1.9rem; }
+.app.icons :is(#guide, #talk) [data-icon]::before { mask-size: 1.15rem; }
 .app.icons :is(#bar-verify, #bar-monitor[aria-pressed=true], #talk label:has(:checked), #send [data-icon]) { background: var(--accent-soft); color: var(--accent-dark); }
 .app.icons :is(#bar-verify, #code #bar-state)::before { mask-size: 1.5rem; }
-.app.icons #bar-new { margin-left: .6rem; }
+.app.icons #code #bar-new { margin-left: .6rem; }
+.app.icons #rail-toggle[data-icon] { color: var(--quiet); }
 .icons #bar-state::after { background: var(--paper); border: 2px solid #8790a0; border-radius: 50%; bottom: .2rem; box-shadow: 0 0 0 2px var(--paper); box-sizing: border-box; content: ''; height: .65rem; left: calc(var(--mark) - .75rem); position: absolute; width: .65rem; }
 .icons #bar-state.connected::after { background: #2fb457; border-color: #2fb457; }
 /* Beside it: the board's name while it is connected, or that it is not. The other half is for the tip and for screen readers */
@@ -364,11 +381,14 @@ summary { cursor: pointer; }
 /* One below the other; the button stays at the bottom of the window */
 @media (max-width: 859px) {
   .app { display: block; padding-bottom: 4.6rem; }
+  .app.railed, .app.railed.alone { display: grid; grid-template: auto 1fr / auto minmax(0, 1fr); }
+  #rail { align-self: start; grid-row: 1 / span 2; height: 100dvh; position: sticky; top: 0; }
   #divider, #board-grip, #dock-grip, #talk-grip { display: none; }
   .app:has(header #run) { padding-bottom: 0; }
   #dock { display: block; height: auto; padding: .8rem; }
   #dock #guide { padding: 0 .2rem .8rem; }
-  .output #log { max-height: 14rem; }
+  .output #log, .output #dock #log { max-height: 14rem; }
+  .output #dock #log-box[open] { flex: none; }
   #dock #talk { width: auto; }
   #editor-grip { display: flex; }
   #editor { flex: none; height: var(--editor, 55dvh); }

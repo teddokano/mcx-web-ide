@@ -7,17 +7,19 @@ import { hint, key, onWindowChange } from './keys.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
 
-/** The buttons that can be at the top, in their order. The menu has all of them */
+/** The buttons that can be there, in their order. The menu has all of them */
 const BUTTONS = {
   verify: '検証', run: '書き込む（動かす）', state: 'ボードの状態', new: '新規', examples: '例', libraries: 'ライブラリ', save: '保存', search: '検索', tidy: '整形', monitor: 'シリアルモニター',
 };
+/** Those that can be in the bar on the left instead of at the top */
+const RAIL = ['bar-new', 'open', 'bar-examples', 'bar-libraries', 'bar-save', 'bar-search', 'bar-tidy'];
 
 const MODES = {
   beginner: {
     title: 'はじめての人向け',
     about: 'ボードの図と、次にすることの案内が出ます。',
     has: {
-      words: 'plain', icons: false, below: false, size: 15, dense: false, board: true, meaning: true, tries: true, check: true,
+      words: 'plain', icons: false, rail: false, below: false, size: 15, dense: false, board: true, meaning: true, tries: true, check: true,
       tabs: false, line: false, output: false, monitor: false, serial: false, inside: false, graph: true, keys: false, bar: [],
     },
   },
@@ -25,7 +27,7 @@ const MODES = {
     title: '経験者向け',
     about: 'Arduino IDEに慣れた人に。検証と書き込みのボタン、出力、シリアルモニターが並びます。',
     has: {
-      words: 'usual', icons: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
+      words: 'usual', icons: true, rail: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
       tabs: true, line: true, output: true, monitor: true, serial: true, inside: true, graph: false, keys: true,
       bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'monitor'],
     },
@@ -36,6 +38,7 @@ const MODES = {
 /** What can be chosen. Without values: to have it or not */
 const ITEMS = [
   ['置き場所と文字', [
+    { name: 'rail', label: '新規、開く、例などのボタンの場所', values: [[false, '上'], [true, '左のバー']] },
     { name: 'below', label: '結果とシリアルモニターの場所', values: [[false, '右の列'], [true, 'コードの下']] },
     { name: 'inside', label: 'ボードに送る文字を打つ所', values: [[false, '下の欄'], [true, '届いた文字のすぐ下']] },
     { name: 'words', label: '言葉', values: [['plain', 'やさしい言葉（動かす、お手本）'], ['usual', 'よく使われる言葉（書き込む、例）']] },
@@ -72,7 +75,7 @@ const FONTS = ['SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Cascadia Code', 'Casca
 
 /** What the page is to be like now: the names are those of MODES' `has` */
 export const view = {};
-let state = { mode: 'beginner', own: null, talk: null, letters: {} };
+let state = { mode: 'beginner', own: null, talk: null, folded: false, verbose: false, letters: {} };
 
 /** Only what is known, and of the right kind */
 function sound(own) {
@@ -96,8 +99,8 @@ function soundLetters(letters) {
 
 function read() {
   try {
-    const { mode, own, talk, letters } = JSON.parse(localStorage.getItem(KEY)) ?? {};
-    state = { mode: mode in MODES ? mode : 'beginner', own: sound(own), talk: typeof talk === 'boolean' ? talk : null, letters: soundLetters(letters) };
+    const { mode, own, talk, folded, verbose, letters } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    state = { mode: mode in MODES ? mode : 'beginner', own: sound(own), talk: typeof talk === 'boolean' ? talk : null, folded: folded === true, verbose: verbose === true, letters: soundLetters(letters) };
     const usual = state.own?.dense ? MODES.experienced.has.size : MODES.beginner.has.size;
     if (state.own && ![14, 15].includes(state.own.size)) { // it used to be chosen there, for that view only
       state.letters.code.size ??= state.own.size;
@@ -109,6 +112,7 @@ function read() {
 function take() {
   if (state.mode === 'custom' && !state.own) state.mode = 'beginner';
   Object.assign(view, state.mode === 'custom' ? state.own : MODES[state.mode].has, { talk: state.talk });
+  view.verbose = view.output && state.verbose; // its button is with the output
 }
 read();
 take();
@@ -133,11 +137,23 @@ function set(next) {
 /** Whether the serial monitor is there: true, false, or null for as the view has it */
 export const setTalk = (talk) => set({ talk });
 
+/** Whether all that is done in a build is to be seen, or only what the compiler has to say */
+export const toggleVerbose = () => set({ verbose: !state.verbose });
+
+/** Hides the bar on the left, or shows it again */
+export function toggleRail() {
+  if (!view.rail) return;
+  const had = document.activeElement === $('rail-toggle') || $('rail').contains(document.activeElement);
+  set({ folded: !state.folded });
+  if (had) $('rail-toggle').focus(); // it has been moved
+}
+
 const quoted = (font) => `"${font.replace(/["\\\n]/g, '')}"`;
 
 /** Puts everything where the view has it */
 function arrange() {
-  const { below, board, bar, line } = view;
+  const { below, board, bar, line, rail } = view;
+  const railed = rail && !state.folded;
   const desk = board || !below;
   const runAbove = bar.includes('run') || !desk; // there is always one
   $('desk').hidden = $('divider').hidden = !desk;
@@ -152,19 +168,30 @@ function arrange() {
   $('dock').hidden = $('dock-grip').hidden = !below;
   if (below) $('dock').append($('guide'), $('talk-grip'), $('talk'));
   else $('desk').append($('guide'), $('board-grip'), $('talk'));
-  $(bar.length ? 'bar-tidy' : 'open').after($('title'));
+  const tools = RAIL.map($);
+  if (rail) $('rail').append(...tools);
+  else $('bar-state').after(...tools);
+  $('rail').hidden = !railed;
+  $('rail-toggle').hidden = !rail;
+  $('rail-toggle').textContent = railed ? 'バーを隠す' : 'バーを出す';
+  $('rail-toggle').setAttribute('aria-expanded', railed);
+  (railed ? $('rail') : $('bar-verify').parentElement).prepend($('rail-toggle')); // the same place on the screen
+  $(rail ? 'bar-state' : bar.length ? 'bar-tidy' : 'open').after($('title'));
   $('line').hidden = !line;
   if (line) $('line').append($('note'));
   else $('title').after($('note'));
   $('meaning').hidden = !view.meaning;
   $('talk-tools').hidden = !view.serial;
   $('log-box').open = view.output;
+  $('verbose').hidden = !view.output;
+  $('verbose').setAttribute('aria-pressed', view.verbose);
   $('talk').classList.toggle('inside', view.inside);
   $(view.inside ? 'monitor' : 'talk').append($('send'));
   $('input').placeholder = view.inside ? 'ボードに送る文字（Enterで送る）' : 'ボードに送る文字';
 
   const page = document.body;
   page.classList.toggle('alone', !desk);
+  page.classList.toggle('railed', railed);
   page.classList.toggle('below', below);
   page.classList.toggle('dense', view.dense);
   page.classList.toggle('output', view.output);
@@ -188,7 +215,7 @@ function arrange() {
   page.classList.toggle('icons', view.icons);
   if (view.icons) $('graph').after($('talk-tools')); // what comes and goes is first, so that nothing moves
   else $('talk').firstElementChild.after($('talk-tools'));
-  const names = { 'bar-verify': 'verify', 'bar-new': 'new', open: 'open', 'bar-libraries': 'libraries', 'bar-save': 'save', 'bar-search': 'find', 'bar-tidy': 'tidy', 'bar-monitor': 'monitor' };
+  const names = { 'rail-toggle': 'rail', 'bar-verify': 'verify', 'bar-new': 'new', open: 'open', 'bar-libraries': 'libraries', 'bar-save': 'save', 'bar-search': 'find', 'bar-tidy': 'tidy', 'bar-monitor': 'monitor' };
   const hints = {
     run: say(key('Enter'), hint('run')), 'bar-state': 'ボードを選び直す',
     ...Object.fromEntries(Object.entries(names).map(([id, name]) => [id, hint(name, view.keys)])),
@@ -218,6 +245,11 @@ function showTip(e) {
     tip.replaceChildren(of.textContent.trim(), ...(of.dataset.hint ? [Object.assign(document.createElement('small'), { textContent: of.dataset.hint })] : []));
     tip.hidden = false;
     const box = of.getBoundingClientRect();
+    if ($('rail').contains(of)) {
+      tip.style.left = `${box.right + 8}px`;
+      tip.style.top = `${box.top + (box.height - tip.offsetHeight) / 2}px`;
+      return;
+    }
     const below = box.bottom + 6 + tip.offsetHeight < window.innerHeight;
     tip.style.left = `${Math.max(4, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, document.documentElement.clientWidth - tip.offsetWidth - 4))}px`;
     tip.style.top = `${below ? box.bottom + 6 : box.top - 6 - tip.offsetHeight}px`;
@@ -242,7 +274,7 @@ function choose(mode) {
   show();
 }
 
-const setOwn = (parts) => set({ own: { ...state.own, ...parts }, ...('monitor' in parts ? { talk: null } : {}) });
+const setOwn = (parts) => set({ own: { ...state.own, ...parts }, ...('monitor' in parts ? { talk: null } : {}), ...('rail' in parts ? { folded: false } : {}) });
 
 function row({ name, label, values }) {
   if (!values) {
@@ -318,7 +350,7 @@ function show() {
   const anew = (mode) => element('button', { type: 'button', textContent: `${MODES[mode].title}の形`, onclick: () => { set({ own: structuredClone(MODES[mode].has), talk: null }); show(); } });
   $('own').replaceChildren(
     ...ITEMS.map(([title, items]) => element('section', {}, element('h3', { textContent: title }), ...items.map(row))),
-    element('section', {}, element('h3', { textContent: '上に並べるボタン ' }, element('small', { textContent: '置かなくても、どれもメニューにあります' })), element('div', { className: 'ticks' }, ...buttons)),
+    element('section', {}, element('h3', { textContent: '並べるボタン ' }, element('small', { textContent: '置かなくても、どれもメニューにあります' })), element('div', { className: 'ticks' }, ...buttons)),
     element('section', {}, element('h3', { textContent: '選び直す ' }, element('small', { textContent: 'ここで選んだものは消えます' })), element('div', { className: 'anew' }, anew('beginner'), anew('experienced'))));
 }
 

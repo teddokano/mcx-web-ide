@@ -21,7 +21,7 @@ import { coreOf, optionsOf, withCore, withLibraries, withOptions } from './proje
 import { SerialMonitor } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
 import { linkTo, sketchInLink } from './share.js';
-import { inWords, modeTitle, openView, say, setTalk, showsOrder, startView, view } from './view.js';
+import { inWords, modeTitle, openView, say, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view } from './view.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -96,7 +96,7 @@ function openProgram(next) {
   advice = null;
   graphWanted = null;
   chosen = null;
-  report = '';
+  report = null;
   verified = null;
   clearTalk();
   keep();
@@ -286,13 +286,15 @@ let built = null; // the last result, with its key
 let building = null;
 let fetched = null; // how much of the tools: [done, total]
 let onStep = null;
+let saying = ''; // what the build that is going on has said so far
 
 builder.onmessage = ({ data }) => {
   if (data.type === 'download') fetched = [data.done, data.total];
-  if (data.type === 'done') { fetched = null; waiting.shift()(data); }
+  if (data.type === 'done') { fetched = null; saying = ''; waiting.shift().resolve(data); }
+  else if (data.type === 'said') { saying += data.text; if (running && view.output) showLog(output()); }
   else onStep?.(data);
 };
-builder.onerror = (e) => waiting.shift()?.({ step: 'crash', code: -1, log: e.message, files: {} });
+builder.onerror = (e) => waiting.shift()?.resolve({ step: 'crash', code: -1, log: e.message, files: {} });
 
 function build() {
   const key = keyOf(program);
@@ -315,7 +317,7 @@ function build() {
       return { step: 'prepare', code: -1, log: '', says: error.message, files: {}, key };
     }
     const r = await new Promise((resolve) => {
-      waiting.push(resolve);
+      waiting.push({ resolve, key });
       builder.postMessage({ board: BOARD_ID, core, options: usable, name, files, libraries: libraries.map((l) => l.key) });
     });
     // One that failed for the lack of the tools may go well the next time
@@ -454,7 +456,7 @@ let advice = null; // from a lesson, after it has run
 let look = ''; // what there is to see on the board now, as far as the lesson knows
 let onBoard = null; // { id, key } of the program that this page has written last
 let ranBefore = localStorage.getItem('mcx-web-ide.ran'); // the id of the last program, or null
-let report = ''; // of the last build that was asked for: all that the tools say
+let report = null; // of the last build that was asked for: { result, more }, more being what came after it
 let verified = null; // { key, sizes } of a build that went well and was only that
 
 function guide(kind, text, detail = '', ways = []) {
@@ -463,7 +465,7 @@ function guide(kind, text, detail = '', ways = []) {
   $('guide-detail').textContent = inWords(detail);
   $('ways').replaceChildren(...ways.map(([label, does]) => button(inWords(label), does)));
   $('progress').hidden = true;
-  showLog(view.output ? report : kind === 'bad' ? failed?.log ?? '' : '');
+  showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
   $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: 'やってみよう' }), advice ?? '');
   $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && 'usb' in navigator); // 1, 2, 3
@@ -472,10 +474,13 @@ function guide(kind, text, detail = '', ways = []) {
 /** The tools' output; a message about a line of the program leads to it */
 let logShown = '';
 function showLog(text) {
+  const log = $('log');
+  const atEnd = !logShown || log.scrollTop + log.clientHeight > log.scrollHeight - 30;
   $('log-box').hidden = !text;
   if (text === logShown) return;
   logShown = text;
-  $('log').replaceChildren(...text.split(/^([^:\n]+:\d+:\d+: (?:fatal )?(?:error|warning|note): .*)$/m).map((piece, i) => {
+  log.replaceChildren(...text.split(/^([^:\n]+:\d+:\d+: (?:fatal )?(?:error|warning|note): .*|(?:clang(?:\+\+)?|ld\.lld|size) .*)$/m).map((piece, i) => {
+    if (i % 2 && /^(clang|ld\.lld|size)[+ ]/.test(piece)) return Object.assign(document.createElement('span'), { className: 'command', textContent: piece });
     const [, file, line, column] = i % 2 ? /^([^:]+):(\d+):(\d+)/.exec(piece) : [];
     if (!(file in program.files)) return piece;
     const link = button(piece, () => {
@@ -487,7 +492,12 @@ function showLog(text) {
     link.className = / (?:fatal )?error: /.test(piece) ? 'error' : '';
     return link;
   }));
-  $('log').scrollTop = 0;
+  if (!view.verbose) log.scrollTop = 0;
+  else {
+    const wrong = !running && log.querySelector('.error');
+    if (wrong) log.scrollTop += wrong.getBoundingClientRect().top - log.getBoundingClientRect().top - 20;
+    else if (atEnd) log.scrollTop = log.scrollHeight;
+  }
 }
 
 const sizesOf = ({ usage }) => (usage ? Object.entries({ flash: 'フラッシュ', ram: 'RAM' }).map(([kind, name]) => {
@@ -498,16 +508,25 @@ const sizesOf = ({ usage }) => (usage ? Object.entries({ flash: 'フラッシュ
 /** Not where the output has them too */
 const sizesHere = ({ sizes }) => (view.words === 'usual' && !view.output ? sizes : '');
 
-/** For the output: what the tools say but for the table of sizes, the libraries, and the sizes in short */
-function reportOf(result) {
-  const { log = '', libraries: used = [], hidden = [], says, times } = result;
+/** For the output: what the tools say but for the table of sizes, the libraries, and the sizes in short. Or all that was done */
+function reportOf({ result, more }) {
+  const { log = '', said, libraries: used = [], hidden = [], says, times = {} } = result ?? {};
+  const seconds = (ms) => `${(ms / 1000).toFixed(1)}秒`;
+  const parts = view.verbose ? Object.entries({ compile: 'スケッチ', library: 'ライブラリ', link: 'リンク' }).filter(([k]) => times[k]).map(([k, name]) => `${name}${(times[k] / 1000).toFixed(2)}秒`) : [];
   return [
     ...hidden.map((n) => `${n}は、足したものでなく、コアに同梱のものを使います。`),
-    log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
+    view.verbose && said ? `${said.trim()}\n` : log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
     says ?? '',
     used.length ? `使ったライブラリ: ${used.join('、')}` : '',
-    result.code === 0 ? `${sizesOf(result)}${times?.total ? `\nコンパイルとリンク: ${(times.total / 1000).toFixed(1)}秒` : ''}` : '',
+    result?.code === 0 ? `${sizesOf(result)}${times.total ? `\nコンパイルとリンク: ${seconds(times.total)}${parts.length ? `（${parts.join('、')}）` : ''}` : ''}` : '',
+    more,
   ].filter(Boolean).join('\n');
+}
+
+/** What there is to see of a build: as it comes while it goes on, for those who want that, and what has come of it after that */
+function output() {
+  if (report) return reportOf(report);
+  return running && view.verbose && waiting[0]?.key === building?.key ? saying : '';
 }
 
 function progress(done, total) {
@@ -603,7 +622,7 @@ async function verify() {
   clearTimeout(checkTimer);
   setRunning(true);
   failed = null;
-  report = '';
+  report = null;
   started = true;
   onStep = showStep;
   showStep();
@@ -611,7 +630,7 @@ async function verify() {
   const result = await build();
   onStep = null;
   setRunning(false);
-  report = reportOf(result);
+  report = { result, more: '' };
   verified = result.code === 0 ? { key, sizes: sizesOf(result) } : null;
   if (result.code !== 0) cannotBuild(result, verify);
   showAll();
@@ -623,7 +642,7 @@ async function run() {
   clearTimeout(checkTimer);
   setRunning(true);
   failed = null;
-  report = '';
+  report = null;
   const { id } = program;
   try {
     // Before the build: the browser lets a click open its list only for a few seconds
@@ -637,7 +656,7 @@ async function run() {
     const key = keyOf(program);
     const result = await build();
     onStep = null;
-    report = reportOf(result);
+    report = { result, more: '' };
     if (result.code !== 0) { cannotBuild(result, run); return; }
     guide('busy', say('ボードに送っています', '書き込んでいます'), 'ケーブルを抜かないでください。');
     progress(0, null);
@@ -653,7 +672,7 @@ async function run() {
         if (total && share) progress(from + share * Math.min(1, done / total), 1);
       },
     });
-    report += `\n書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒`;
+    report.more = `書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒`;
     onBoard = { id, key, sizes: sizesOf(result) };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
@@ -664,7 +683,7 @@ async function run() {
       detail: '一覧に「MCU-LINK…」が出ないときは、基板に「MCU-Link」とある端子に挿しているか、充電だけのケーブルでないかを確かめてください。',
     } : { // What the page itself says is in Japanese; the rest is for the output
       text: say('動かせませんでした', '書き込めませんでした'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [['ボードを選び直す', chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` };
-    if (failed.log) report += `\n${failed.log}`;
+    if (failed.log) report = { result: report?.result ?? null, more: failed.log };
   } finally {
     setRunning(false);
     onStep = null;
@@ -1008,7 +1027,10 @@ async function showShelf() {
   $('lessons').replaceChildren(...await Promise.all(Object.entries(LESSONS).map(async ([name, { title, about }]) =>
     card(await lessonFiles(name).catch(() => ({})), title, about, () => openLesson(name)))));
 }
+$('rail-toggle').onclick = toggleRail;
+$('verbose').onclick = toggleVerbose;
 $('open').onclick = showShelf;
+$('menu-open').onclick = () => { $('menu').hidePopover(); showShelf(); };
 $('new').onclick = $('bar-new').onclick = $('menu-new').onclick = newProgram;
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.querySelector('.close').onclick = () => dialog.close();
@@ -1179,7 +1201,7 @@ function stepFile(by) {
   editors[shown].select(...editors[shown].selection);
 }
 const DOES = {
-  run, verify, tidy, open: showShelf, new: newProgram, addFile, monitor: toggleTalk,
+  run, verify, tidy, open: showShelf, new: newProgram, addFile, monitor: toggleTalk, rail: toggleRail,
   save: () => $('save').click(), libraries: () => $('add-library').click(), settings: () => $('open-settings').click(), view: () => $('open-view').click(),
   find: () => find.show(), findSelected: () => find.show(), findNext: () => find.go(1), findPrevious: () => find.go(-1),
   nextFile: () => stepFile(1), previousFile: () => stepFile(-1),
@@ -1267,6 +1289,7 @@ startView(() => {
   showAll();
   showOffer();
   toEnd();
+  if (running && view.output) showLog(output());
 });
 takeDraft();
 await lookForPort();
