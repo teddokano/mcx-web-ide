@@ -1,5 +1,7 @@
-// Blinks the on-board LED and reports each change on the serial port
-unsigned long count = 0;
+// ボードの緑のLEDを点滅させて、その回数をパソコンに送る
+// 500を100に変えると、点滅が速くなる
+
+int count = 0;
 
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
@@ -7,19 +9,12 @@ void setup() {
 }
 
 void loop() {
-  digitalWrite(LED_BUILTIN, HIGH);
-  report("on");
+  digitalWrite(LED_BUILTIN, LOW);   // 点灯（このボードのLEDは、LOWで光る）
   delay(500);
-  digitalWrite(LED_BUILTIN, LOW);
-  report("off");
+  digitalWrite(LED_BUILTIN, HIGH);  // 消灯
   delay(500);
-}
 
-void report(const char *state) {
-  Serial.print("LED ");
-  Serial.print(state);
-  Serial.print(", count = ");
-  Serial.print(count++);
-  Serial.print(", seconds = ");
-  Serial.println(millis() / 1000.0f, 3);
+  count++;
+  Serial.print(count);
+  Serial.println("回 点滅しました");
 }

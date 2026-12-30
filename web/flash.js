@@ -19,6 +19,11 @@ export async function chooseBoard({ again = false } = {}) {
   return device;
 }
 
+/** Whether a board that was allowed before is plugged in: the browser does not tell of others */
+export async function boardIsHere() {
+  return 'usb' in navigator && (await navigator.usb.getDevices()).some((d) => isMcuLink(d) && BOARD.test(d.productName ?? ''));
+}
+
 /**
  * Writes the .elf, checks it, and starts it.
  * @param {{ elf: Uint8Array, serial: string, onProgress?: (operation: string, done: number, total: number | null) => void }} job

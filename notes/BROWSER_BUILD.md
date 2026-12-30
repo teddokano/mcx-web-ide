@@ -12,7 +12,7 @@ FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコン
 2. `python3 tools/make_sdk.py` … コア1.0.2をタグから取り出し、gccでビルドして`web/sdk/frdm_mcxa153/1.0.2.pack.gz`を作る。比較用のgccの結果は`build/ref/1.0.2/`。
    ほかの版は`--tag 1.0.1`のように指定する（[CORE_VERSIONS.md](CORE_VERSIONS.md)）
 3. `python3 tools/make_probe.py` … 書き込みの部品（`probe-web`）を取り、esbuildでJavaScriptに変換して`web/probe/`に置く
-4. `python3 tools/serve.py` … http://localhost:8153/ を開き、「ビルド」を押す
+4. `python3 tools/serve.py` … http://localhost:8153/ を開き、「ビルドだけ」を押す
 5. 比較: ブラウザーのコンソールで次を実行してから、`python3 tools/compare.py`（終了コード0なら合格）
 
 ```js
@@ -80,7 +80,8 @@ w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files
 - フラッシュとRAMの使用量は、`platform.txt`の数え方で出す（arduino-cliと同じ区画）。RAMにはヒープの8KBを含む
 - EEPROMなしで`EEPROM.h`を使うと、コアの`#error`で止まる（Arduino IDEと同じ）
 - 確かめたこと（コア1.0.2）: 例106本は既定で全部成功。-Os・EEPROMなしでは101本が成功し、残り5本はEEPROMを使う例。
-  `tools/compare.py --options os-off`も合格（`.bin`はgccより32バイト小さい）。実機では未確認
+  `tools/compare.py --options os-off`も合格（`.bin`はgccより32バイト小さい）。
+  -Osは実機でも問題なし（ユーザーの確認、2026-12-30）。EEPROMなしは実機では未確認
 
 ## 分かったこと
 

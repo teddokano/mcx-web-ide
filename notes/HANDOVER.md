@@ -5,6 +5,7 @@
 色分け・保存・例の一覧: [EDITOR.md](EDITOR.md)。コアの版の切り替え: [CORE_VERSIONS.md](CORE_VERSIONS.md)。
 3rd-partyのライブラリ: [LIBRARIES.md](LIBRARIES.md)。
 公開の準備: [PUBLISHING.md](PUBLISHING.md)。
+はじめての人のための画面（いまの`web/index.html`。12月31日に本番の画面にした）: [BEGINNER_UI.md](BEGINNER_UI.md)。
 
 ## ユーザーが決めたこと
 - 目標: Arduino IDEと同等の「編集・ビルド・書き込み」を、ローカルへのインストールなしで行う

@@ -7,8 +7,8 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header><h1>使っている部品とライセンス</h1></header>
-<main class="document">
+<main class="page">
+<h1>使っている部品とライセンス</h1>
 <p>mcx-web-ide自身はMIT Licenseです（<a href="https://github.com/teddokano/mcx-web-ide/blob/main/LICENSE">全文</a>、<a href="https://github.com/teddokano/mcx-web-ide">ソース</a>）。</p>
 <p>このページは、次のソフトウェアをブラウザーに送り、その中で動かします。それぞれの権利は、それぞれの作者にあります。</p>
 <table>
@@ -41,9 +41,13 @@
 <tr>
   <td>probe-web（<code>@probe-web/client</code> 0.7.0）と、その中のprobe-rs。書き込みに使います</td>
   <td>MITまたはApache License 2.0（<a href="./probe/LICENSE-MIT">MITの全文</a>）</td>
-  <td><a href="https://github.com/beriberikix/probe-web/tree/v0.7.0">probe-web</a>（<a href="https://github.com/beriberikix/probe-web/blob/v0.7.0/Cargo.lock">使っているRustのライブラリ</a>）、<a href="https://github.com/probe-rs/probe-rs">probe-rs</a></td>
+  <td><a href="https://github.com/beriberikix/probe-web/tree/v0.7.0">probe-web</a>、<a href="https://github.com/probe-rs/probe-rs">probe-rs</a></td>
 </tr>
 </table>
+
+<h2>書き込みの部品について</h2>
+<p>probe-webには、probe-rsの改造版など、約220個のRustのライブラリが入っています。それぞれのライセンス、ソースの場所、著作権表示は<a href="./probe-licenses.txt">一覧（英語、255KB）</a>にあります。ほとんどはMITかApache-2.0で、<code>alterable_logger</code>・<code>colored</code>・<code>serialport</code>はMPL-2.0です。</p>
+<p>probe-rsには、各社のマイコンのフラッシュに書くための小さなプログラムも入っています。多くは、各社が配布するCMSIS-Packから作られたものです。</p>
 
 <h2>作ったスケッチについて</h2>
 <p>ビルドした<code>.elf</code>と<code>.bin</code>には、コア、newlib、libgccの一部が入ります。libgccとlibstdc++は、GCC Runtime Library Exceptionによって、スケッチのライセンスを問わずに組み込めます。使ったライブラリには、それぞれのライセンスがあります。</p>

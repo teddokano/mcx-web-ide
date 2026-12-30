@@ -3,121 +3,132 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>mcx-web-ide（試作）</title>
+<title>FRDM-MCXA153のプログラムを作る — mcx-web-ide</title>
+<meta name="description" content="NXPのFRDM-MCXA153のプログラムを、ブラウザーだけで書いて動かすページ。インストールは要りません。">
 <link rel="stylesheet" href="./style.css">
 </head>
-<body>
-<header>
-  <h1>mcx-web-ide</h1>
-  <span class="quiet">試作</span>
-  <span class="board">FRDM-MCXA153</span>
-  <span class="quiet">ビルドも書き込みも、このブラウザーの中で行います。</span>
-</header>
-<main>
-<section class="card" aria-labelledby="edit-title">
-<div class="head">
-  <h2 id="edit-title">編集</h2>
-  <label>スケッチ <input id="name" size="24" spellcheck="false" autocomplete="off"></label>
-  <label>コア <select id="core"></select></label>
-  <span id="options" class="row"></span>
-  <span id="newer" class="quiet"></span>
-  <span id="saved" class="quiet"></span>
-</div>
-<div class="row">
-  <button id="new">新規</button>
-  <label>例 <select id="examples"><option value="">選んでください</option></select></label>
-  <button id="open">フォルダーを開く</button>
-  <button id="save">フォルダーに保存</button>
-  <button id="share" title="このスケッチを開くリンクをコピーする">共有リンク</button>
-  <button id="search" title="Ctrl+F（Macは⌘F）">検索・置換</button>
-</div>
-<div class="row" id="libraries">
-  <span>ライブラリ</span>
-  <span id="library-list" class="row"></span>
-  <button id="add-library">ライブラリを追加</button>
-</div>
-<div class="row" id="tabs" role="tablist" aria-label="ファイル"></div>
-<form id="find" class="row" aria-label="検索と置換" hidden>
-  <input name="query" placeholder="検索" aria-label="検索する文字" autocomplete="off" spellcheck="false">
-  <button type="button" name="previous" title="前へ（Shift+Enter）" aria-label="前へ">↑</button>
-  <button type="button" name="next" title="次へ（Enter）" aria-label="次へ">↓</button>
-  <label><input type="checkbox" name="matchCase"> 大文字と小文字を区別</label>
-  <output name="count" class="quiet"></output>
-  <span class="row">
-    <input name="replacement" placeholder="置換後" aria-label="置換後の文字" autocomplete="off" spellcheck="false">
+<body class="app">
+<main id="code">
+  <header>
+    <button id="open">開く</button>
+    <input id="title" aria-label="プログラムの名前" spellcheck="false" autocomplete="off" maxlength="60">
+    <span id="note" role="status"></span>
+    <button id="menu-button" popovertarget="menu">メニュー</button>
+    <div id="menu" popover>
+      <button id="save">パソコンに保存<kbd data-key="S"></kbd></button>
+      <button id="share">リンクで人に渡す</button>
+      <button id="search">文字をさがす・置きかえる<kbd data-key="F"></kbd></button>
+      <button id="add-file">ファイルを足す</button>
+      <hr>
+      <button id="add-library">ライブラリを足す<small></small></button>
+      <button id="choose">ボードを選び直す</button>
+      <button id="open-settings">くわしい設定<small></small></button>
+      <hr>
+      <a href="./licenses.html">このページの部品とライセンス</a>
+      <p>mcx-web-ide（試作）。独立したプロジェクトで、NXPやArduinoの公式のものではありません。ArduinoはArduino S.r.l.の商標です。</p>
+    </div>
+  </header>
+  <div id="tabs" role="tablist" aria-label="ファイル" hidden></div>
+  <form id="find" aria-label="検索と置換" hidden>
+    <input name="query" placeholder="さがす" aria-label="さがす文字" autocomplete="off" spellcheck="false">
+    <button type="button" name="previous" aria-label="前へ">↑</button>
+    <button type="button" name="next" aria-label="次へ">↓</button>
+    <output name="count"></output>
+    <input name="replacement" placeholder="置きかえる" aria-label="置きかえたあとの文字" autocomplete="off" spellcheck="false">
     <button type="button" name="one">置換</button>
-    <button type="button" name="all">すべて置換</button>
+    <button type="button" name="all">すべて</button>
+    <label><input type="checkbox" name="matchCase"> 大文字と小文字を区別</label>
     <button type="button" name="close">閉じる</button>
-  </span>
-</form>
-<div id="editor"></div>
-</section>
-<section class="card" aria-labelledby="write-title">
-<div class="head">
-  <h2 id="write-title">書き込み</h2>
-  <button id="build">ビルド</button>
-  <button id="write" class="primary">ビルドして書き込む</button>
-  <button id="choose">ボードを選び直す</button>
-  <span id="status" role="status"></span>
-</div>
-<div class="row" id="usage"></div>
-<div class="row" id="downloads"></div>
-<details id="flasher">
-  <summary>ほかの方法で書き込む（probe-webのFlasher）</summary>
-  <p>チップ全体の消去、照合だけ、ほかで作った<code>.elf</code>の書き込みなどができる、外部の汎用ページです。</p>
-  <ol>
-    <li>「ビルド」のあと、上に出る<code>.elf</code>をダウンロードします。</li>
-    <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer">Flasherを開く</a>（FRDM-MCXA153用の設定で開きます）</li>
-    <li>Connect → Authorize device… → Attach と進み、<code>.elf</code>を選んで Flash を押します。formatが<code>elf</code>になっているか確かめてください。</li>
-    <li>ボードのRESETを押すと、スケッチが動きます。終わったら、そのタブを閉じます。開いている間は、このページから書き込めません。</li>
-  </ol>
-</details>
-<pre class="output" id="log" aria-label="ビルドの出力"></pre>
-</section>
-<section class="card" aria-labelledby="serial-title">
-<div class="head">
-  <h2 id="serial-title">シリアルモニター</h2>
-  <button id="connect">接続</button>
-  <label>速度 <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select></label>
-  <button id="clear">消去</button>
-  <span class="switch" role="group" aria-label="表示">
-    <button id="as-text" aria-pressed="true">文字</button><button id="as-plot" aria-pressed="false">グラフ</button>
-  </span>
-  <span id="serial-status" role="status"></span>
-</div>
-<pre class="output" id="monitor" aria-label="シリアルの受信"></pre>
-<div id="plot" hidden>
-  <div class="row">
-    <div id="plot-legend" class="row"></div>
-    <label>横幅 <select id="plot-points"><option value="50">50行</option><option value="200" selected>200行</option><option value="1000">1000行</option><option value="5000">5000行</option></select></label>
-    <button id="plot-pause">一時停止</button>
-  </div>
-  <div id="plot-area">
-    <canvas id="plot-canvas" role="img" aria-label="受信した数値のグラフ。値は「文字」の表示でも見られます"></canvas>
-    <div id="plot-tip" hidden></div>
-  </div>
-</div>
-<form class="row" id="send">
-  <input id="input" aria-label="送る文字" autocomplete="off">
-  <button>送信</button>
-</form>
-</section>
+  </form>
+  <div id="editor"></div>
+  <div id="editor-grip" class="grip" role="separator" aria-orientation="horizontal" aria-label="コードの欄の高さ" tabindex="0"></div>
+  <p id="meaning"><code></code><span></span></p>
 </main>
-<footer class="quiet">
-  <a href="./licenses.html">使っている部品とライセンス</a>
-  <span>NXPやArduinoの公式のものではありません。</span>
-</footer>
+<div id="divider" class="grip" role="separator" aria-orientation="vertical" aria-label="右の列の幅" tabindex="0"></div>
+<aside id="desk" aria-label="ボード">
+  <div id="board"></div>
+  <div id="go"><button id="run"><span>ボードで動かす</span></button></div>
+  <section id="guide" data-kind="rest">
+    <div role="status">
+      <p id="guide-text"></p>
+      <p id="guide-detail"></p>
+    </div>
+    <progress id="progress" aria-label="進み具合" hidden></progress>
+    <p id="try" hidden></p>
+    <div id="ways"></div>
+    <details id="log-box" hidden><summary>くわしい出力</summary><pre id="log"></pre></details>
+  </section>
+  <div id="board-grip" class="grip" role="separator" aria-orientation="horizontal" aria-label="図と文字の欄の境" tabindex="0" hidden></div>
+  <section id="talk" aria-labelledby="talk-title" hidden>
+    <header>
+      <h2 id="talk-title"><span>ボードからの文字</span> <small>シリアルモニター</small></h2>
+      <button id="graph" hidden></button>
+      <button id="clear" hidden>消す</button>
+    </header>
+    <div id="plot" hidden>
+      <div id="plot-head">
+        <div id="plot-legend"></div>
+        <select id="plot-points" aria-label="グラフの横幅"><option value="50">50行</option><option value="200" selected>200行</option><option value="1000">1000行</option><option value="5000">5000行</option></select>
+        <button id="plot-pause">止める</button>
+      </div>
+      <div id="plot-area"><canvas id="plot-canvas" role="img" aria-label="届いた数のグラフ。同じ数が、下に文字でも出ます"></canvas><div id="plot-tip" hidden></div></div>
+    </div>
+    <pre id="monitor" aria-label="ボードから届いた文字" tabindex="0"></pre>
+    <div id="talk-note"><p></p><button id="listen" hidden>文字を受け取る</button></div>
+    <p id="garbled" hidden><span></span> <select id="baud" aria-label="受け取る速さ"></select></p>
+    <form id="send" hidden><input id="input" aria-label="ボードに送る文字" placeholder="ボードに送る文字" autocomplete="off"><button>送る</button></form>
+  </section>
+</aside>
+<dialog id="shelf" aria-labelledby="shelf-title">
+  <header><h2 id="shelf-title">開く</h2><button id="new">新しく作る</button><button id="open-folder">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
+  <section id="mine"><h3>作ったもの</h3><div class="cards"></div></section>
+  <section><h3>お手本 <small>ボードだけで試せます</small></h3><div class="cards" id="lessons"></div>
+  <button id="more-examples">ほかのお手本をさがす</button></section>
+</dialog>
+<dialog id="example-dialog" aria-labelledby="example-title">
+  <header><h2 id="example-title">ほかのお手本</h2><button id="example-close" class="close" aria-label="閉じる">×</button></header>
+  <input id="example-query" type="search" placeholder="名前や説明でさがす（servo、温度 など）" aria-label="お手本をさがす" autocomplete="off" spellcheck="false">
+  <p id="example-status" role="status"></p>
+  <div id="example-list"></div>
+</dialog>
 <dialog id="library-dialog" aria-labelledby="library-title">
-  <h2 id="library-title">ライブラリを追加</h2>
-  <div class="row">
-    <input id="library-query" type="search" placeholder="名前、センサーの型番、ヘッダー名（DHT.h など）" aria-label="ライブラリを探す" autocomplete="off" spellcheck="false">
+  <header><h2 id="library-title">ライブラリを足す</h2><button class="close" aria-label="閉じる">×</button></header>
+  <p class="quiet">センサーや画面などを使うための、だれかが作って配っているプログラムの部品です。</p>
+  <section id="library-mine" hidden><h3>このプログラムに足したもの</h3><ul class="rows"></ul></section>
+  <p id="library-status" role="status"></p>
+  <div id="library-find">
+    <input id="library-query" type="search" placeholder="使いたいものの型番や名前（DHT11、SSD1306 など）" aria-label="ライブラリをさがす" autocomplete="off" spellcheck="false">
+    <ul id="library-results" class="rows"></ul>
   </div>
-  <p id="library-status" class="quiet" role="status"></p>
-  <ul id="library-results"></ul>
-  <div class="row">
-    <label>zipから追加 <input id="library-zip" type="file" accept=".zip,application/zip"></label>
-    <button id="library-close">閉じる</button>
-  </div>
+  <label class="file"><input id="library-zip" type="file" accept=".zip,application/zip"><span>パソコンの.zipから足す</span></label>
+</dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h2 id="settings-title">くわしい設定</h2><button class="close" aria-label="閉じる">×</button></header>
+  <p class="quiet">ふだんは、このままで大丈夫です。</p>
+  <section><h3>このプログラムの作り方</h3>
+    <div id="choices"></div>
+    <p id="newer" class="quiet" hidden></p>
+    <button id="usual" hidden>ふだんの設定に戻す</button>
+  </section>
+  <section><h3>できたもの</h3>
+    <p id="made-text" role="status"></p>
+    <div id="usage"></div>
+    <div id="downloads"></div>
+    <details id="made-log" hidden><summary></summary><pre></pre></details>
+  </section>
+  <section><h3>ボードからの文字 <small>シリアルモニター</small></h3>
+    <label class="choice"><span>受け取る速さ</span><select id="speed"></select></label>
+    <p><button id="listening"></button> <small>ほかのアプリで受け取るときは、こちらをやめます。</small></p>
+  </section>
+  <details id="flasher"><summary>ほかの方法でボードに入れる（probe-webのFlasher）</summary>
+    <p>チップ全体の消去、照合だけ、ほかで作った<code>.elf</code>の書き込みなどができる、外部の汎用ページです。</p>
+    <ol>
+      <li>上の「できたもの」の<code>.elf</code>をダウンロードします。</li>
+      <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer">Flasherを開く</a>（FRDM-MCXA153用の設定で開きます）</li>
+      <li>Connect → Authorize device… → Attach と進み、<code>.elf</code>を選んで Flash を押します。formatが<code>elf</code>になっているか確かめてください。</li>
+      <li>ボードのRESETを押すと、プログラムが動きます。終わったら、そのタブを閉じます。開いている間は、このページから動かせません。</li>
+    </ol>
+  </details>
 </dialog>
 <script type="module" src="./main.js"></script>
 </body>

@@ -15,7 +15,7 @@ https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjso
 3. Connect → Authorize device…（MCU-LINKを選ぶ） → Attach → `.elf`を選ぶ（formatが`elf`になる） → Flash
 4. ボードのRESETを押す。`probe-web`のタブを閉じる（開いている間は、ほかの道具がボードを使えない）
 
-この手順とリンクは、画面の「ほかの方法で書き込む」にもある。チップ全体の消去や照合だけなど、汎用の書き込みに使える。
+この手順とリンクは、画面の「メニュー → くわしい設定 → ほかの方法でボードに入れる」にもある。チップ全体の消去や照合だけなど、汎用の書き込みに使える。
 作者のページをそのまま開くだけなので、向こうの変更で動かなくなることがある。
 
 ## 確かめたこと
@@ -42,7 +42,7 @@ https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjso
 ## 1画面にまとめたページ
 
 `python3 tools/make_probe.py`のあと、`python3 tools/serve.py`で http://localhost:8153/ を開く。
-「ビルドして書き込む」で、ビルド・書き込み・照合・起動まで行う。シリアルモニターも同じ画面にある。
+「ボードで動かす」（前の画面では「ボードに書き込む」、最初は「ビルドして書き込む」）で、ビルド・書き込み・照合・起動まで行う。シリアルモニターも同じ画面にある。
 
 - `web/flash.js`: 書き込み。`@probe-web/client` 0.7.0を使う。書く範囲のセクターだけを消し、書いたあと`session.boot()`で起動し、ボードを放す
 - `web/serial.js`: シリアルモニター（WebSerial、部品なし）

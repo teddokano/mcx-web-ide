@@ -37,7 +37,7 @@ async function fetchIndex() {
 
 /** The list, fetched anew when it is older than that; without a connection the old one does */
 async function ready(age = DAY) {
-  if (!LIBRARY_LIST) throw new Error('この画面では、ライブラリの一覧を使えません。.zipをダウンロードして、「ライブラリを追加」から入れてください');
+  if (!LIBRARY_LIST) throw new Error('この画面では、ライブラリの一覧を使えません。.zipをダウンロードして、「ライブラリ」から入れてください');
   index ??= await get('index', 'index') ?? null;
   if (index && Date.now() - index.at < age) return index.libraries;
   try {

@@ -8,7 +8,7 @@ const KEYWORDS = new Set(`alignas alignof asm auto break case catch class const 
   union using virtual volatile while`.split(/\s+/));
 const TYPES = new Set(`bool boolean byte char double float int long short signed size_t String unsigned void
   word wchar_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t`.split(/\s+/));
-const TOKENS = /(\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*)|(R"([^()\\\s]*)\([\s\S]*?(?:\)\3"|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?)|(^[ \t]*#[ \t]*\w+)|(\b(?:0[xX][\da-fA-F']+|0[bB][01']+|\d[\d']*\.?\d*(?:[eE][+-]?\d+)?)[uUlLfF]*)|([A-Za-z_]\w*)(?=(\s*\()?)/gm;
+const TOKENS = /(\/\*[\s\S]*?(?:\*\/|(?![\s\S]))|\/\/[^\n]*)|(R"([^()\\\s]*)\([\s\S]*?(?:\)\3"|(?![\s\S]))|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?)|(^[ \t]*#[ \t]*\w+)|(\b(?:0[xX][\da-fA-F']+|0[bB][01']+|\d[\d']*\.?\d*(?:[eE][+-]?\d+)?)[uUlLfF]*)|([A-Za-z_]\w*)(?=(\s*\()?)/gm;
 
 const escape = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -33,8 +33,10 @@ export class Editor {
   #gutter;
   #marks = new Set();
   #leaving = false;
+  #notes = [];
 
-  constructor({ value, label, onInput }) {
+  /** @param {(at: number) => void} [job.onCursor] when the cursor has moved */
+  constructor({ value, label, onInput, onCursor }) {
     this.element = document.createElement('div');
     this.element.className = 'editor';
     this.element.innerHTML = '<div class="gutter" aria-hidden="true"></div><div class="code"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea></div>';
@@ -51,6 +53,8 @@ export class Editor {
     this.#text.addEventListener('keydown', (e) => this.#key(e));
     this.#text.addEventListener('beforeinput', (e) => this.#closeBrace(e));
     this.#text.addEventListener('blur', () => { this.#leaving = false; });
+    if (onCursor) this.#text.addEventListener('selectionchange', () => onCursor(this.#text.selectionEnd));
+    new ResizeObserver(() => this.#placeNotes()).observe(this.element);
     this.#draw();
   }
 
@@ -82,6 +86,38 @@ export class Editor {
     this.select(start, end);
     if (text) this.#insert(text);
     else if (start !== end) document.execCommand('delete');
+  }
+
+  /**
+   * Shows something about a place in the text, at the end of its line. They go when the text changes.
+   * @param {{ start: number, end: number, element: HTMLElement }[]} notes the place gets a wavy line
+   */
+  showNotes(notes) {
+    for (const { element } of this.#notes) element.remove();
+    this.#notes = notes;
+    CSS.highlights?.delete('mistake');
+    if (!notes.length) return;
+    CSS.highlights?.set('mistake', new Highlight(...notes.map(({ start, end }) => this.#range(start, end))));
+    this.element.querySelector('.code').append(...notes.map((n) => n.element));
+    this.#placeNotes();
+  }
+
+  #placeNotes() {
+    if (!this.#notes.length || !this.element.clientWidth) return;
+    const code = this.element.querySelector('.code').getBoundingClientRect();
+    const room = this.element.clientWidth - this.#gutter.offsetWidth - 12;
+    for (const { start, element } of this.#notes) {
+      const text = this.value;
+      const from = text.lastIndexOf('\n', start - 1) + 1;
+      const to = text.indexOf('\n', start) < 0 ? text.length : text.indexOf('\n', start);
+      const line = this.#range(from, to).getBoundingClientRect();
+      const after = Math.max(line.right - code.left, 0) + 24;
+      // No room after the line: below it, though that hides some of the next one
+      const below = after + element.offsetWidth > room;
+      element.classList.toggle('below', below);
+      element.style.left = `${below ? Math.max(8, Math.min(line.left - code.left, room - element.offsetWidth)) : after}px`;
+      element.style.top = `${(below ? line.bottom : line.top + line.height / 2 - element.offsetHeight / 2) - code.top}px`;
+    }
   }
 
   #matches = [];
@@ -128,6 +164,7 @@ export class Editor {
   }
 
   #draw() {
+    this.showNotes([]);
     // The added newline: a last empty line has no height of its own
     this.#paint.innerHTML = highlight(this.value) + '\n';
     const lines = this.value.split('\n').length;

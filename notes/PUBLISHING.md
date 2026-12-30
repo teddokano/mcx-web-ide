@@ -5,7 +5,7 @@
 ## 作り方と試し方
 
 1. 部品をそろえる（[BROWSER_BUILD.md](BROWSER_BUILD.md)、[CORE_VERSIONS.md](CORE_VERSIONS.md)、`tools/make_probe.py`）
-2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（57ファイル、41.5MB、いちばん大きいファイルは19.4MB）
+2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（70ファイル、41.9MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
 3. `python3 tools/serve.py 8154 build/site` … http://localhost:8154/mcx-web-ide/ で、公開先と同じ下の階層に置いた形を試す
 
 - `index.html`以外は、中身から作った名前のフォルダー（`v/…/`）に入る。更新の途中で、古いファイルと新しいファイルが混ざらない
@@ -23,15 +23,14 @@ GitHub Pagesを使う場合、公式の制限は、サイト1GB、1か月100GB�
 
 ## ライセンス
 
-`web/licenses.html`（画面の下からリンク）に、部品、ライセンス、ソースの場所を書いた。全文は`tools/make_sdk.py`などが部品と一緒に置く。
+`web/licenses.html`（メニューの「このページの部品とライセンス」からリンク）に、部品、ライセンス、ソースの場所を書いた。全文は`tools/make_sdk.py`などが部品と一緒に置く。
 法律の専門家の確認は受けていない。
 
 - libgcc・libstdc++（GPLv3＋GCC Runtime Library Exception 3.1）: `libgcc.a`そのものを配るので、GPLv3の条件に従う。
   第6条dは、ソースが第三者のサーバーにあってもよいとし、場所をはっきり示すことと、必要な間は手に入るようにしておく責任を求めている。
   Armのソース（約311MB）へのリンクを載せた。リンクが切れたら、自分で置く必要がある
 - 作ったスケッチ: 例外条項は「GCCに基づくものを使わないコンパイル」も認めているので、clangでコンパイルしたスケッチも対象になる
-- **残り: probe-webのwasmに入っているRustのライブラリ（約90個。多くはMIT/Apache-2.0）の著作権表示。** npmのパッケージに一覧が付いていない。
-  いまは、使っているもののリスト（Cargo.lock）へのリンクだけ。表示を集めるには、crates.ioから各ライブラリを取得する
+- probe-webのwasmに入っているRustのライブラリ（多めに数えて222個。ほとんどがMIT/Apache-2.0）: 著作権表示を`web/probe-licenses.txt`にまとめた。[RUST_CRATES.md](RUST_CRATES.md)
 - このリポジトリ自身: MIT（コアと同じ。ユーザーの決定）。`LICENSE`
 
 ## Arduinoの配布サーバー（`downloads.arduino.cc`）
@@ -44,12 +43,13 @@ GitHub Pagesを使う場合、公式の制限は、サイト1GB、1か月100GB�
   一覧の元の登録リスト（arduino/library-registry）はCC0だが、一覧そのもののライセンスの記載は見つからなかった
 - 切ると、ライブラリの追加は`.zip`だけになる。`sketch.yaml`や共有リンクに名前のあるライブラリは、取得できないと表示する
 - 許可が得られたら`python3 tools/make_site.py --library-list`で入れる
-- 画面の名前に「Arduino」は入れず、公式のものではないことを画面の下に書いた
+- 画面の名前に「Arduino」は入れず、公式のものではないことをメニューの下に書いた
 
 ## 公開する前に決めること・試すこと
 
 1. このリポジトリのライセンス → 決定（MIT）
 2. Arduinoへの問い合わせをするか、一覧なしで公開するか
 3. 置き場所 → 決定（上）
-4. Rustのライブラリの著作権表示
-5. Windows、Edge、Linux、遅い回線、メモリーの少ないPCでの確認。HTTPSの置き場所からの、実機への書き込み
+4. Rustのライブラリの著作権表示 → 済み
+5. ユーザーのリスト（2026-12-30）: 選択で文字が消える不具合、エディターの拡大、書き込みとシリアルモニターの高さ、初心者向けの画面 → 作り、本番の画面にした（[BEGINNER_UI.md](BEGINNER_UI.md)）。ふだんのChromeと実機で「動きました」との報告（2026-12-31）
+6. Windows、Edge、Linux、遅い回線、メモリーの少ないPCでの確認。HTTPSの置き場所からの、実機への書き込み
