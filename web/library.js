@@ -1,13 +1,16 @@
 // A library as Arduino defines it: which of its files count, how they are laid out, and which
 // library a header is taken from when two have it.
 
-import { SOURCE as SKETCH_FILE, isCode } from './kinds.js';
+import { READABLE, isCode } from './kinds.js';
 
 const TEXT = new TextDecoder();
 const ASIDE = /^(examples?|extras?|docs?|tests?|images?|\..*)$/i; // folders at the top that are no code
 const NOT_CODE = /\.(png|jpe?g|gif|bmp|svg|ico|pdf|zip|gz|docx?|xlsx?|mp[34]|wav|ttf|otf|stl|step|sch|brd|kicad_\w+|a|o|elf|hex|bin|exe)$/i;
 const SOURCE = /\.(c|cpp|cc|cxx|S)$/;
 const HEADER = /\.(h|hpp|hh|hxx)$/;
+
+/** To be raised when more is taken from the same files: those that are kept are then made anew when they are added */
+export const MADE = 2;
 
 /** The folder it gets in the build and in a sketch's folder */
 export const folderOf = (name) => name.replace(/[^\w.-]+/g, '_').replace(/^\.+/, '_');
@@ -32,16 +35,18 @@ export function makeLibrary(entries, fallback = null) {
 
   const files = {};
   const examples = {};
+  const isSketch = (dirs) => ['ino', 'pde'].some((kind) => entries.has(`${base}${dirs.join('/')}/${dirs.at(-1)}.${kind}`));
   for (const path of paths) {
     if (!path.startsWith(base)) continue;
     const rel = path.slice(base.length);
     const dirs = rel.split('/').slice(0, -1);
     if (/^examples?$/i.test(dirs[0] ?? '')) {
-      // The sketch's folder, or for what is in its src the one that has it
-      const src = dirs.findIndex((d, i) => d === 'src' && entries.has(`${base}${dirs.slice(0, i).join('/')}/${dirs[i - 1]}.ino`));
-      const depth = src < 0 ? dirs.length : src;
-      const file = rel.split('/').slice(depth).join('/');
-      if (depth > 1 && isCode(rel) && (src < 0 || SKETCH_FILE.test(file))) (examples[dirs[depth - 1]] ??= {})[file] = TEXT.decode(entries.get(path));
+      // The nearest folder above it that is a sketch's
+      let depth = dirs.length;
+      while (depth > 1 && !isSketch(dirs.slice(0, depth))) depth--;
+      // .pde: what an .ino was called before Arduino 1.0
+      const file = rel.split('/').slice(depth).join('/').replace(/\.pde$/, '.ino');
+      if (depth > 1 && !(path.endsWith('.pde') && entries.has(path.replace(/\.pde$/, '.ino'))) && isCode(file) && READABLE.test(file)) (examples[dirs[depth - 1]] ??= {})[file] = TEXT.decode(entries.get(path));
     } else if (!(dirs.length && ASIDE.test(dirs[0])) && !NOT_CODE.test(rel)) files[rel] = entries.get(path);
   }
   for (const [name, sketch] of Object.entries(examples)) if (!(`${name}.ino` in sketch)) delete examples[name];
@@ -60,7 +65,7 @@ export function makeLibrary(entries, fallback = null) {
     depends: list(info.depends).map((d) => d.replace(/\s*\(.*$/, '')),
     archive: info.dot_a_linkage === 'true',
     precompiled: !['', 'false', undefined].includes(info.precompiled),
-    files, examples,
+    files, examples, made: MADE,
   };
 }
 

@@ -6,13 +6,13 @@ import { LIBRARY_LIST } from './config.js';
 import { BOARD_ID, MENUS, coreInfo, newest, versions } from './cores.js';
 import { Editor } from './editor.js';
 import { ExampleList } from './examples.js';
-import { characterAt, explain, repair } from './explain.js';
+import { characterAt, explain, misplaced, repair } from './explain.js';
 import { LETTERS, NAME, openSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
 import { FindBar } from './find.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
 import { format } from './format.js';
 import { inOwnWindow, key, mac, pressed } from './keys.js';
-import { PLACE, isC, isCode } from './kinds.js';
+import { isC, isCode, isLeftOut } from './kinds.js';
 import { EMPTY, LESSONS, lessonFiles } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
@@ -247,6 +247,7 @@ async function addFile() {
   showFile(file);
   edited();
   editors[file].select(0, 0);
+  if (isLeftOut(file)) note(`${file}は、このままではコンパイルしません（Arduino IDEと同じです）。コンパイルするファイルは、「src」というフォルダーに入れてください。`, 30);
 }
 $('add-file').onclick = addFile;
 
@@ -326,8 +327,7 @@ function build() {
   return result;
 }
 
-const MESSAGE = new RegExp(`^(${PLACE}):(\\d+):(\\d+): (?:fatal )?error: (.*)$`, 'm');
-const POINTER = new RegExp(`^(${PLACE}:\\d+:\\d+: (?:fatal )?(?:error|warning|note): .*)$`, 'm');
+const MESSAGE = /^([^:\n]+):(\d+):(\d+): (?:fatal )?error: (.*)$/gm;
 
 /** What is wrong, when it is no place in the code. setting: the one that may help: [menu, value, what to say of it] */
 function troubleIn(log, step) {
@@ -347,9 +347,12 @@ function troubleIn(log, step) {
 /** The first mistake that a build has found: where it is, what it means, and how to mend it */
 function mistakeIn({ log, code, step }) {
   if (code === 0) return null;
-  const m = MESSAGE.exec(log);
-  const header = /fatal error: '(?!\.|src\/)([\w./-]+)' file not found/.exec(log)?.[1];
-  if (!m || !(m[1] in program.files)) return { log, header, ...(header ? null : troubleIn(log, step)) ?? { says: explain(/^.*error: .*$/m.exec(log)?.[0] ?? log, log) } };
+  const m = [...log.matchAll(MESSAGE)].find(([, f]) => f in program.files);
+  const missing = /fatal error: '([^'\n]+)' file not found/.exec(log)?.[1];
+  // One of the sketch's own, or one of a library
+  const own = missing && (/^(?:\.|src\/)/.test(missing) || Object.keys(program.files).some((f) => f.includes('/') && missing.startsWith(f.slice(0, f.indexOf('/') + 1))));
+  const header = own ? undefined : missing;
+  if (!m) return { log, header, ...(header ? null : troubleIn(log, step)) ?? { says: explain(/^.*error: .*$/m.exec(log)?.[0] ?? log, log) } };
   const [message, file] = m;
   const lines = program.files[file].split('\n');
   const plain = bare(program.files[file]).split('\n');
@@ -370,7 +373,7 @@ function mistakeIn({ log, code, step }) {
   const counts = Object.groupBy(bareCode().match(/[A-Za-z_]\w*/g) ?? [], (n) => n);
   const names = Object.keys(counts).filter((n) => counts[n].length > 1 || givenNames(bareCode())[n] !== undefined);
   const mend = repair(message, text, at, names);
-  const says = explain(message, log, names);
+  const says = own ? misplaced(missing) : explain(message, log, names);
   return {
     file, line, header, log,
     known: Boolean(says),
@@ -472,7 +475,7 @@ function showLog(text) {
   $('log-box').hidden = !text;
   if (text === logShown) return;
   logShown = text;
-  $('log').replaceChildren(...text.split(POINTER).map((piece, i) => {
+  $('log').replaceChildren(...text.split(/^([^:\n]+:\d+:\d+: (?:fatal )?(?:error|warning|note): .*)$/m).map((piece, i) => {
     const [, file, line, column] = i % 2 ? /^([^:]+):(\d+):(\d+)/.exec(piece) : [];
     if (!(file in program.files)) return piece;
     const link = button(piece, () => {
@@ -500,7 +503,7 @@ function reportOf(result) {
   const { log = '', libraries: used = [], hidden = [], says, times } = result;
   return [
     ...hidden.map((n) => `${n}は、足したものでなく、コアに同梱のものを使います。`),
-    log.replace(/^\S*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
+    log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
     says ?? '',
     used.length ? `使ったライブラリ: ${used.join('、')}` : '',
     result.code === 0 ? `${sizesOf(result)}${times?.total ? `\nコンパイルとリンク: ${(times.total / 1000).toFixed(1)}秒` : ''}` : '',

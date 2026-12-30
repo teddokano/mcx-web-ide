@@ -15,12 +15,15 @@ const EXPLAIN = [
   [/no member named '([^']+)' in '[^']+'; did you mean '([^']+)'/, (name, other) => `「${name}」はありません。「${other}」のことかもしれません。`],
   [/no member named '([^']+)' in '([^']+)'/, (name, type) => (near(name) ? `「${name}」はありません。「${near(name)}」のことかもしれません。` : `「${type}」に「${name}」はありません。つづりを確かめてください。`)],
   [/no matching (?:member )?function for call to '([^']+)'|too (?:few|many) arguments to function call/, (name) => `${name ? `「${name}」に` : '関数に'}渡している値の数か種類が合いません。`],
-  [/'((?:\.|src\/)[^']*)' file not found/, (name) => `「${name}」が見つかりません。名前と、置いてあるフォルダーを確かめてください。`],
+  [/'((?:\.|src\/)[^']*)' file not found/, (name) => misplaced(name)],
   [/'([^']+)' file not found/, (name) => `「${name}」が見つかりません。ライブラリの追加が必要かもしれません。`],
   [/expected expression/, () => 'ここの書き方が正しくないようです。前後の記号を確かめてください。'],
   [/undefined symbol: (setup|loop)\b/, (name) => `スケッチに「void ${name}() { }」がありません。中が空でも必要です。`],
   [/undefined symbol: (.+)/, (name) => `「${name}」の中身がありません。`],
 ];
+
+/** For a file of the sketch itself */
+export const misplaced = (name) => `「${name}」が見つかりません。名前と、置いてあるフォルダーを確かめてください。`;
 
 /**
  * @param {string} message of the error

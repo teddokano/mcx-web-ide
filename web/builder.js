@@ -244,8 +244,11 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     if (result.code !== 0) break;
   }
 
+  // As arduino-cli links them: in the order of their names, and those in src after the others
+  const inSrc = (f) => Number(f.startsWith('src/'));
+  const objects = sources.map((f) => `${f}.o`).sort((a, b) => inSrc(a) - inSrc(b) || (a < b ? -1 : 1)).map((f) => `/${dir}/${f}`);
+
   // The libraries that the sketch reads, then those that these read, and so on
-  const objects = sources.map((f) => `/${dir}/${f}.o`);
   const used = { bundled: new Set(), added: new Set() };
   if (result.code === 0) {
     const waiting = [];
@@ -322,8 +325,8 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     result.files[`${main}.bin`] = flashImage(result.files[`${main}.elf`]);
   }
   times.total = elapsed(total);
-  result.log = log.replaceAll(`/${dir}/`, '').replace(/(?<![\w.-])(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'))
-    .replace(/^((?:In file included from |\s+from )?)([\w./-]+)(?=:\d+)/gm, (_, before, path) => before + direct(path));
+  result.log = log.replaceAll(`/${dir}/`, '').replace(/(?<![^\s"'(=])(\/core)?\/libraries\//g, (all, core) => (core ? all : 'libraries/'))
+    .replace(/^((?:In file included from |\s+from )?)([^:\n]+)(?=:\d+)/gm, (_, before, path) => before + direct(path));
   return result;
 }
 

@@ -127,6 +127,10 @@ export function librariesOf(text, board) {
   }).filter(Boolean);
 }
 
+/** The folders of the copies, for any board @param {string | null} text */
+export const foldersIn = (text) => (text ?? '').split(/\r?\n/).map((line) => FOLDER.exec(line)).filter(Boolean)
+  .map((m) => plain(m[2]).replace(/^(?:\.\/)+|\/+$/g, ''));
+
 /** @param {string} text a file that has the board's profile: see withCore @returns {string} */
 export function withLibraries(text, board, libraries) {
   const { lines, profile } = read(text, board);

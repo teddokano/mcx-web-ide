@@ -2,7 +2,7 @@
 // libraries into the browser's storage. A message { id, op, args } is answered with { id, result }
 // or { id, error }.
 import { LIBRARY_LIST } from './config.js';
-import { compareVersions, makeLibrary, satisfies } from './library.js';
+import { MADE, compareVersions, makeLibrary, satisfies } from './library.js';
 import { get, has, put } from './library-store.js';
 import { unzip } from './zip.js';
 
@@ -57,7 +57,6 @@ function find(libraries, name, condition) {
 const key = (name, version) => `${name}@${version}`;
 
 async function fetchLibrary(name, { version, url, size, checksum }) {
-  if (await has('libraries', key(name, version))) return;
   if (new URL(url).origin !== new URL(INDEX).origin) throw new Error(`${name}: 取得先が違います（${url}）`);
   if (size > 60 << 20) throw new Error(`${name}: 大きすぎます（${Math.round(size / 1e6)}MB）`);
   const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -122,7 +121,7 @@ const operations = {
       }
     }
     if (before?.dependency) delete result.find((l) => l.name === name).dependency; // now asked for by itself
-    await operations.fetch(result);
+    await operations.fetch(result, true);
     return result;
   },
 
@@ -135,19 +134,27 @@ const operations = {
     return Object.fromEntries(newest.filter(([, now, v]) => v && !v.includes('-') && compareVersions(v, now) > 0).map(([name, , v]) => [name, v]));
   },
 
-  /** Fetches those that the browser's storage does not have (any more). */
-  async fetch(wanted) {
+  /** Fetches those that the browser's storage does not have (any more), and with renew those that an older page has made. */
+  async fetch(wanted, renew = false) {
     const missing = [];
-    for (const l of wanted) if (!await has('libraries', l.key)) missing.push(l);
+    const old = new Set();
+    for (const l of wanted) {
+      if (!await has('libraries', l.key)) missing.push(l);
+      else if (renew && !l.dir && (await get('libraries', l.key)).made !== MADE) { missing.push(l); old.add(l); }
+    }
     if (missing.length === 0) return;
     const local = missing.find((l) => l.dir);
     if (local?.key.startsWith('?')) throw new Error(`sketch.yamlにある「${local.dir}」が、スケッチのフォルダーの中にありません`);
     if (local) throw new Error(`${local.name}がブラウザーに残っていません。スケッチのフォルダーを開き直すか、zipからもう一度追加してください。`);
     const libraries = await ready();
-    await Promise.all(missing.map((l) => {
+    await Promise.all(missing.map(async (l) => {
       const entry = libraries[l.name]?.versions.find((v) => v.version === l.version);
-      if (!entry) throw new Error(`${l.name} ${l.version} が一覧にありません`);
-      return fetchLibrary(l.name, entry);
+      try {
+        if (!entry) throw new Error(`${l.name} ${l.version} が一覧にありません`);
+        await fetchLibrary(l.name, entry);
+      } catch (error) {
+        if (!old.has(l)) throw error; // else the old one does
+      }
     }));
   },
 

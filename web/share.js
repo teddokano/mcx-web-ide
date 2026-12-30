@@ -1,6 +1,5 @@
 // A sketch in a link: compressed, after the #, which browsers do not send to the server
-import { NAME } from './files.js';
-import { SOURCE } from './kinds.js';
+import { READABLE } from './kinds.js';
 
 const MARK = '#sketch=';
 const LIMIT = 2 << 20; // bytes of a sketch, unpacked
@@ -39,9 +38,9 @@ const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Whatever somebody has put in a link: only what a sketch can be is taken from it */
 function checked({ name, files, core = null, options = {}, libraries = [] }) {
-  if (!isText(name) || !NAME.test(name) || !isPlain(files)) throw new Error('スケッチではありません');
+  if (!isText(name) || !READABLE.test(`${name}.ino`) || !isPlain(files)) throw new Error('スケッチではありません');
   const main = `${name}.ino`;
-  const kept = Object.entries(files).filter(([f, text]) => SOURCE.test(f) && typeof text === 'string');
+  const kept = Object.entries(files).filter(([f, text]) => READABLE.test(f) && typeof text === 'string');
   if (kept.length !== Object.keys(files).length || !kept.some(([f]) => f === main)) throw new Error('スケッチではありません');
   if (core !== null && !(isText(core) && /^\d+\.\d+\.\d+[\w.+-]*$/.test(core))) throw new Error('コアの版が読めません');
   if (!isPlain(options) || !Object.entries(options).every(([k, v]) => /^\w+$/.test(k) && isText(v) && /^\w+$/.test(v))) throw new Error('設定が読めません');

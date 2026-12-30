@@ -6,7 +6,7 @@ import { characterAt, explain } from './explain.js';
 import { FindBar } from './find.js';
 import { NAME, openSketch, readFolder, saveSketch } from './files.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
-import { PLACE, SOURCE } from './kinds.js';
+import { SOURCE } from './kinds.js';
 import { fit, isOpen, onPanel, openPanel } from './classic-layout.js';
 import { compareVersions, folderOf } from './library.js';
 import { coreOf, librariesOf, optionsOf, withCore, withLibraries, withOptions } from './project.js';
@@ -606,7 +606,7 @@ const HINTS = [
   { when: /error: .*EEPROM is set to None/, menu: 'eeprom', value: 'on', text: '→ 設定の「EEPROM」を「あり」にする' },
 ];
 
-const MESSAGE = new RegExp(`^(${PLACE}):(\\d+):(\\d+): (?:fatal )?(error|warning): `);
+const MESSAGE = /^([^:]+):(\d+):(\d+): (?:fatal )?(error|warning): /;
 
 /**
  * Shows the tools' output; a message about a line of the sketch leads to it.

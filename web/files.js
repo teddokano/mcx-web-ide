@@ -1,8 +1,8 @@
-import { KINDS, SOURCE, isCode } from './kinds.js';
-import { PROJECT } from './project.js';
+import { KINDS, READABLE, SOURCE, isCode } from './kinds.js';
+import { PROJECT, foldersIn } from './project.js';
 
 // Sketches in folders on the computer, as Arduino IDE keeps them: <name>/<name>.ino and the
-// files beside it and in src. Uses the File System Access API (Chrome and Edge).
+// files beside it and in its folders. Uses the File System Access API (Chrome and Edge).
 
 export const NAME = /^[A-Za-z0-9_][\w.-]{0,62}$/;
 export const LETTERS = '半角の英字と数字、「_」「-」「.」';
@@ -21,17 +21,18 @@ export const withKind = (name) => (/^[^./]+\.?$/.test(name) ? `${name.replace('.
 /** The same for a file that is to be added to those @param {string[]} others */
 export function wrongFile(name, others) {
   const parts = name.split('/');
-  if (parts.length > 1 && parts[0] !== 'src') return '使えるフォルダーは、「src」だけです（例: src/sensor.h）。';
   const wrong = parts.map(wrongName).find(Boolean);
   if (wrong) return wrong;
   const [kind] = /\.[^.]*$/.exec(parts.at(-1)) ?? [''];
-  if (parts.length > 1 && ['', '.', '.ino'].includes(kind)) return '「src」の中のファイルには、「.cpp」や「.h」などの種類を付けてください。「.ino」は使えません。';
+  if (parts.length > 1 && parts[0] === 'build') return '「build」というフォルダーは、Arduino IDEが別のことに使います。ほかの名前にしてください。';
+  if (parts.length > 1 && ['', '.', '.ino'].includes(kind)) return 'フォルダーの中のファイルには、「.cpp」や「.h」などの種類を付けてください。「.ino」は使えません。';
   if (!SOURCE.test(name)) return `「${kind}」のファイルは作れません。使える種類: ${KINDS.map((k) => `.${k}`).join(' ')}`;
   const [low, ...all] = [name, ...others].map((f) => f.toLowerCase());
   return all.some((f) => f === low || f.startsWith(`${low}/`) || low.startsWith(`${f}/`)) ? `「${name}」は、もうあります。別の名前にしてください。` : '';
 }
 
 const MUCH = 300_000; // bytes of a file that is no code
+const TOO_MUCH = 1_000_000; // and of all of them
 
 const supported = () => {
   if (!('showDirectoryPicker' in window)) throw new Error('このブラウザーではフォルダーを開けません。PCのChromeかEdgeで開いてください。');
@@ -43,37 +44,48 @@ const supported = () => {
  * @returns {Promise<{ name: string, files: Record<string, string>, project: string | null, projectFile: string, folder: FileSystemDirectoryHandle, left: string[] }>}
  */
 export async function readSketch(folder) {
+  const main = `${folder.name}.ino`;
+  if (!READABLE.test(main)) throw new Error(`「${folder.name}」には、フォルダーの名前に使えない文字があります。`);
+  const missing = () => new Error(`「${folder.name}」はスケッチのフォルダーではありません（${main} がありません）。`);
+  // Before all that may be in it is read
+  await folder.getFileHandle(main).catch((e) => { throw e.name === 'NotFoundError' ? missing() : e; });
   const left = [];
   const files = {};
   const projects = {};
+  let words = 0;
+  const projectFile = () => PROJECT.find((f) => f in projects) ?? PROJECT[0];
   async function read(from, prefix) {
-    for await (const [last, handle] of from.entries()) {
-      const name = prefix + last;
-      if (last.startsWith('.')) continue;
-      if (handle.kind === 'directory') {
-        if (prefix || last === 'src') await read(handle, `${name}/`);
-        continue;
-      }
-      const into = SOURCE.test(name) ? files : PROJECT.includes(name) ? projects : null;
+    const all = [];
+    for await (const [last, handle] of from.entries()) if (!last.startsWith('.')) all.push([last, handle]);
+    all.sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+    if (prefix && all.some(([last]) => last === 'build.options.json')) return; // of arduino-cli's own
+    for (const [last, handle] of all) {
+      const path = prefix + last;
+      if (handle.kind === 'directory' || prefix && last.endsWith('.ino')) continue;
+      const into = READABLE.test(path) ? files : PROJECT.includes(path) ? projects : null;
       if (!into) {
-        if (KINDS.includes(last.split('.').at(-1)) && !(prefix && last.endsWith('.ino'))) left.push(name);
+        if (KINDS.includes(last.split('.').at(-1))) left.push(path);
         continue;
       }
       const file = await handle.getFile();
-      if (into === files && !isCode(name) && file.size > MUCH) { left.push(name); continue; }
-      try { into[name] = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); } catch { left.push(name); }
+      if (into === files && !isCode(path)) {
+        if (file.size > MUCH || words + file.size > TOO_MUCH) { left.push(path); continue; }
+        words += file.size;
+      }
+      try { into[path] = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()); } catch { left.push(path); }
     }
+    // The copies of libraries are no part of the sketch
+    const apart = ['build', ...foldersIn(projects[projectFile()] ?? null)];
+    for (const [last, handle] of all) if (handle.kind === 'directory' && !apart.includes(prefix + last)) await read(handle, `${prefix}${last}/`);
   }
   await read(folder, '');
-  const needed = [`${folder.name}.ino`, ...PROJECT].find((f) => left.includes(f));
+  const needed = [main, ...PROJECT].find((f) => left.includes(f));
   if (needed) throw new Error(`${needed}の文字コードがUTF-8ではないので、開けません。UTF-8で保存し直してください。`);
-  if (!(`${folder.name}.ino` in files))
-    throw new Error(`「${folder.name}」はスケッチのフォルダーではありません（${folder.name}.ino がありません）。`);
-  const projectFile = PROJECT.find((f) => f in projects) ?? PROJECT[0];
-  // The main file, the other code, that in src, and then the words
-  const order = (f) => (f === `${folder.name}.ino` ? 0 : !isCode(f) ? 3 : f.includes('/') ? 2 : 1);
+  if (!(main in files)) throw missing();
+  // The main file, the other code, that in folders, and then the words
+  const order = (f) => (f === main ? 0 : !isCode(f) ? 3 : f.includes('/') ? 2 : 1);
   const names = Object.keys(files).sort((a, b) => order(a) - order(b) || a.localeCompare(b, 'en', { numeric: true }));
-  return { name: folder.name, files: Object.fromEntries(names.map((f) => [f, files[f]])), project: projects[projectFile] ?? null, projectFile, folder, left };
+  return { name: folder.name, files: Object.fromEntries(names.map((f) => [f, files[f]])), project: projects[projectFile()] ?? null, projectFile: projectFile(), folder, left };
 }
 
 /** All files of a folder inside another, as path -> contents; null when it is not there */

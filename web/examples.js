@@ -28,11 +28,12 @@ export async function firstSketch(name) {
   return { name, files: { [file]: await response.text() } };
 }
 
-/** What a sketch says of itself at its start: the first paragraph of its first comment, or '' */
+/** What a sketch says of itself at its start: the first paragraph of its first comment, or ''. Its file's name and a line for Emacs say nothing */
 export function about(code) {
   const comment = /^\s*(?:#include[^\n]*\n\s*)*(?:\/\*+([\s\S]*?)\*\/|((?:\/\/[^\n]*\n)+))/.exec(code);
   if (!comment) return '';
-  const lines = (comment[1] ?? comment[2]).split('\n').map((l) => l.replace(/^\s*(?:\*|\/\/)?\s*/, '').trim());
+  const lines = (comment[1] ?? comment[2]).split('\n').map((l) => l.replace(/^\s*(?:\*|\/\/)?\s*/, '').trim())
+    .map((l) => l.replace(/^\S+\.(?:pde|ino)$|^-\*-.*-\*-$/, ''));
   const text = lines.join('\n').trim().split(/\n\s*\n/)[0].replace(/\s+/g, ' ');
   return /^(@|copyright|spdx|released under)/i.test(text) ? '' : text;
 }
@@ -50,7 +51,7 @@ export class ExampleList {
 
   /** @param {{ core: Record<string, object>, added: { name: string, sketches: object, libraries: object[] }[] }} examples by name of the group, then of the sketch: its files */
   set({ core, added }) {
-    const items = (sketches, { libraries = [], of = '' } = {}) => Object.entries(sketches).map(([name, files]) =>
+    const items = (sketches, { libraries = [], of = '' } = {}) => Object.entries(sketches).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([name, files]) =>
       ({ name, of, about: about(files[`${name}.ino`] ?? ''), open: async () => ({ name, files, libraries }) }));
     const bundled = Object.keys(core).filter((name) => !(name in CORE));
     this.#groups = [
