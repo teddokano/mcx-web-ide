@@ -15,6 +15,9 @@ https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjso
 3. Connect → Authorize device…（MCU-LINKを選ぶ） → Attach → `.elf`を選ぶ（formatが`elf`になる） → Flash
 4. ボードのRESETを押す。`probe-web`のタブを閉じる（開いている間は、ほかの道具がボードを使えない）
 
+この手順とリンクは、画面の「ほかの方法で書き込む」にもある。チップ全体の消去や照合だけなど、汎用の書き込みに使える。
+作者のページをそのまま開くだけなので、向こうの変更で動かなくなることがある。
+
 ## 確かめたこと
 
 環境: MacBook（M1 Pro）、Chrome 159、MCU-LinkのファームウェアはCMSIS-DAP V3.167。

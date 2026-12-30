@@ -7,9 +7,16 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<h1>mcx-web-ide（試作）</h1>
-<p>FRDM-MCXA153用。ビルドも書き込みも、このブラウザーの中で行います。</p>
-<div class="row">
+<header>
+  <h1>mcx-web-ide</h1>
+  <span class="quiet">試作</span>
+  <span class="board">FRDM-MCXA153</span>
+  <span class="quiet">ビルドも書き込みも、このブラウザーの中で行います。</span>
+</header>
+<main>
+<section class="card" aria-labelledby="edit-title">
+<div class="head">
+  <h2 id="edit-title">編集</h2>
   <label>スケッチ <input id="name" size="24" spellcheck="false" autocomplete="off"></label>
   <label>コア <select id="core"></select></label>
   <span id="newer" class="quiet"></span>
@@ -28,16 +35,31 @@
 </div>
 <div class="row" id="tabs" role="tablist" aria-label="ファイル"></div>
 <div id="editor"></div>
-<div class="row">
+</section>
+<section class="card" aria-labelledby="write-title">
+<div class="head">
+  <h2 id="write-title">書き込み</h2>
   <button id="build">ビルド</button>
   <button id="write" class="primary">ビルドして書き込む</button>
   <button id="choose">ボードを選び直す</button>
   <span id="status" role="status"></span>
 </div>
 <div class="row" id="downloads"></div>
+<details id="flasher">
+  <summary>ほかの方法で書き込む（probe-webのFlasher）</summary>
+  <p>チップ全体の消去、照合だけ、ほかで作った<code>.elf</code>の書き込みなどができる、外部の汎用ページです。</p>
+  <ol>
+    <li>「ビルド」のあと、上に出る<code>.elf</code>をダウンロードします。</li>
+    <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer">Flasherを開く</a>（FRDM-MCXA153用の設定で開きます）</li>
+    <li>Connect → Authorize device… → Attach と進み、<code>.elf</code>を選んで Flash を押します。formatが<code>elf</code>になっているか確かめてください。</li>
+    <li>ボードのRESETを押すと、スケッチが動きます。終わったら、そのタブを閉じます。開いている間は、このページから書き込めません。</li>
+  </ol>
+</details>
 <pre class="output" id="log" aria-label="ビルドの出力"></pre>
-<h2>シリアルモニター</h2>
-<div class="row">
+</section>
+<section class="card" aria-labelledby="serial-title">
+<div class="head">
+  <h2 id="serial-title">シリアルモニター</h2>
   <button id="connect">接続</button>
   <label>速度 <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>230400</option></select></label>
   <button id="clear">消去</button>
@@ -48,6 +70,8 @@
   <input id="input" aria-label="送る文字" autocomplete="off">
   <button>送信</button>
 </form>
+</section>
+</main>
 <dialog id="library-dialog" aria-labelledby="library-title">
   <h2 id="library-title">ライブラリを追加</h2>
   <div class="row">
