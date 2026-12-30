@@ -1,5 +1,7 @@
 // The list of examples to open: those for a first try, then those of the libraries and the core
 
+import { inWords } from './view.js';
+
 const $ = (id) => document.getElementById(id);
 
 /** In web/examples/. They need nothing but the board */
@@ -78,7 +80,7 @@ export class ExampleList {
       const group = document.createElement('details');
       group.open = Boolean(first || words.length);
       const summary = document.createElement('summary');
-      summary.append(label, Object.assign(document.createElement('span'), { className: 'quiet', textContent: `　${found.length}件` }));
+      summary.append(inWords(label), Object.assign(document.createElement('span'), { className: 'quiet', textContent: `　${found.length}件` }));
       group.append(summary, ...found.map((i) => this.#item(i)));
       return [group];
     }));

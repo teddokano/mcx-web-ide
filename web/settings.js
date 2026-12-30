@@ -2,6 +2,7 @@
 // the port. The page works without a look at it
 import { MENUS, coreInfo, newest, versions } from './cores.js';
 import { compareVersions } from './library.js';
+import { say } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,7 +43,8 @@ export class SettingsDialog {
     const row = document.createElement('label');
     const select = document.createElement('select');
     const text = document.createElement('span');
-    text.append(label, Object.assign(document.createElement('small'), { textContent: ` ${term}` }));
+    if (say(false, true)) text.append(term);
+    else text.append(label, Object.assign(document.createElement('small'), { textContent: ` ${term}` }));
     select.append(...values.map(([v, name]) => new Option(name, v)));
     select.value = value;
     select.onchange = () => onchange(select.value);
@@ -81,12 +83,12 @@ export class SettingsDialog {
     $('made-log').hidden = true;
     for (const link of this.#links.splice(0)) URL.revokeObjectURL(link);
     if (!versions.includes(core)) { $('made-text').textContent = 'この版の部品がないので、作れません。'; return; }
-    $('made-text').textContent = '作っています…';
+    $('made-text').textContent = say('作っています…', 'ビルドしています…');
     const { result, current } = await this.#page.build();
     if (!current()) return; // something else has been chosen meanwhile
     const { code, usage, files, log, says, hidden = [], libraries = [] } = result;
     $('made-text').textContent = code !== 0 ? says ?? '直す所があるので、まだ作れません。' : libraries.length ? `使ったライブラリ: ${libraries.join('、')}` : '';
-    if (usage) $('usage').replaceChildren(...Object.entries({ flash: 'プログラムの場所', ram: '動くときのメモリー' }).map(([kind, name]) => {
+    if (usage) $('usage').replaceChildren(...Object.entries({ flash: say('プログラムの場所', 'フラッシュ'), ram: say('動くときのメモリー', 'RAM') }).map(([kind, name]) => {
       const { used, size } = usage[kind];
       const label = document.createElement('label');
       const meter = Object.assign(document.createElement('meter'), { max: size, high: 0.9 * size, optimum: 0, value: used });
@@ -104,7 +106,7 @@ export class SettingsDialog {
     const text = [...hidden.map((n) => `${n}は、足したものでなく、コアに同梱のものを使います。\n`), log ?? ''].join('').trim();
     const warnings = (text.match(/^[\w.-]+:\d+:\d+: warning: /gm) ?? []).length;
     $('made-log').hidden = !text;
-    $('made-log').querySelector('summary').textContent = `変換の出力${warnings ? `（注意${warnings}件）` : ''}`;
+    $('made-log').querySelector('summary').textContent = `${say('変換の出力', 'コンパイラーの出力')}${warnings ? `（注意${warnings}件）` : ''}`;
     $('made-log').querySelector('pre').textContent = text;
   }
 }

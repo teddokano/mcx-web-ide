@@ -2,8 +2,8 @@
 
 An IDE for the NXP **FRDM-MCXA153** that runs entirely in the browser: edit a sketch, build it and
 write it to the board, with nothing to install and no build server. It is made for people who have
-never programmed a board. It uses the Arduino API of
-[mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core).
+never programmed a board, and has another view for those who know the Arduino IDE. It uses the
+Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core).
 
 日本語版はこちら → [README.ja.md](README.ja.md)
 
@@ -23,6 +23,9 @@ never programmed a board. It uses the Arduino API of
 - **Serial monitor and plotter** over WebSerial, connected by themselves. The plotter draws lines
   such as `23.5,40` or `temp:23.5,hum:40`
 - **Libraries**: those that come with the core; others from Arduino's Library Manager or from a .zip
+- **Three views**, chosen in the menu: for beginners (the drawing, and what to do next), for
+  those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
+  monitor side by side), and one that you put together yourself
 - **Settings** such as the core's version, optimisation and EEPROM stay out of sight, and are offered when a sketch needs them
 - **Sketches are kept in the browser** as you type, and can be saved in folders, as the Arduino IDE
   keeps them. The core's version, the options and the libraries are written to `sketch.yaml`, in the form that arduino-cli uses
@@ -63,7 +66,7 @@ python3 tools/serve.py             # then open http://localhost:8153/
 
 What has been tested, and how it works, is in [notes/](notes/) (in Japanese):
 [building](notes/BROWSER_BUILD.md), [writing to the board](notes/FLASHING.md),
-[the page](notes/BEGINNER_UI.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
+[the page](notes/BEGINNER_UI.md), [its views](notes/VIEWS.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
 [versions of the core](notes/CORE_VERSIONS.md), [publishing](notes/PUBLISHING.md).
 
 ## License

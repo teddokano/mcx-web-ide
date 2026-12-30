@@ -45,6 +45,7 @@ export class Editor {
     this.#text = this.element.querySelector('textarea');
     this.#text.setAttribute('aria-label', label);
     this.#text.value = value;
+    this.#text.setSelectionRange(0, 0); // not at the end, where the browser has it
     this.#text.addEventListener('input', () => {
       this.#marks.clear(); // the lines have moved
       this.#draw();
@@ -187,8 +188,34 @@ export class Editor {
     this.#insert('}');
   }
 
+  /** // before the lines of the selection, or away from them when all have it */
+  #toggleComment() {
+    const { selectionStart: start, selectionEnd: end } = this.#text;
+    const text = this.value;
+    const from = text.lastIndexOf('\n', start - 1) + 1;
+    const next = text.indexOf('\n', Math.max(start, end - 1)); // one that ends at the start of a line leaves that line alone
+    const to = next < 0 ? text.length : next;
+    const lines = text.slice(from, to).split('\n');
+    const full = lines.filter((l) => l.trim());
+    if (!full.length) return;
+    const off = full.every((l) => /^\s*\/\//.test(l));
+    const indent = Math.min(...full.map((l) => /^\s*/.exec(l)[0].length));
+    const changed = lines.map((l) => (off ? l.replace(/^(\s*)\/\/ ?/, '$1') : l.trim() ? `${l.slice(0, indent)}// ${l.slice(indent)}` : l));
+    this.#text.setSelectionRange(from, to);
+    const all = changed.join('\n');
+    if (all) this.#insert(all); else document.execCommand('delete');
+    if (start === end) {
+      const at = Math.max(from, start + all.length - (to - from));
+      this.#text.setSelectionRange(at, at);
+    } else this.#text.setSelectionRange(from, from + all.length);
+  }
+
+  /** After its letters have got another size */
+  resized() { this.#placeNotes(); }
+
   #key(e) {
     if (e.isComposing) return;
+    if (e.key === '/' && (e.metaKey || e.ctrlKey) && !e.altKey) { e.preventDefault(); this.#toggleComment(); return; }
     const { selectionStart: start, selectionEnd: end } = this.#text;
     const text = this.value;
     if (e.key === 'Escape') {

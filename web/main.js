@@ -1,5 +1,6 @@
-// The page for those who have never programmed a board: the code, the board, and one button.
-// The rest is done without being asked (saving, checking, connecting), or shown when it is needed.
+// The page: the code, the board, and one button for those who have never programmed a board. The rest is
+// done without being asked (saving, checking, connecting), or shown when it is needed. view.js has it
+// look another way for those who know more, and say things in other words: see say()
 import { BoardView, bare, givenNames, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
 import { BOARD_ID, MENUS, coreInfo, newest, versions } from './cores.js';
@@ -17,6 +18,7 @@ import { coreOf, optionsOf, withCore, withLibraries, withOptions } from './proje
 import { SerialMonitor } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
 import { linkTo, sketchInLink } from './share.js';
+import { inWords, modeTitle, openView, say, setTalk, showsOrder, startView, view } from './view.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +34,7 @@ let shown = null; // the file
 
 let noteTimer = null;
 function note(text, seconds = 8) {
-  $('note').textContent = text;
+  $('note').textContent = inWords(text);
   $('note').classList.add('news');
   clearTimeout(noteTimer);
   noteTimer = setTimeout(showKept, seconds * 1000);
@@ -76,7 +78,7 @@ function edited() {
 function openProgram(next) {
   program = { ...next, core: next.core ?? newest };
   editors = {};
-  $('title').value = program.title;
+  showTitle();
   $('editor').replaceChildren();
   Object.keys(program.files).forEach(addEditor);
   showFile(mainFile());
@@ -85,6 +87,8 @@ function openProgram(next) {
   advice = null;
   graphWanted = null;
   chosen = null;
+  report = '';
+  verified = null;
   clearTalk();
   keep();
   showKept();
@@ -93,12 +97,18 @@ function openProgram(next) {
   if (started) checkSoon(0);
 }
 
+/** An example that nobody has changed is called as the view has it */
+function showTitle() {
+  if (!program.kept && program.from) program.title = titleOf(program.from);
+  $('title').value = program.title;
+}
+
 function addEditor(file) {
   editors[file] = new Editor({
     value: program.files[file],
     label: file,
     onInput(text) { program.files[file] = text; edited(); find.refresh(); },
-    onCursor: () => { showMeaning(); showMistakeWhenLeft(); },
+    onCursor: () => { showMeaning(); showCursor(); showMistakeWhenLeft(); },
   });
   $('editor').append(editors[file].element);
 }
@@ -108,7 +118,7 @@ function showFile(file) {
   shown = file;
   const files = Object.keys(program.files);
   for (const f of files) editors[f].element.hidden = f !== file;
-  $('tabs').hidden = files.length < 2;
+  $('tabs').hidden = files.length < 2 && !view.tabs;
   $('tabs').replaceChildren(...files.map((f) => {
     const tab = button(f, () => showFile(f));
     tab.setAttribute('role', 'tab');
@@ -121,20 +131,32 @@ function showFile(file) {
     showFile(mainFile());
     edited();
     note(`${file}を外しました。`);
-  })]));
+  })]), ...(view.tabs ? [Object.assign(button('＋', addFile), { title: 'ファイルを足す', ariaLabel: 'ファイルを足す' })] : []));
   find.refresh();
   showMeaning();
+  showCursor();
+}
+
+/** In the line at the bottom, for those who have it */
+function showCursor() {
+  const editor = editors[shown];
+  if (!view.line || !editor) return;
+  const lines = editor.value.slice(0, editor.selection[1]).split('\n');
+  $('cursor').textContent = `行 ${lines.length}、列 ${lines.at(-1).length + 1}`;
 }
 
 const find = new FindBar($('find'), () => editors[shown]);
-$('search').onclick = () => { $('menu').hidePopover(); find.show(); };
+$('search').onclick = $('bar-search').onclick = () => { $('menu').hidePopover(); find.show(); };
 
 $('title').onchange = () => {
   const title = $('title').value.trim();
   if (!title || title === program.title) { $('title').value = program.title; return; }
+  // Those who know of sketches expect the file to have the name too
+  if (say(false, true) && NAME.test(title) && !program.folder && !(`${title}.ino` in program.files)) program = renamed(program, title);
   program.title = title;
   program.kept = true;
   program.updated = Date.now();
+  if (!(shown in program.files)) openProgram(program);
   keep();
   showKept();
 };
@@ -146,7 +168,7 @@ function renamed(p, name) {
   return { ...p, name, files: { [`${name}.ino`]: text, ...rest } };
 }
 
-$('add-file').onclick = () => {
+function addFile() {
   $('menu').hidePopover();
   const file = prompt('ファイルの名前（.ino、.h、.cpp など）')?.trim();
   if (!file) return;
@@ -158,7 +180,8 @@ $('add-file').onclick = () => {
     showFile(file);
     edited();
   }
-};
+}
+$('add-file').onclick = addFile;
 
 // ---- the meaning of the code at the cursor, and its place on the board
 
@@ -244,10 +267,11 @@ function troubleIn(log, step) {
   if (full === 'RAM') return { says: '動くときのメモリーが足りません。大きな配列を小さくしてください。', known: true };
   if (full) {
     const { opt, eeprom } = program.options;
-    const setting = opt !== 'os' ? ['opt', 'os', '小さくして動かす'] : eeprom !== 'off' && !/\bEEPROM\b/.test(bareCode()) ? ['eeprom', 'off', 'EEPROMの場所も使って動かす'] : null;
+    const setting = opt !== 'os' ? ['opt', 'os', say('小さくして動かす', '-Osにしてやり直す')]
+      : eeprom !== 'off' && !/\bEEPROM\b/.test(bareCode()) ? ['eeprom', 'off', say('EEPROMの場所も使って動かす', 'EEPROMをなしにしてやり直す')] : null;
     return { says: `プログラムが大きすぎて、ボードに入りません。${setting ? '' : 'ライブラリや長い文字列を減らしてください。'}`, known: true, setting };
   }
-  if (/error: .*EEPROM is set to None/.test(log)) return { says: '電源を切っても残る記憶（EEPROM）が、「なし」になっています。', known: true, setting: ['eeprom', 'on', '「あり」にして動かす'] };
+  if (/error: .*EEPROM is set to None/.test(log)) return { says: '電源を切っても残る記憶（EEPROM）が、「なし」になっています。', known: true, setting: ['eeprom', 'on', say('「あり」にして動かす', 'EEPROMをありにしてやり直す')] };
   if (step === 'library') return { says: '足したライブラリの中に、このボードでは使えない所があります。ほかの版か、ほかのライブラリを試してください。' };
   return null;
 }
@@ -295,7 +319,7 @@ let checkedAt = 0;
 
 function checkSoon(wait = 900) {
   clearTimeout(checkTimer);
-  if (running) return;
+  if (running || !view.check) return;
   checkTimer = setTimeout(check, wait);
 }
 
@@ -304,7 +328,7 @@ async function check() {
   started = true;
   const key = keyOf(program);
   const result = await build();
-  if (key !== keyOf(program) || running) return;
+  if (key !== keyOf(program) || running || !view.check) return;
   mistake = ['crash', 'prepare'].includes(result.step) ? null : mistakeIn(result);
   checkedAt = Date.now();
   if (mistake?.file && cursorLine() === mistake.line && shown === mistake.file && document.activeElement?.closest('#editor')) {
@@ -359,18 +383,60 @@ let advice = null; // from a lesson, after it has run
 let look = ''; // what there is to see on the board now, as far as the lesson knows
 let onBoard = null; // { id, key } of the program that this page has written last
 let ranBefore = localStorage.getItem('mcx-web-ide.ran'); // the id of the last program, or null
+let report = ''; // of the last build that was asked for: all that the tools say
+let verified = null; // { key, sizes } of a build that went well and was only that
 
 function guide(kind, text, detail = '', ways = []) {
   $('guide').dataset.kind = kind;
-  if ($('guide-text').textContent !== text) $('guide-text').textContent = text; // or a screen reader says it again
-  $('guide-detail').textContent = detail;
-  $('ways').replaceChildren(...ways.map(([label, does]) => button(label, does)));
+  if ($('guide-text').textContent !== inWords(text)) $('guide-text').textContent = inWords(text); // or a screen reader says it again
+  $('guide-detail').textContent = inWords(detail);
+  $('ways').replaceChildren(...ways.map(([label, does]) => button(inWords(label), does)));
   $('progress').hidden = true;
-  $('log-box').hidden = !(kind === 'bad' && failed?.log);
-  $('log').textContent = failed?.log ?? '';
-  $('try').hidden = !(advice && (kind === 'ok' || kind === 'changed'));
+  showLog(view.output ? report : kind === 'bad' ? failed?.log ?? '' : '');
+  $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
   $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: 'やってみよう' }), advice ?? '');
-  $('desk').classList.toggle('first', kind === 'rest' && !ranBefore && !boardHere && 'usb' in navigator); // 1, 2, 3
+  $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && 'usb' in navigator); // 1, 2, 3
+}
+
+/** The tools' output; a message about a line of the program leads to it */
+let logShown = '';
+function showLog(text) {
+  $('log-box').hidden = !text;
+  if (text === logShown) return;
+  logShown = text;
+  $('log').replaceChildren(...text.split(/^([\w.-]+:\d+:\d+: (?:fatal )?(?:error|warning|note): .*)$/m).map((piece, i) => {
+    const [, file, line, column] = i % 2 ? /^([^:]+):(\d+):(\d+)/.exec(piece) : [];
+    if (!(file in program.files)) return piece;
+    const link = button(piece, () => {
+      if (!(file in program.files)) return;
+      showFile(file);
+      const there = program.files[file].split('\n')[line - 1] ?? '';
+      editors[file].goTo(Number(line), characterAt(there, Number(column)) + 1);
+    });
+    link.className = / (?:fatal )?error: /.test(piece) ? 'error' : '';
+    return link;
+  }));
+  $('log').scrollTop = 0;
+}
+
+const sizesOf = ({ usage }) => (usage ? Object.entries({ flash: 'フラッシュ', ram: 'RAM' }).map(([kind, name]) => {
+  const { used, size } = usage[kind];
+  return `${name} ${Math.round(100 * used / size)}%（${used.toLocaleString()} / ${size.toLocaleString()}バイト）`;
+}).join('、') : '');
+
+/** Not where the output has them too */
+const sizesHere = ({ sizes }) => (view.words === 'usual' && !view.output ? sizes : '');
+
+/** For the output: what the tools say but for the table of sizes, the libraries, and the sizes in short */
+function reportOf(result) {
+  const { log = '', libraries: used = [], hidden = [], says, times } = result;
+  return [
+    ...hidden.map((n) => `${n}は、足したものでなく、コアに同梱のものを使います。`),
+    log.replace(/^\S*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
+    says ?? '',
+    used.length ? `使ったライブラリ: ${used.join('、')}` : '',
+    result.code === 0 ? `${sizesOf(result)}${times?.total ? `\nコンパイルとリンク: ${(times.total / 1000).toFixed(1)}秒` : ''}` : '',
+  ].filter(Boolean).join('\n');
 }
 
 function progress(done, total) {
@@ -389,14 +455,17 @@ function showGuide() {
   }
   if (!('usb' in navigator)) { guide('bad', 'このブラウザーからは動かせません', 'パソコンのChromeかEdgeで開いてください。コードを書いて確かめることはできます。'); return; }
   if (onBoard?.id === program.id && boardHere) {
-    if (onBoard.key === keyOf(program)) guide('ok', '動いています', look, nextWays());
-    else guide('changed', '変えた所は、まだボードに入っていません');
-    return;
+    if (onBoard.key === keyOf(program)) { guide('ok', say('動いています', '書き込みました。動いています'), view.tries && look || sizesHere(onBoard), nextWays()); return; }
+    if (verified?.key !== keyOf(program)) { guide('changed', say('変えた所は、まだボードに入っていません', '変更は、まだ書き込んでいません')); return; }
   }
-  if (boardHere) guide('rest', 'ボードがつながっています', '動かすと、ボードに入っているプログラムが、これに置きかわります。');
-  else if (ranBefore) guide('rest', 'ボードがつながっていません', '図の光っている所に、USBケーブルを挿してください。');
-  else guide('rest', '出てきた一覧で「MCU-LINK…」を選び、「接続」を押す', '一覧が出るのは、はじめてのときだけです。ボードに入っているプログラムは、これに置きかわります。');
+  if (verified?.key === keyOf(program)) { guide('ok', say('変換できます。まだボードには入れていません', '検証できました。書き込みはしていません'), sizesHere(verified)); return; }
+  const button = say('ボードで動かす', '書き込む');
+  if (boardHere) guide('rest', 'ボードがつながっています', `${say('動かす', '書き込む')}と、ボードに入っているプログラムが、これに置きかわります。`);
+  else if (ranBefore) guide('rest', 'ボードがつながっていません', view.board ? '図の光っている所に、USBケーブルを挿してください。' : USB_PLACE);
+  else if (showsOrder()) guide('rest', '出てきた一覧で「MCU-LINK…」を選び、「接続」を押す', '一覧が出るのは、はじめてのときだけです。ボードに入っているプログラムは、これに置きかわります。');
+  else guide('rest', 'ボードをまだ選んでいません', `${USB_PLACE}「${button}」を押すと一覧が出るので、「MCU-LINK…」を選びます。一覧が出るのは、はじめてのときだけです。`);
 }
+const USB_PLACE = 'USB端子を上にして右側の、「MCU-Link」とある端子につないでください。';
 
 /** The next change to try in a lesson, or the next lesson */
 function takeAdvice() {
@@ -409,17 +478,22 @@ function takeAdvice() {
 }
 function nextWays() {
   const lesson = LESSONS[program.from];
-  if (!lesson || advice) return [];
-  return lesson.next ? [[`次のお手本「${LESSONS[lesson.next].title}」へ`, () => openLesson(lesson.next)]] : [['自分のプログラムを新しく作る', newProgram]];
+  if (!lesson || advice || !view.tries) return [];
+  return lesson.next ? [[`次のお手本「${titleOf(lesson.next)}」へ`, () => openLesson(lesson.next)]] : [['自分のプログラムを新しく作る', newProgram]];
 }
 
 function showBoard() {
-  const first = !boardHere && !ranBefore && 'usb' in navigator;
+  const first = showsOrder() && !boardHere && !ranBefore && 'usb' in navigator;
   board.show({ files: program.files, first, plug: boardHere ? null : first ? 'ここにケーブルを挿す' : 'ここにつなぎます' });
 }
 
 function showAll() {
   showBoard();
+  $('bar-state').replaceChildren('FRDM-MCXA153 ', Object.assign(document.createElement('small'), { textContent: boardHere ? '接続中' : '未接続' }));
+  $('bar-state').classList.toggle('connected', boardHere);
+  const { core, options } = program;
+  const [opt, eeprom] = Object.keys(MENUS).map((menu) => options[menu] ?? Object.keys(MENUS[menu].values)[0]);
+  $('made-with').textContent = `コア${core}・-${opt === 'os' ? 'Os' : 'O2'}・EEPROM${eeprom === 'off' ? 'なし' : 'あり'}`;
   showGuide();
   showTalk();
   if (!mistake) showMistake();
@@ -439,18 +513,45 @@ function showStep(data) {
   const mega = (n) => Math.round(n / 1e6);
   const now = data?.type === 'download' ? [data.done, data.total] : fetched;
   if (now && data?.type !== 'step') {
-    guide('busy', 'はじめてなので、道具を取りよせています', `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。次からは待ちません。`);
+    guide('busy', say('はじめてなので、道具を取りよせています', 'はじめてなので、コンパイラーを読み込んでいます'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。次からは待ちません。`);
     progress(...now);
   } else if (data?.label === 'library') guide('busy', 'ライブラリを準備しています', data.detail || 'はじめて使うものは、少しかかります。');
-  else { guide('busy', 'ボード用に変換しています'); progress(0, null); }
+  else { guide('busy', say('ボード用に変換しています', 'コンパイルしています')); progress(0, null); }
 }
+
+function setRunning(on) {
+  running = on;
+  for (const id of ['run', 'bar-verify', 'menu-verify']) $(id).disabled = on;
+}
+
+/** Only builds it, and says how that went */
+async function verify() {
+  $('menu').hidePopover();
+  if (running || !versions.includes(program.core)) return;
+  clearTimeout(checkTimer);
+  setRunning(true);
+  failed = null;
+  report = '';
+  started = true;
+  onStep = showStep;
+  showStep();
+  const key = keyOf(program);
+  const result = await build();
+  onStep = null;
+  setRunning(false);
+  report = reportOf(result);
+  verified = result.code === 0 ? { key, sizes: sizesOf(result) } : null;
+  if (result.code !== 0) cannotBuild(result, verify);
+  showAll();
+}
+$('bar-verify').onclick = $('menu-verify').onclick = verify;
 
 async function run() {
   if (running || !versions.includes(program.core)) return;
   clearTimeout(checkTimer);
-  running = true;
+  setRunning(true);
   failed = null;
-  $('run').disabled = true;
+  report = '';
   const { id } = program;
   try {
     // Before the build: the browser lets a click open its list only for a few seconds
@@ -464,11 +565,13 @@ async function run() {
     const key = keyOf(program);
     const result = await build();
     onStep = null;
-    if (result.code !== 0) { cannotBuild(result); return; }
-    guide('busy', 'ボードに送っています', 'ケーブルを抜かないでください。');
+    report = reportOf(result);
+    if (result.code !== 0) { cannotBuild(result, run); return; }
+    guide('busy', say('ボードに送っています', '書き込んでいます'), 'ケーブルを抜かないでください。');
     progress(0, null);
     await listenAhead();
     let first = true;
+    const since = performance.now();
     await writeSketch({
       elf: result.files[`${program.name}.ino.elf`],
       serial,
@@ -478,29 +581,31 @@ async function run() {
         if (total && share) progress(from + share * Math.min(1, done / total), 1);
       },
     });
-    onBoard = { id, key };
+    report += `\n書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒`;
+    onBoard = { id, key, sizes: sizesOf(result) };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
     takeAdvice();
   } catch (error) {
     failed = cancelled(error) ? {
       text: 'ボードが選ばれませんでした',
-      detail: '一覧に「MCU-LINK…」が出ないときは、図の右側の端子に挿しているか、充電だけのケーブルでないかを確かめてください。',
+      detail: '一覧に「MCU-LINK…」が出ないときは、基板に「MCU-Link」とある端子に挿しているか、充電だけのケーブルでないかを確かめてください。',
     } : { // What the page itself says is in Japanese; the rest is for the output
-      text: '動かせませんでした', detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [['ボードを選び直す', chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` };
+      text: say('動かせませんでした', '書き込めませんでした'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [['ボードを選び直す', chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` };
+    if (failed.log) report += `\n${failed.log}`;
   } finally {
-    running = false;
+    setRunning(false);
     onStep = null;
-    $('run').disabled = false;
     await lookForBoard();
   }
 }
 
-function cannotBuild(result) {
+/** @param {() => void} again what to do once a setting has been changed */
+function cannotBuild(result, again) {
   if (result.step === 'prepare') { failed = { text: 'ライブラリを準備できませんでした', detail: result.says, ways: [['ライブラリを見る', () => libraries.open()]] }; return; }
   if (result.step === 'crash') {
     const says = /^Error: (.*[ぁ-んァ-ヶ].*)$/m.exec(result.log)?.[1]; // what the page itself says is in Japanese
-    failed = { text: '道具を準備できませんでした', detail: says ?? 'インターネットにつながっているか確かめて、もう一度押してください。', log: result.log };
+    failed = { text: say('道具を準備できませんでした', 'コンパイラーを読み込めませんでした'), detail: says ?? 'インターネットにつながっているか確かめて、もう一度押してください。', log: result.log };
     return;
   }
   mistake = mistakeIn(result);
@@ -508,12 +613,12 @@ function cannotBuild(result) {
   const wrong = mistake;
   const look = () => { showFile(wrong.file); editors[wrong.file].select(wrong.place[1], wrong.place[1]); editors[wrong.file].reveal(...wrong.place); };
   failed = {
-    text: wrong.file ? `${wrong.file === mainFile() ? '' : `${wrong.file}の`}${wrong.line}行目に、直す所があります` : 'このままでは動かせません',
+    text: wrong.file ? `${wrong.file === mainFile() ? '' : `${wrong.file}の`}${wrong.line}行目に、${say('直す所', 'エラー')}があります` : say('このままでは動かせません', 'ビルドできません'),
     detail: wrong.says || 'くわしい出力を見てください。',
     ways: [
       ...(wrong.mend ? [[wrong.mend.label, () => mendNow(wrong)]] : []),
       ...(wrong.header ? [[FIND_LIBRARY, () => libraries.open(wrong.header)]] : []),
-      ...(wrong.setting ? [[wrong.setting[2], () => { setOption(...wrong.setting); run(); }]] : []),
+      ...(wrong.setting ? [[wrong.setting[2], () => { setOption(...wrong.setting); again(); }]] : []),
       ...(wrong.file ? [['そこを見る', look]] : []),
     ],
     log: wrong.known ? null : result.log,
@@ -532,7 +637,7 @@ async function chooseAgain() {
   lookForBoard();
 }
 $('run').onclick = run;
-$('choose').onclick = chooseAgain;
+$('choose').onclick = $('bar-state').onclick = chooseAgain;
 
 // ---- what the board says: it comes by itself once the browser has been told of the port
 
@@ -561,12 +666,14 @@ function speedInCode() {
 const chosenSpeed = () => (chosen?.instead === speedInCode() ? chosen.speed : null);
 
 const SPEEDS = [9600, 19200, 38400, 57600, 115200, 230400];
-/** The two lists of speeds: where the text is garbled, and in the settings */
+/** The lists of speeds: where the text is garbled, in the settings, and in the monitor for those who have it there */
+let speedShown = null;
 function showSpeeds() {
   const now = chosenSpeed();
-  for (const select of [$('baud'), $('speed')]) {
+  speedShown = speedInCode();
+  for (const select of [$('baud'), $('speed'), $('talk-speed')]) {
     const all = [...new Set([...SPEEDS, now ?? SPEEDS[0]])].sort((a, b) => a - b);
-    select.replaceChildren(new Option(`プログラムに合わせる（${speedInCode()}）`, ''), ...all.map((n) => new Option(n, n)));
+    select.replaceChildren(new Option(inWords(`プログラムに合わせる（${speedInCode()}）`), ''), ...all.map((n) => new Option(n, n)));
     select.value = now ?? '';
     select.onchange = async () => {
       chosen = select.value ? { speed: Number(select.value), instead: speedInCode() } : null;
@@ -575,10 +682,12 @@ function showSpeeds() {
       showTalk();
     };
   }
-  $('listening').textContent = listening !== null ? '受け取りをやめる' : '文字を受け取る';
-  $('listening').disabled = !('serial' in navigator);
+  for (const id of ['listening', 'port']) {
+    $(id).textContent = listening !== null ? say('受け取りをやめる', '受信を止める') : say('文字を受け取る', '受信する');
+    $(id).disabled = !('serial' in navigator);
+  }
 }
-$('listening').onclick = async () => {
+$('listening').onclick = $('port').onclick = async () => {
   if (listening === null) await listenNow();
   else {
     resting = true;
@@ -592,24 +701,38 @@ const monitor = new SerialMonitor({
   onText(text) {
     plotter.feed(text);
     const box = $('monitor');
-    box.textContent = (box.textContent + text.replaceAll('\r', '')).slice(-LIMIT);
+    box.textContent = (box.textContent + stamped(text.replaceAll('\r', ''))).slice(-LIMIT);
     const lines = (lineStart + text).split(/\r?\n/);
     lineStart = lines.pop().slice(-1000);
     for (const line of lines) if (line.trim()) numbers = parseLine(line) ? numbers + 1 : 0;
     showTalk();
     toEnd();
   },
-  onClose() { listening = null; showTalk(); },
+  onClose() { listening = null; showSpeeds(); showTalk(); },
 });
+
+let atStart = true; // whether the next character begins a line
+/** With the time at the start of each line, for those who want it */
+function stamped(text) {
+  const time = view.serial && $('stamp').checked ? new Date().toTimeString().slice(0, 8) + `.${String(Date.now() % 1000).padStart(3, '0')}  ` : '';
+  return text.split('\n').map((piece, i) => {
+    if (i) atStart = true;
+    if (!piece) return '';
+    const start = atStart ? time : '';
+    atStart = false;
+    return start + piece;
+  }).join('\n');
+}
 
 // The newest is kept in view, until somebody scrolls away from it
 let following = true;
-const toEnd = () => { if (following) $('monitor').scrollTop = $('monitor').scrollHeight; };
+const toEnd = () => { if (view.serial ? $('follow').checked : following) $('monitor').scrollTop = $('monitor').scrollHeight; };
 $('monitor').onscroll = () => { const box = $('monitor'); following = box.scrollHeight - box.scrollTop - box.clientHeight < 20; };
 new ResizeObserver(toEnd).observe($('monitor'));
 
 function clearTalk() {
   following = true;
+  atStart = true;
   $('monitor').textContent = '';
   lineStart = '';
   numbers = 0;
@@ -624,26 +747,33 @@ function showTalk() {
   const ran = onBoard?.id === program.id;
   const canListen = 'serial' in navigator && listening === null && boardHere && (ran || portKnown);
   // Before the first run there is nothing to see in it
-  $('talk').hidden = $('board-grip').hidden = !text && listening === null && !(talks() && (ran || running || (canListen && ranBefore === program.id)));
+  const needed = Boolean(text) || listening !== null || (talks() && (ran || running || (canListen && ranBefore === program.id)));
+  $('talk').hidden = !(view.talk ?? (view.monitor || needed));
+  $('board-grip').hidden = $('talk').hidden || view.below || !view.board;
+  $('talk-grip').hidden = $('talk').hidden;
+  if (view.serial && speedShown !== speedInCode()) showSpeeds();
+  $('bar-monitor').setAttribute('aria-pressed', !$('talk').hidden);
   $('talk').classList.toggle('live', listening !== null);
   $('clear').hidden = !text;
-  const graph = numbers >= 3 ? graphWanted ?? true : graphWanted === true && !$('plot').hidden;
+  const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
   $('graph').hidden = numbers < 3 && !graph;
   $('graph').textContent = graph ? '文字だけ' : 'グラフで見る';
   $('listen').hidden = !canListen;
+  $('port').hidden = !view.serial || canListen; // one of the two is enough
   $('talk-note').hidden = Boolean(text) && !canListen;
-  $('talk-note').firstElementChild.textContent = listening !== null ? '待っています…'
+  $('talk-note').firstElementChild.textContent = inWords(listening !== null ? '待っています…'
     : !('serial' in navigator) ? 'このブラウザーでは受け取れません。'
       : resting ? '受け取りをやめています。'
         : wanted ? 'ケーブルが抜けたようです。つなぎ直すと、また届きます。'
           : ran && !portKnown ? 'ボードが文字を送っています。はじめてのときだけ、もう一度「MCU-LINK…」を選びます。次からは自動で届きます。'
-            : 'プログラムがSerial.printで送った文字が、ここに出ます。';
-  $('send').hidden = !(listening !== null && hears());
+            : 'プログラムがSerial.printで送った文字が、ここに出ます。');
+  $('send').hidden = !(view.serial || (listening !== null && hears()));
+  for (const e of $('send').elements) e.disabled = listening === null;
   const strange = (text.slice(-400).match(/[\ufffd\0-\x08\x0e-\x1f]/g) ?? []).length;
   const garbled = strange > 20 || (listening !== null && chosenSpeed() !== null);
   if (garbled && $('garbled').hidden) showSpeeds();
-  $('garbled').hidden = !garbled;
+  $('garbled').hidden = !garbled || (view.serial && strange <= 20);
   $('garbled').firstElementChild.textContent = strange > 20 ? '文字が化けています。送る速さが違うのかもしれません。' : '受け取る速さを、手で選んでいます。';
 }
 
@@ -661,6 +791,7 @@ async function listen() {
   wanted = true;
   resting = false;
   portKnown = true;
+  showSpeeds();
 }
 
 /** Before the program starts, so that its first words are not missed */
@@ -679,6 +810,18 @@ async function listenNow() {
   showTalk();
 }
 $('listen').onclick = listenNow;
+
+/** As others have it: opening the monitor takes the port, and closing it leaves the port to other apps */
+async function toggleTalk() {
+  $('menu').hidePopover();
+  const open = $('talk').hidden;
+  setTalk(open);
+  resting = !open;
+  if (!open) wanted = false;
+  if (open && listening === null && boardHere && 'serial' in navigator) await listenNow();
+  if (!open) await monitor.close();
+}
+$('bar-monitor').onclick = $('menu-monitor').onclick = toggleTalk;
 navigator.serial?.addEventListener('connect', async () => {
   await lookForPort();
   if (wanted && listening === null && portKnown) await listen().catch(() => {});
@@ -694,20 +837,27 @@ $('plot-pause').onclick = () => {
 $('send').onsubmit = async (event) => {
   event.preventDefault();
   if (listening === null) return;
-  await monitor.send(`${$('input').value}\n`);
+  await monitor.send(`${$('input').value}${view.serial ? $('ending').value : '\n'}`);
   $('input').value = '';
 };
 
 // ---- the shelf: what somebody has made, and the examples
 
+const titleOf = (name) => say(LESSONS[name]?.title ?? name, name);
 const openLesson = async (name) => {
   try {
-    openProgram(programs.make({ title: LESSONS[name].title, name, files: await lessonFiles(name), from: name }));
+    openProgram(programs.make({ title: titleOf(name), name, files: await lessonFiles(name), from: name }));
   } catch (error) {
     note(error.message);
   }
 };
 function newProgram() {
+  $('menu').hidePopover();
+  if (say(false, true)) {
+    const name = programs.freeName();
+    openProgram(programs.make({ title: name, name, files: { [`${name}.ino`]: EMPTY } }));
+    return;
+  }
   openProgram(programs.make({ title: programs.freeTitle('新しいプログラム'), name: 'program', files: { 'program.ino': EMPTY } }));
 }
 
@@ -745,7 +895,7 @@ async function showShelf() {
     card(await lessonFiles(name).catch(() => ({})), title, about, () => openLesson(name)))));
 }
 $('open').onclick = showShelf;
-$('new').onclick = newProgram;
+$('new').onclick = $('bar-new').onclick = $('menu-new').onclick = newProgram;
 for (const dialog of document.querySelectorAll('dialog')) {
   dialog.querySelector('.close').onclick = () => dialog.close();
   dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); }; // beside it
@@ -753,7 +903,7 @@ for (const dialog of document.querySelectorAll('dialog')) {
 
 const exampleList = new ExampleList(async (open) => {
   const { name, files, libraries = [] } = await open();
-  openProgram(programs.make({ title: LESSONS[name]?.title ?? name, name, files, libraries, from: name in LESSONS ? name : null }));
+  openProgram(programs.make({ title: titleOf(name), name, files, libraries, from: name in LESSONS ? name : null }));
   return true;
 });
 /** @param {string} [text] to begin with */
@@ -764,10 +914,11 @@ async function showExamples(text = '') {
   try {
     exampleList.set({ core: (await coreInfo(newest)).examples, added });
   } catch (error) {
-    $('example-status').textContent = `お手本を読み込めません。${error.message}`;
+    $('example-status').textContent = inWords(`お手本を読み込めません。${error.message}`);
   }
 }
 $('more-examples').onclick = () => showExamples();
+$('bar-examples').onclick = $('menu-examples').onclick = () => { $('menu').hidePopover(); showExamples(); };
 
 // ---- libraries, and what hardly anybody needs
 
@@ -797,12 +948,14 @@ const settings = new SettingsDialog({
   },
 });
 
-$('add-library').onclick = () => { $('menu').hidePopover(); libraries.open(); };
-$('open-settings').onclick = () => { $('menu').hidePopover(); showSpeeds(); settings.open(); };
+$('add-library').onclick = $('bar-libraries').onclick = () => { $('menu').hidePopover(); libraries.open(); };
+$('open-view').onclick = () => { $('menu').hidePopover(); openView(); };
+$('open-settings').onclick = $('made-with').onclick = () => { $('menu').hidePopover(); showSpeeds(); settings.open(); };
 $('menu').onbeforetoggle = () => {
   const names = program.libraries.filter((l) => !l.dependency).map((l) => l.name);
   $('add-library').lastElementChild.textContent = names.length ? `${names[0]}${names.length > 1 ? `ほか${names.length - 1}` : ''}` : 'センサーや画面など';
   $('open-settings').lastElementChild.textContent = unusual(program);
+  $('open-view').lastElementChild.textContent = modeTitle();
 };
 
 // ---- to and from the computer, and links
@@ -821,7 +974,7 @@ $('open-folder').onclick = async () => {
   }
 };
 
-$('save').onclick = async () => {
+$('save').onclick = $('bar-save').onclick = async () => {
   $('menu').hidePopover();
   let saving = program;
   if (!saving.folder) {
@@ -904,12 +1057,13 @@ function takeDraft() {
 // ---- keys, and the sizes of the places
 
 const mac = /^Mac/.test(navigator.platform);
-for (const kbd of document.querySelectorAll('kbd[data-key]')) kbd.textContent = `${mac ? '⌘' : 'Ctrl+'}${kbd.dataset.key}`;
-$('run').title = `${mac ? '⌘' : 'Ctrl+'}Enter`;
+for (const kbd of document.querySelectorAll('kbd[data-key]')) kbd.textContent = `${'shift' in kbd.dataset ? (mac ? '⇧' : 'Shift+') : ''}${mac ? '⌘' : 'Ctrl+'}${kbd.dataset.key}`;
 document.addEventListener('keydown', (e) => {
-  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || document.querySelector('dialog[open]')) return;
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || document.querySelector('dialog[open]')) return;
   const inCode = $('editor').contains(document.activeElement) || $('find').contains(document.activeElement);
-  const does = { Enter: run, u: run, s: () => $('save').click(), f: inCode ? () => find.show() : null }[e.key];
+  const does = (e.shiftKey ? { m: toggleTalk } : {
+    Enter: run, u: run, s: () => $('save').click(), f: inCode ? () => find.show() : null, ...(view.keys ? { r: verify, o: showShelf } : {}),
+  })[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!does) return;
   e.preventDefault();
   if (!e.repeat) does();
@@ -922,9 +1076,10 @@ try { sizes = JSON.parse(localStorage.getItem(SIZES)) ?? {}; } catch { /* damage
 /**
  * A grip to drag, or to move with the arrow keys; a double click brings the usual size back
  * @param {string} name of the variable in style.css
- * @param {{ of: string, least: number, most: () => number, across?: boolean }} job of: what gets larger, below or right of it when across
+ * @param {{ of: string, least: number, most: () => number, across?: boolean, after?: boolean }} job of: what gets larger;
+ * across: its width; after: it is below the grip, or right of it
  */
-function grip(id, name, { of, least, most, across = false }) {
+function grip(id, name, { of, least, most, across = false, after = across }) {
   const set = (size) => {
     if (size === null) { delete sizes[name]; document.documentElement.style.removeProperty(`--${name}`); return; }
     sizes[name] = Math.round(Math.min(Math.max(least, size), most()));
@@ -932,8 +1087,8 @@ function grip(id, name, { of, least, most, across = false }) {
   };
   const keepSizes = () => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch { /* only for the next time */ } };
   const now = () => (across ? $(of).offsetWidth : $(of).offsetHeight);
-  const at = (e) => (across ? -e.pageX : e.pageY);
-  const [less, more] = across ? ['ArrowRight', 'ArrowLeft'] : ['ArrowUp', 'ArrowDown'];
+  const at = (e) => (across ? e.pageX : e.pageY) * (after ? -1 : 1);
+  const [less, more] = across ? ['ArrowRight', 'ArrowLeft'] : after ? ['ArrowDown', 'ArrowUp'] : ['ArrowUp', 'ArrowDown'];
   const handle = $(id);
   handle.title = `ドラッグで${across ? '幅' : '高さ'}を変える（ダブルクリックで元に戻す）`;
   handle.onpointerdown = (e) => {
@@ -955,10 +1110,24 @@ function grip(id, name, { of, least, most, across = false }) {
 }
 grip('divider', 'side', { of: 'desk', least: 300, most: () => window.innerWidth * 0.6, across: true });
 grip('board-grip', 'board', { of: 'board', least: 120, most: () => window.innerHeight * 0.6 });
+grip('dock-grip', 'dock', { of: 'dock', least: 90, most: () => window.innerHeight * 0.7, after: true });
+grip('talk-grip', 'talk', { of: 'talk', least: 240, most: () => window.innerWidth * 0.75, across: true });
 grip('editor-grip', 'editor', { of: 'editor', least: 160, most: () => window.innerHeight * 3 });
 
 // ---- start
 
+startView(() => {
+  if (!program) return;
+  showTitle();
+  showFile(shown);
+  editors[shown].resized();
+  if (!view.check && mistake) { mistake = null; showMistake(); editors[shown].mark([]); editors[shown].showNotes([]); }
+  else if (started) checkSoon(0);
+  showKept();
+  showSpeeds();
+  showAll();
+  toEnd();
+});
 takeDraft();
 await lookForPort();
 if (!await openLink()) {

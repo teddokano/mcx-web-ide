@@ -27,7 +27,9 @@ input, select { background: var(--paper); border-color: #8790a0; padding: .3rem 
 #title:hover { border-color: var(--line); }
 #note { color: var(--quiet); flex: 1; font-size: .85em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #note.news { color: var(--ink); white-space: normal; }
-#menu { border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0003; inset: 3.4rem calc(var(--side) + 1.4rem) auto auto; padding: .4rem; width: 21rem; }
+#last { display: flex; flex: none; gap: .3rem; margin-left: auto; }
+#menu-button { anchor-name: --menu; }
+#menu { border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px #0003; inset: auto; margin: .3rem 0; max-height: calc(100% - .6rem); overflow: auto; padding: .4rem; position-anchor: --menu; position-area: bottom span-left; width: 21rem; }
 #menu :is(button, a) { align-items: center; border-radius: 8px; color: inherit; display: flex; gap: .6rem; justify-content: space-between; padding: .45rem .7rem; text-align: left; text-decoration: none; width: 100%; }
 #menu a:hover { background: #0000000d; }
 #menu button { white-space: nowrap; }
@@ -44,7 +46,7 @@ input, select { background: var(--paper); border-color: #8790a0; padding: .3rem 
 #find output { color: var(--quiet); min-width: 4rem; }
 
 #editor { flex: 1; min-height: 0; }
-.editor { display: flex; font: 15px/1.75 ui-monospace, Menlo, Consolas, monospace; height: 100%; overflow: auto; }
+.editor { display: flex; font: var(--code-size, 15px)/1.75 ui-monospace, Menlo, Consolas, monospace; height: 100%; overflow: auto; }
 .gutter { background: var(--paper); color: #98a0ae; flex: none; height: max-content; left: 0; min-height: 100%; min-width: 3.2rem; padding: .3rem .8rem 3rem 0; position: sticky; text-align: right; user-select: none; z-index: 3; }
 .gutter .marked { color: var(--bad); font-weight: 700; }
 .code { display: grid; flex: 1; height: max-content; isolation: isolate; min-height: 100%; min-width: max-content; position: relative; }
@@ -142,7 +144,7 @@ progress { accent-color: var(--accent); display: block; margin-top: .4rem; width
 #listen { background: var(--accent); color: #fff; margin-top: .5rem; }
 #listen:hover:enabled { background: var(--accent-dark); }
 #garbled { background: var(--hint); font-size: .85em; padding: .4rem .9rem; }
-#send { border-top: 1px solid var(--line); display: flex; gap: .4rem; padding: .5rem; }
+#send { border-top: 1px solid var(--line); display: flex; flex: none; gap: .4rem; padding: .5rem; }
 #input { flex: 1; min-width: 0; }
 #send button { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
 #plot { display: flex; flex: 3 1 8rem; flex-direction: column; min-height: 7rem; padding: 0 .5rem; }
@@ -210,6 +212,66 @@ meter { vertical-align: middle; width: 7rem; }
 #flasher ol { padding-left: 1.4rem; }
 summary { cursor: pointer; }
 
+/* What only some of the views have: see view.js. The buttons at the top */
+.bar { flex: none; }
+.bar[aria-pressed=true] { background: var(--accent-soft); color: var(--accent-dark); }
+#bar-verify { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
+#bar-verify:hover:enabled { background: #d3daf7; }
+#bar-verify:disabled { cursor: default; opacity: .55; }
+#bar-state { border-color: var(--line); white-space: nowrap; }
+#bar-state::before { background: #b9c0ce; border-radius: 50%; content: ''; display: inline-block; height: .55em; margin-right: .5em; width: .55em; }
+#bar-state.connected::before { background: #2fb457; }
+#code > header #run { border-radius: 8px; box-shadow: none; flex: none; font-size: inherit; min-height: 0; width: auto; }
+#code > header:has(.bar:not([hidden])) { flex-wrap: wrap; gap: .4rem .3rem; }
+#code > header:has(.bar:not([hidden])) button { padding-inline: .65rem; }
+#code > header:not(:has(#note)) #title { field-sizing: fixed; flex: 1 1 6rem; font-size: 1rem; max-width: none; }
+
+/* The code alone, with the rest below it */
+.app.alone { grid-template-columns: minmax(0, 1fr); }
+.dense .editor { line-height: 1.5; }
+.dense #meaning { min-height: 0; padding-block: .35rem; }
+#dock-grip { background: var(--desk); }
+#dock { background: var(--desk); display: flex; flex: none; height: var(--dock, clamp(9rem, 36dvh, 22rem)); min-height: 0; padding: 0 .7rem .6rem; }
+#dock #guide { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow: auto; padding: 0 .2rem 0 .3rem; }
+#dock #guide > * { flex: none; }
+#dock #talk { flex: none; min-height: 0; width: var(--talk, 48%); }
+#dock #plot { min-height: 4.5rem; }
+#dock #talk-note { flex: 1 1 auto; min-height: 0; overflow: auto; }
+#dock #monitor { flex-basis: 3rem; }
+#talk-grip { background: none; cursor: ew-resize; height: auto; width: 12px; }
+#talk-grip::before { height: 2.5rem; width: 3px; }
+.output #log-box[open] { display: flex; flex-direction: column; }
+.output #log-box summary { display: none; }
+.output #log { max-height: none; }
+.output #dock #log-box[open] { flex: 1 0 auto; }
+.output #dock #log-box::details-content { display: flex; flex: 1; flex-direction: column; }
+.output #dock #log { flex: 1; }
+#log button { border-radius: 3px; display: inline; font: inherit; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; white-space: pre-wrap; }
+#log button.error { color: var(--bad); }
+#talk-tools { align-items: center; display: flex; flex-wrap: wrap; font-size: .82em; gap: .2rem .7rem; padding: 0 .9rem .3rem; }
+#talk-tools select { border-color: var(--line); padding: .05rem .3rem; }
+#talk-tools label { white-space: nowrap; }
+#talk-tools input, .tick input { accent-color: var(--accent); }
+#send :disabled { cursor: default; opacity: .55; }
+#line { align-items: center; border-top: 1px solid var(--line); display: flex; flex: none; font-size: .8rem; gap: 1rem; padding: .1rem .9rem; }
+#line #note { font-size: inherit; order: -1; }
+#line :is(#cursor, #made-with) { color: var(--quiet); flex: none; font-variant-numeric: tabular-nums; }
+#made-with { padding: 0 .4rem; }
+
+/* The dialog to choose the view */
+#view { max-width: 44rem; }
+#modes { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin-top: .8rem; }
+.mode { align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; display: flex; gap: .6rem; padding: .6rem .8rem; }
+.mode:has(:checked) { background: var(--accent-soft); border-color: var(--accent); }
+.mode:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mode input { accent-color: var(--accent); flex: none; margin: .4rem 0 0; outline: none; }
+.mode small { display: block; }
+#own section { border-top: 1px solid var(--line); margin-top: .9rem; }
+.tick { display: block; padding: .12rem 0; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.anew { display: flex; flex-wrap: wrap; gap: .5rem; }
+.anew button { border-color: #8790a0; }
+
 /* The page of licences */
 .page { margin: 0 auto; max-width: 50rem; padding: 1.5rem 1rem; }
 .page h1 { font-size: 1.4rem; }
@@ -228,10 +290,14 @@ summary { cursor: pointer; }
 /* One below the other; the button stays at the bottom of the window */
 @media (max-width: 859px) {
   .app { display: block; padding-bottom: 4.6rem; }
-  #divider, #board-grip { display: none; }
+  #divider, #board-grip, #dock-grip, #talk-grip { display: none; }
+  .app:has(header #run) { padding-bottom: 0; }
+  #dock { display: block; height: auto; padding: .8rem; }
+  #dock #guide { padding: 0 .2rem .8rem; }
+  .output #log { max-height: 14rem; }
+  #dock #talk { width: auto; }
   #editor-grip { display: flex; }
   #editor { flex: none; height: var(--editor, 55dvh); }
-  #menu { inset: 3.4rem .9rem auto auto; }
   #code > header { flex-wrap: wrap; }
   #title { flex: 1; field-sizing: fixed; }
   #note { flex-basis: 100%; order: 1; }

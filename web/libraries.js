@@ -4,6 +4,7 @@ import { BOARD_ID, coreInfo, newest } from './cores.js';
 import { readFolder } from './files.js';
 import { compareVersions, folderOf } from './library.js';
 import { librariesOf } from './project.js';
+import { inWords } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const element = (tag, properties, ...children) => {
@@ -85,7 +86,7 @@ export class LibraryDialog {
     return libraries.map((l, i) => ({ name: l.name, sketches: found[i]?.examples ?? {}, libraries })).filter(({ sketches }) => Object.keys(sketches).length);
   }
 
-  #say(text) { $('library-status').textContent = text; }
+  #say(text) { $('library-status').textContent = inWords(text); }
 
   /** The program's own, at the top */
   async #show({ lookForUpdates = true } = {}) {
@@ -99,7 +100,7 @@ export class LibraryDialog {
       return element('li', {},
         element('div', { className: 'about' }, element('strong', { textContent: l.name }), ` ${l.version}`,
           ...(l.dependency ? [element('small', { textContent: '　ほかのライブラリに必要なもの' })] : [])),
-        ...(Object.keys(this.#described[l.key]?.examples ?? {}).length ? [button('お手本', `${l.name}のお手本`, () => this.#openExamples(l.name))] : []),
+        ...(Object.keys(this.#described[l.key]?.examples ?? {}).length ? [button(inWords('お手本'), inWords(`${l.name}のお手本`), () => this.#openExamples(l.name))] : []),
         ...(newer && compareVersions(newer, l.version) > 0 ? [button(`${newer}に更新`, `${l.name}を${newer}に更新`, () => this.#update(l))] : []),
         ...(l.dependency ? [] : [button('外す', `${l.name}を外す`, () => this.#remove(l.name))]));
     }));

@@ -59,6 +59,17 @@ export function freeTitle(title) {
   return `${title} ${n}`;
 }
 
+/** @returns {string} a name as the Arduino IDE gives them: sketch_dec31a */
+export function freeName() {
+  const now = new Date();
+  const start = `sketch_${['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][now.getMonth()]}${now.getDate()}`;
+  const taken = new Set(list().flatMap((p) => [p.title, p.name]));
+  for (let i = 0; ; i++) {
+    const name = `${start}${String.fromCharCode(97 + i % 26)}${i < 26 ? '' : Math.floor(i / 26)}`;
+    if (!taken.has(name)) return name;
+  }
+}
+
 /** @returns {Program} */
 export const make = (parts) => ({
   id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,

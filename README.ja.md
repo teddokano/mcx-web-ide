@@ -1,6 +1,6 @@
 # mcx-web-ide
 
-NXPの**FRDM-MCXA153**用の、ブラウザーの中だけで動くIDEです。スケッチの編集、ビルド、ボードへの書き込みを、何もインストールせず、ビルド用のサーバーも使わずに行います。ボードのプログラムを作ったことがない人に向けて作っています。[mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)のArduino APIを使います。
+NXPの**FRDM-MCXA153**用の、ブラウザーの中だけで動くIDEです。スケッチの編集、ビルド、ボードへの書き込みを、何もインストールせず、ビルド用のサーバーも使わずに行います。ボードのプログラムを作ったことがない人に向けて作っていますが、Arduino IDEに慣れた人向けの画面にも切り替えられます。[mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)のArduino APIを使います。
 
 English version → [README.md](README.md)
 
@@ -17,6 +17,7 @@ English version → [README.md](README.md)
 - **お手本と「やってみよう」**: 配線なしで試せる4つと、コアの例があります
 - **シリアルモニターとプロッター**: WebSerialで、自動でつながります。プロッターは`23.5,40`や`temp:23.5,hum:40`のような行をグラフにします
 - **ライブラリ**: コアに同梱のもの。ほかのものは、Arduinoのライブラリマネージャーの一覧か.zipから追加します
+- **画面の切り替え**: 「メニュー → 画面の種類」で選びます。はじめての人向け（図と案内）、経験者向け（検証と書き込みのボタン、出力、シリアルモニターが並ぶ）、出すものと置き場所を自分で選ぶカスタムの3つです
 - **設定**: コアの版、最適化、EEPROMなどは、ふだんは隠してあります。必要になったときに案内します
 - **保存**: 入力のたびにブラウザーの中に残します。フォルダーにも保存でき、形はArduino IDEと同じです。コアの版、設定、ライブラリは、arduino-cliと同じ形で`sketch.yaml`に書きます
 - **共有リンク**: スケッチをURLの`#`より後ろに入れます。この部分はサーバーに送られません
@@ -52,7 +53,7 @@ python3 tools/serve.py             # http://localhost:8153/ を開く
 - コンパイル済みの部品を含むライブラリは使えません
 - clangはgccより厳しいところがあり、Arduino IDEではビルドできても、ここではビルドできないライブラリが少しあります
 
-確かめたことと、しくみは[notes/](notes/)にあります: [ビルド](notes/BROWSER_BUILD.md)、[書き込み](notes/FLASHING.md)、[画面](notes/BEGINNER_UI.md)、[エディター](notes/EDITOR.md)、[ライブラリ](notes/LIBRARIES.md)、[コアの版](notes/CORE_VERSIONS.md)、[公開の準備](notes/PUBLISHING.md)。
+確かめたことと、しくみは[notes/](notes/)にあります: [ビルド](notes/BROWSER_BUILD.md)、[書き込み](notes/FLASHING.md)、[画面](notes/BEGINNER_UI.md)、[画面の切り替え](notes/VIEWS.md)、[エディター](notes/EDITOR.md)、[ライブラリ](notes/LIBRARIES.md)、[コアの版](notes/CORE_VERSIONS.md)、[公開の準備](notes/PUBLISHING.md)。
 
 ## ライセンス
 
