@@ -64,7 +64,7 @@ const ITEMS = [
 const LETTERS = {
   code: { plain: 'コード', usual: 'コード', size: () => view.size },
   log: { plain: '結果と案内', usual: '出力と案内', size: () => 12 },
-  serial: { plain: 'ボードからの文字', usual: 'シリアルモニター', size: () => 13 },
+  serial: { plain: 'ボードからの文字', usual: 'シリアルモニタ', size: () => 13 },
 };
 const LETTER_SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32];
 /** Fonts whose letters are all as wide: those that are there can be chosen */
@@ -119,8 +119,13 @@ take();
 
 /** One of two ways to say it */
 export const say = (plain, usual) => (view.words === 'usual' ? usual : plain);
-/** The same text, with the words that others use for two things */
-export const inWords = (text) => (view.words === 'usual' ? text.replaceAll('プログラム', 'スケッチ').replaceAll('お手本', '例') : text);
+/** Without the ー at their ends, as the Arduino IDE has them */
+const ENDS = { コンパイラー: 'コンパイラ', シリアルモニター: 'シリアルモニタ', フォルダー: 'フォルダ', ブラウザー: 'ブラウザ', メモリー: 'メモリ' };
+/** What is in 「」 is the name of something, often one that somebody has given it: it stays */
+const swap = (text, words) => (view.words === 'usual' ? text.replace(new RegExp(`「[^」]*」|${Object.keys(words).join('|')}`, 'g'), (w) => words[w] ?? w) : text);
+const cut = (text) => swap(text, ENDS);
+/** The same text, with the words that others use for the same things */
+export const inWords = (text) => swap(text, { プログラム: 'スケッチ', お手本: '例', ...ENDS });
 
 export const modeTitle = () => MODES[state.mode].title;
 
@@ -285,11 +290,11 @@ const setOwn = (parts) => set({ own: { ...state.own, ...parts }, ...('monitor' i
 function row({ name, label, values }) {
   if (!values) {
     const box = element('input', { type: 'checkbox', checked: view[name], onchange: () => setOwn({ [name]: box.checked }) });
-    return element('label', { className: 'tick' }, box, ` ${label}`);
+    return element('label', { className: 'tick' }, box, ` ${cut(label)}`);
   }
   const select = element('select', { onchange: () => setOwn({ [name]: values[select.selectedIndex][0] }) }, ...values.map(([, text]) => new Option(text)));
   select.selectedIndex = values.findIndex(([value]) => value === view[name]);
-  return element('label', { className: 'choice' }, element('span', { textContent: label }), select);
+  return element('label', { className: 'choice' }, element('span', { textContent: cut(label) }), select);
 }
 
 const pen = document.createElement('canvas').getContext('2d');
@@ -343,7 +348,7 @@ function show() {
   $('letters').replaceChildren(element('h3', { textContent: say('文字 ', 'フォント ') }, element('small', { textContent: `どの画面でも同じ。ページ全体は${key('+')}と${key('−')}で変わります` })), ...Object.keys(LETTERS).map(letterRow));
   $('modes').replaceChildren(...Object.entries(MODES).map(([mode, { title, about }]) => element('label', { className: 'mode' },
     element('input', { type: 'radio', name: 'mode', checked: mode === state.mode, onchange: () => { choose(mode); $('modes').querySelector(':checked').focus(); } }),
-    element('span', {}, element('strong', { textContent: title }), element('small', { textContent: about })))));
+    element('span', {}, element('strong', { textContent: title }), element('small', { textContent: cut(about) })))));
   $('own').hidden = state.mode !== 'custom';
   if ($('own').hidden) return;
   const buttons = Object.entries(BUTTONS).map(([name, label]) => {
@@ -351,7 +356,7 @@ function show() {
       type: 'checkbox', checked: view.bar.includes(name),
       onchange: () => setOwn({ bar: Object.keys(BUTTONS).filter((b) => (b === name ? box.checked : view.bar.includes(b))) }),
     });
-    return element('label', { className: 'tick' }, box, ` ${label}`);
+    return element('label', { className: 'tick' }, box, ` ${cut(label)}`);
   });
   const anew = (mode) => element('button', { type: 'button', textContent: `${MODES[mode].title}の形`, onclick: () => { set({ own: structuredClone(MODES[mode].has), talk: null }); show(); } });
   $('own').replaceChildren(

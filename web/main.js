@@ -44,7 +44,7 @@ function note(text, seconds = 8) {
 }
 function showKept() {
   $('note').classList.remove('news');
-  $('note').textContent = program.kept ? '自動で保存しています' : '';
+  $('note').textContent = program.kept ? say('自動で保存しています', '自動保存済み') : '';
 }
 
 function keep() {
@@ -166,7 +166,7 @@ async function tidy() {
   $('menu').hidePopover();
   if (!isC(shown)) { note(`${shown}は、整形できる種類のファイルではありません。`); return; }
   const editor = editors[shown];
-  const loading = setTimeout(() => note(say('整形の道具を読み込んでいます…', '整形ツールを読み込んでいます…'), 60), 400);
+  const loading = setTimeout(() => note(say('整形の道具を読み込んでいます…', '整形ツールを読み込み中…'), 60), 400);
   try {
     let code;
     let text;
@@ -222,7 +222,7 @@ function askName({ title, label, hint, does, name = '', wrong }) {
     let good = null;
     form.onsubmit = (e) => {
       e.preventDefault();
-      const what = wrong(text.value.trim());
+      const what = inWords(wrong(text.value.trim()));
       if (what) { say(what); text.focus(); return; }
       good = text.value.trim();
       dialog.close();
@@ -434,7 +434,7 @@ function showMistake() {
   const element = document.createElement('div');
   element.className = 'mistake';
   element.setAttribute('role', 'status');
-  element.append(says);
+  element.append(inWords(says));
   const wrong = mistake;
   if (mend) element.append(button(mend.label, () => mendNow(wrong)));
   else if (header) element.append(button(findLibrary(), () => libraries.open(header)));
@@ -548,20 +548,20 @@ function showGuide() {
   if (failed) { guide('bad', failed.text, failed.detail, failed.ways); return; }
   if (!newest) { guide('bad', 'ビルドの部品がありません', 'tools/make_sdk.py で作ってください。'); return; }
   if (!versions.includes(program.core)) {
-    guide('bad', `コア${program.core}用のプログラムです`, `このページには、${say('その版の部品', 'その版のコア')}がありません。${newest}でも、たいていは動きます。`, [[`${newest}に変える`, () => change({ core: newest })]]);
+    guide('bad', say(`コア${program.core}用のプログラムです`, `コア${program.core}用のスケッチ`), `このページには、${say('その版の部品', 'その版のコア')}がありません。${newest}でも、たいていは動きます。`, [[`${newest}に変える`, () => change({ core: newest })]]);
     return;
   }
-  if (!('usb' in navigator)) { guide('bad', say('このブラウザーからは動かせません', 'このブラウザーからは書き込めません'), `パソコンのChromeかEdgeで開いてください。${say('コードを書いて確かめること', '編集と検証')}はできます。`); return; }
+  if (!('usb' in navigator)) { guide('bad', say('このブラウザーからは動かせません', 'このブラウザでは書き込み不可'), `パソコンのChromeかEdgeで開いてください。${say('コードを書いて確かめること', '編集と検証')}はできます。`); return; }
   if (onBoard?.id === program.id && boardHere) {
-    if (onBoard.key === keyOf(program)) { guide('ok', say('動いています', '書き込みが完了しました'), view.tries && look || sizesHere(onBoard), nextWays()); return; }
-    if (verified?.key !== keyOf(program)) { guide('changed', say('変えた所は、まだボードに入っていません', '変更は、まだ書き込んでいません')); return; }
+    if (onBoard.key === keyOf(program)) { guide('ok', say('動いています', '書き込み完了'), view.tries && look || sizesHere(onBoard), nextWays()); return; }
+    if (verified?.key !== keyOf(program)) { guide('changed', say('変えた所は、まだボードに入っていません', '未書き込みの変更あり')); return; }
   }
-  if (verified?.key === keyOf(program)) { guide('ok', say('変換できます。まだボードには入れていません', '検証が完了しました'), sizesHere(verified)); return; }
+  if (verified?.key === keyOf(program)) { guide('ok', say('変換できます。まだボードには入れていません', '検証完了'), sizesHere(verified)); return; }
   const button = say('ボードで動かす', '書き込む');
-  if (boardHere) guide('rest', say('ボードがつながっています', 'ボードが接続されています'), say('動かすと、ボードに入っているプログラムが、これに置きかわります。', '書き込むと、ボードのスケッチがこれに置き換わります。'));
-  else if (ranBefore) guide('rest', say('ボードがつながっていません', 'ボードが接続されていません'), view.board ? '図の光っている所に、USBケーブルを挿してください。' : usbPlace());
+  if (boardHere) guide('rest', say('ボードがつながっています', 'ボード接続済み'), say('動かすと、ボードに入っているプログラムが、これに置きかわります。', '書き込むと、ボードのスケッチがこれに置き換わります。'));
+  else if (ranBefore) guide('rest', say('ボードがつながっていません', 'ボード未接続'), view.board ? '図の光っている所に、USBケーブルを挿してください。' : usbPlace());
   else if (showsOrder()) guide('rest', '出てきた一覧で「MCU-LINK…」を選び、「接続」を押す', '一覧が出るのは、はじめてのときだけです。ボードに入っているプログラムは、これに置きかわります。');
-  else guide('rest', say('ボードをまだ選んでいません', 'ボードが選択されていません'), `${usbPlace()}「${button}」を押すと一覧が出るので、「MCU-LINK…」を${say('選びます', '選択します')}。一覧が出るのは、${say('はじめてのとき', '初回')}だけです。`);
+  else guide('rest', say('ボードをまだ選んでいません', 'ボード未選択'), `${usbPlace()}「${button}」を押すと一覧が出るので、「MCU-LINK…」を${say('選びます', '選択します')}。一覧が出るのは、${say('はじめてのとき', '初回')}だけです。`);
 }
 const usbPlace = () => `USB端子を上にして右側の、「MCU-Link」とある端子に${say('つないで', '接続して')}ください。`;
 
@@ -627,10 +627,10 @@ function showStep(data) {
   const mega = (n) => Math.round(n / 1e6);
   const now = data?.type === 'download' ? [data.done, data.total] : fetched;
   if (now && data?.type !== 'step') {
-    guide('busy', say('はじめてなので、道具を取りよせています', 'コンパイラーを読み込んでいます'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。${say('次からは待ちません。', '読み込みは初回だけです。')}`);
+    guide('busy', say('はじめてなので、道具を取りよせています', 'コンパイラ読み込み中'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。${say('次からは待ちません。', '読み込みは初回だけです。')}`);
     progress(...now);
-  } else if (data?.label === 'library') { guide('busy', 'ライブラリを準備しています', data.detail || say('はじめて使うものは、少しかかります。', '初回は、コンパイルに時間がかかります。')); progress(0, null); }
-  else { guide('busy', say('ボード用に変換しています', 'コンパイルしています')); progress(0, null); }
+  } else if (data?.label === 'library') { guide('busy', say('ライブラリを準備しています', 'ライブラリ準備中'), data.detail || say('はじめて使うものは、少しかかります。', '初回は、コンパイルに時間がかかります。')); progress(0, null); }
+  else { guide('busy', say('ボード用に変換しています', 'コンパイル中')); progress(0, null); }
 }
 
 function setRunning(on) {
@@ -669,7 +669,7 @@ async function run() {
   const { id } = program;
   try {
     // Before the build: the browser lets a click open its list only for a few seconds
-    if (!boardHere) guide('busy', '一覧で「MCU-LINK…」を選び、「接続」を押してください');
+    if (!boardHere) guide('busy', say('一覧で「MCU-LINK…」を選び、「接続」を押してください', '一覧で「MCU-LINK…」を選んで「接続」'));
     const { serialNumber: serial } = await chooseBoard();
     boardHere = true;
     showBoard();
@@ -681,7 +681,7 @@ async function run() {
     onStep = null;
     report = { result, more: '' };
     if (result.code !== 0) { cannotBuild(result, run); return; }
-    guide('busy', say('ボードに送っています', '書き込んでいます'), say('ケーブルを抜かないでください。', '')); // a line that comes and goes would move the output
+    guide('busy', say('ボードに送っています', '書き込み中'), say('ケーブルを抜かないでください。', '')); // a line that comes and goes would move the output
     progress(0, null);
     showPart('接続');
     await listenAhead();
@@ -703,10 +703,10 @@ async function run() {
     takeAdvice();
   } catch (error) {
     failed = cancelled(error) ? {
-      text: 'ボードが選ばれませんでした',
+      text: say('ボードが選ばれませんでした', 'ボード未選択'),
       detail: '一覧に「MCU-LINK…」が出ないときは、基板に「MCU-Link」とある端子に挿しているか、充電だけのケーブルでないかを確かめてください。',
     } : { // What the page itself says is in Japanese; the rest is for the output
-      text: say('動かせませんでした', '書き込めませんでした'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [[say('ボードを選び直す', 'ボードの選択'), chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` };
+      text: say('動かせませんでした', '書き込み失敗'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [[say('ボードを選び直す', 'ボードの選択'), chooseAgain]], log: inWords(`${error.kind ?? ''} ${error.stack ?? error}`) };
     if (failed.log) report = { result: report?.result ?? null, more: failed.log };
   } finally {
     setRunning(false);
@@ -717,10 +717,10 @@ async function run() {
 
 /** @param {() => void} again what to do once a setting has been changed */
 function cannotBuild(result, again) {
-  if (result.step === 'prepare') { failed = { text: 'ライブラリを準備できませんでした', detail: result.says, ways: [[say('ライブラリを見る', 'ライブラリの管理'), () => libraries.open()]] }; return; }
+  if (result.step === 'prepare') { failed = { text: say('ライブラリを準備できませんでした', 'ライブラリ準備失敗'), detail: result.says, ways: [[say('ライブラリを見る', 'ライブラリの管理'), () => libraries.open()]] }; return; }
   if (result.step === 'crash') {
     const says = /^Error: (.*[ぁ-んァ-ヶ].*)$/m.exec(result.log)?.[1]; // what the page itself says is in Japanese
-    failed = { text: say('道具を準備できませんでした', 'コンパイラーを読み込めませんでした'), detail: says ?? 'インターネットにつながっているか確かめて、もう一度押してください。', log: result.log };
+    failed = { text: say('道具を準備できませんでした', 'コンパイラ読み込み失敗'), detail: says ?? 'インターネットにつながっているか確かめて、もう一度押してください。', log: inWords(result.log) };
     return;
   }
   mistake = mistakeIn(result);
@@ -728,7 +728,7 @@ function cannotBuild(result, again) {
   const wrong = mistake;
   const look = () => { showFile(wrong.file); editors[wrong.file].select(wrong.place[1], wrong.place[1]); editors[wrong.file].reveal(...wrong.place); };
   failed = {
-    text: wrong.file ? `${wrong.file === mainFile() ? '' : `${wrong.file}の`}${wrong.line}行目に、${say('直す所', 'エラー')}があります` : say('このままでは動かせません', 'ビルドできません'),
+    text: wrong.file ? `${wrong.file === mainFile() ? '' : `${wrong.file}の`}${wrong.line}行目に${say('、直す所があります', 'エラー')}` : say('このままでは動かせません', 'ビルド失敗'),
     detail: wrong.says || say('くわしい出力を見てください。', '出力を確認してください。'),
     ways: [
       ...(wrong.mend ? [[wrong.mend.label, () => mendNow(wrong)]] : []),
@@ -747,7 +747,7 @@ async function chooseAgain() {
     await chooseBoard({ again: true });
     failed = null;
   } catch (error) {
-    if (!cancelled(error)) failed = { text: 'このボードは使えません', detail: error.message };
+    if (!cancelled(error)) failed = { text: say('このボードは使えません', '未対応のボード'), detail: error.message };
   }
   lookForBoard();
 }
@@ -905,9 +905,9 @@ function showTalk() {
   $('listen').hidden = !canListen;
   $('port').hidden = !view.serial || canListen; // one of the two is enough
   $('talk-note').hidden = text && !canListen;
-  $('talk-note').firstElementChild.textContent = inWords(listening !== null ? say('待っています…', '受信を待っています…')
-    : !('serial' in navigator) ? say('このブラウザーでは受け取れません。', 'このブラウザーでは受信できません。')
-      : resting ? say('受け取りをやめています。', '受信を止めています。')
+  $('talk-note').firstElementChild.textContent = inWords(listening !== null ? say('待っています…', '受信待ち')
+    : !('serial' in navigator) ? say('このブラウザーでは受け取れません。', 'このブラウザでは受信できません。')
+      : resting ? say('受け取りをやめています。', '受信停止中')
         : wanted ? say('ケーブルが抜けたようです。つなぎ直すと、また届きます。', 'ボードとの接続が切れました。接続し直すと、受信を再開します。')
           : ran && !portKnown ? say('ボードが文字を送っています。はじめてのときだけ、もう一度「MCU-LINK…」を選びます。次からは自動で届きます。', '初回だけ、シリアルポートとして「MCU-LINK…」を選択します。次回からは、自動で受信します。')
             : say('プログラムがSerial.printで送った文字が、ここに出ます。', 'Serial.printの出力が、ここに表示されます。'));
@@ -1131,9 +1131,9 @@ $('open-folder').onclick = async () => {
       options: Object.fromEntries(Object.entries(optionsOf(project, BOARD_ID)).filter(([menu]) => menu in MENUS)),
       libraries: await readLibraries(opened),
     }));
-    if (left.length) note(`読まなかったファイル: ${left.slice(0, 5).join('、')}${left.length > 5 ? `、ほか${left.length - 5}個` : ''}（大きすぎるか、使えない文字が名前にあるか、文字コードがUTF-8ではありません。フォルダーには、そのまま残ります）`, 30);
+    if (left.length) note(`読まなかったファイル: ${left.slice(0, 5).map((f) => `「${f}」`).join('、')}${left.length > 5 ? `、ほか${left.length - 5}個` : ''}（大きすぎるか、使えない文字が名前にあるか、文字コードがUTF-8ではありません。フォルダーには、そのまま残ります）`, 30);
   } catch (error) {
-    if (!cancelled(error)) $('open-wrong').textContent = error.message;
+    if (!cancelled(error)) $('open-wrong').textContent = inWords(error.message);
   }
 };
 
@@ -1142,7 +1142,7 @@ $('save').onclick = $('bar-save').onclick = async () => {
   let saving = program;
   if (!saving.folder) {
     const name = NAME.test(program.title) ? program.title : await askName({
-      title: say('パソコンに保存', 'フォルダーに保存'), label: say('作るフォルダーの名前', 'フォルダー名'), does: say('置き場所を選ぶ', '保存先を選ぶ'), hint: `使える文字: ${LETTERS}`, name: program.name, wrong: wrongName,
+      title: say('パソコンに保存', 'フォルダに保存'), label: say('作るフォルダーの名前', 'フォルダ名'), does: say('置き場所を選ぶ', '保存先を選ぶ'), hint: `使える文字: ${LETTERS}`, name: program.name, wrong: wrongName,
     });
     if (!name) return;
     if (name !== program.name) { saving = renamed(program, name); openProgram(saving); saving = program; }
@@ -1164,7 +1164,7 @@ $('save').onclick = $('bar-save').onclick = async () => {
       const copy = dir && await ask('files', key);
       for (const [f, data] of Object.entries(copy || {})) files[`${dir}/${f}`] = data;
     }
-    const folder = await saveSketch({ ...saving, files }, (name) => confirm(`「${name}」というフォルダーがあります。中の同じ名前のファイルを置き換えますか？`));
+    const folder = await saveSketch({ ...saving, files }, (name) => confirm(inWords(`「${name}」というフォルダーがあります。中の同じ名前のファイルを置き換えますか？`)));
     if (!folder) return;
     Object.assign(saving, { folder, project });
     note(`フォルダー「${folder.name}」に保存しました。${left}`, left ? 30 : 8);

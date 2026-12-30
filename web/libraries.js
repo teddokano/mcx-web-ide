@@ -88,7 +88,7 @@ export class LibraryDialog {
   }
 
   #say(text) { $('library-status').textContent = inWords(text); }
-  #fetching(name, version) { this.#say(`${name} ${version} を${say('取りよせて', 'ダウンロードして')}います…`); }
+  #fetching(name, version) { this.#say(`${name} ${version} を${say('取りよせています', 'ダウンロード中')}…`); }
 
   /** The program's own, at the top */
   async #show({ lookForUpdates = true } = {}) {
@@ -183,7 +183,7 @@ export class LibraryDialog {
     this.#showFound();
     this.#say('');
     if (!text) return;
-    this.#say(`${say('さがして', '検索して')}います…（1日の最初だけ、約6MBの一覧を読み込みます）`);
+    this.#say(`${say('さがしています', '検索中')}…（1日の最初だけ、約6MBの一覧を読み込みます）`);
     let answer;
     try {
       answer = await ask('search', text);
@@ -232,9 +232,9 @@ export class LibraryDialog {
       const [{ depends }] = await ask('describe', [l.key]);
       const missing = depends.filter((d) => !this.#bundled.includes(d) && !libraries.some((o) => o.name === d));
       this.#changed([...libraries.filter((o) => o.name !== l.name), { ...l, dir: `libraries/${folderOf(l.name)}` }],
-        `${l.name} ${l.version} を${say('足しました。「パソコンに保存」をすると、フォルダーに写しも入ります。', '追加しました。「フォルダーに保存」で、コピーも保存されます。')}${missing.length ? `${say('次も要ります', '依存するライブラリの追加も必要です')}: ${missing.join('、')}` : ''}`);
+        `${l.name} ${l.version} を${say('足しました。「パソコンに保存」をすると、フォルダーに写しも入ります。', '追加しました。「フォルダに保存」で、コピーも保存されます。')}${missing.length ? `${say('次も要ります', '依存するライブラリの追加も必要です')}: ${missing.join('、')}` : ''}`);
     } catch (error) {
-      this.#say(`${file.name} を${say('足せません', '追加できません')}: ${error.message}`);
+      this.#say(`「${file.name}」を${say('足せません', '追加できません')}: ${error.message}`);
     }
   }
 }

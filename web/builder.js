@@ -257,7 +257,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   };
 
   const menus = Object.entries(sdk.options).map(([menu, value]) => `${menu}=${options[menu] ?? value}`).join(',');
-  tell(`FQBN: nxp:mcx:${board}${menus && `:${menus}`}\nコア: ${core}（gcc ${sdk.gcc}で作ってあるものを使います）\nコンパイラーとリンカー: ${versions}\n\nスケッチをコンパイルしています…\n`);
+  tell(`FQBN: nxp:mcx:${board}${menus && `:${menus}`}\nコア: ${core}（gcc ${sdk.gcc}で作ってあるものを使います）\nコンパイラとリンカ: ${versions}\n\nスケッチをコンパイルしています…\n`);
   for (const f of sources) {
     result.code = await compile('compile', `/${dir}/${f}`, `/${dir}/${f}`);
     if (result.code !== 0) break;

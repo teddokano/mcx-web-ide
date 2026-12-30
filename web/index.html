@@ -25,21 +25,21 @@
     <button id="bar-save" data-icon="save" class="bar" hidden>保存</button>
     <button id="bar-search" data-icon="search" class="bar" hidden>検索</button>
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden>整形</button>
-    <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-usual="シリアルモニター">ボードからの文字</button><button id="menu-button" data-icon="menu" popovertarget="menu">メニュー</button></div>
+    <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-usual="シリアルモニタ">ボードからの文字</button><button id="menu-button" data-icon="menu" popovertarget="menu">メニュー</button></div>
     <div id="menu" popover>
       <button id="menu-verify" data-for="known"><span data-usual="検証（コンパイルのみ）">変換できるか確かめる</span><kbd data-keys="verify"></kbd></button>
       <button id="menu-new" data-for="known"><span data-usual="新規スケッチ">新しく作る</span><kbd data-keys="new"></kbd></button>
       <button id="menu-open" data-for="known">開く<kbd data-keys="open"></kbd></button>
       <button id="menu-examples" data-for="known"><span data-usual="スケッチ例">ほかのお手本</span></button>
       <hr data-for="known">
-      <button id="save"><span data-usual="フォルダーに保存">パソコンに保存</span><kbd data-keys="save"></kbd></button>
+      <button id="save"><span data-usual="フォルダに保存">パソコンに保存</span><kbd data-keys="save"></kbd></button>
       <button id="share"><span data-usual="リンクで共有">リンクで人に渡す</span></button>
       <button id="search"><span data-usual="検索・置換">文字をさがす・置きかえる</span><kbd data-keys="find"></kbd></button>
       <button id="menu-tidy"><span data-usual="自動整形">コードの形をととのえる</span><kbd data-keys="tidy"></kbd></button>
       <button id="add-file"><span data-usual="ファイルの追加">ファイルを足す</span><kbd data-keys="addFile"></kbd></button>
       <hr>
       <button id="add-library"><span data-usual="ライブラリの管理">ライブラリを足す</span><small></small><kbd data-keys="libraries"></kbd></button>
-      <button id="menu-monitor" data-for="known"><span data-usual="シリアルモニター">ボードからの文字</span><kbd data-keys="monitor"></kbd></button>
+      <button id="menu-monitor" data-for="known"><span data-usual="シリアルモニタ">ボードからの文字</span><kbd data-keys="monitor"></kbd></button>
       <button id="choose" data-usual="ボードの選択">ボードを選び直す</button>
       <button id="open-settings"><span data-usual="ボードとビルドの設定">くわしい設定</span><small></small><kbd data-keys="settings"></kbd></button>
       <button id="open-view"><span data-usual="画面とフォントの設定">画面の種類と文字</span><small></small><kbd data-keys="view"></kbd></button>
@@ -65,7 +65,7 @@
   <div id="editor-grip" class="grip" role="separator" aria-orientation="horizontal" aria-label="コードの欄の高さ" tabindex="0"></div>
   <p id="meaning"><code></code><span></span></p>
   <div id="dock-grip" class="grip" role="separator" aria-orientation="horizontal" aria-label="出力の欄の高さ" tabindex="0" hidden></div>
-  <div id="dock" hidden><div id="talk-grip" class="grip" role="separator" aria-orientation="vertical" aria-label="シリアルモニターの幅" tabindex="0"></div></div>
+  <div id="dock" hidden><div id="talk-grip" class="grip" role="separator" aria-orientation="vertical" aria-label="シリアルモニターの幅" data-usual-aria-label="シリアルモニタの幅" tabindex="0"></div></div>
   <div id="line" hidden><span id="cursor"></span><button id="made-with" title="設定を開く"></button></div>
 </main>
 <div id="divider" class="grip" role="separator" aria-orientation="vertical" aria-label="右の列の幅" tabindex="0"></div>
@@ -87,7 +87,7 @@
   <div id="board-grip" class="grip" role="separator" aria-orientation="horizontal" aria-label="図と文字の欄の境" tabindex="0" hidden></div>
   <section id="talk" aria-labelledby="talk-title" hidden>
     <header>
-      <h2 id="talk-title"><span data-usual="シリアルモニター">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h2>
+      <h2 id="talk-title"><span data-usual="シリアルモニタ">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h2>
       <button id="graph" data-icon="graph" hidden></button>
       <button id="port" data-icon="plug" hidden></button>
       <button id="clear" data-icon="clear" hidden data-usual="出力をクリア">消す</button>
@@ -113,7 +113,7 @@
   </section>
 </aside>
 <dialog id="shelf" aria-labelledby="shelf-title">
-  <header><h2 id="shelf-title">開く</h2><button id="new" data-usual="新規">新しく作る</button><button id="open-folder" data-usual="フォルダーを開く">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
+  <header><h2 id="shelf-title">開く</h2><button id="new" data-usual="新規">新しく作る</button><button id="open-folder" data-usual="フォルダを開く">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
   <p id="open-wrong" class="wrong" role="alert"></p>
   <section id="mine"><h3 data-usual="保存済みのスケッチ">作ったもの</h3><div class="cards"></div></section>
   <p id="none" class="quiet" hidden>保存済みのスケッチは、まだありません。</p>
@@ -148,7 +148,7 @@
     <p id="made-libraries" class="quiet" hidden></p>
     <details id="made-log" hidden><summary></summary><pre></pre></details>
   </section>
-  <section id="receiving"><h3><span data-usual="シリアルモニター">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h3>
+  <section id="receiving"><h3><span data-usual="シリアルモニタ">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h3>
     <label class="choice"><span data-usual="通信速度">受け取る速さ</span><small data-usual="">文字が化けるときに、選び直します。</small><select id="speed"></select></label>
     <div class="choice"><span data-usual="受信">受け取り</span><small data-usual="ほかのアプリでポートを使うときは、止めておきます。">ほかのアプリで受け取るときは、やめておきます。</small><button id="listening"></button></div>
   </section>

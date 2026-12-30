@@ -2,7 +2,7 @@
 // the port. The page works without a look at it
 import { BOARD_NAME, MENUS, coreInfo, newest, versions } from './cores.js';
 import { compareVersions } from './library.js';
-import { say, view } from './view.js';
+import { inWords, say, view } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -95,17 +95,17 @@ export class SettingsDialog {
   /** What has come of the build: the sizes, the files, and all that the tools say. While it goes on, the last ones stay there, faded */
   async #showMade() {
     const { core } = this.#page.program();
-    if (!versions.includes(core)) { this.#showResult({ says: say('この版の部品がないので、作れません。', 'このコアの部品がないので、ビルドできません。') }); return; }
-    $('made-text').textContent = say('作っています…', 'ビルドしています…');
+    if (!versions.includes(core)) { this.#showResult({ says: say('この版の部品がないので、作れません。', 'このコアの部品がないため、ビルド不可') }); return; }
+    $('made-text').textContent = say('作っています…', 'ビルド中…');
     for (const link of $('downloads').children) link.removeAttribute('href');
     $('usage').classList.add('old');
     const { result, current } = await this.#page.build();
     if (!current()) return; // something else has been chosen meanwhile
-    this.#showResult({ ...result, says: result.code === 0 ? '' : result.says ?? say('直す所があるので、まだ作れません。', 'エラーがあるので、ビルドできません。') });
+    this.#showResult({ ...result, says: result.code === 0 ? '' : result.says ?? say('直す所があるので、まだ作れません。', 'ビルド失敗') });
   }
 
   #showResult({ usage, files = {}, log = '', says = '', hidden = [], libraries = [] }) {
-    $('made-text').textContent = says;
+    $('made-text').textContent = inWords(says);
     $('usage').classList.remove('old');
     $('usage').replaceChildren(...Object.entries({ flash: ['プログラムの大きさ', 'フラッシュ'], ram: ['使うメモリー', 'RAM'] }).flatMap(([kind, [name, term]]) => {
       const { used, size } = usage?.[kind] ?? { used: 0, size: 1 };
@@ -128,7 +128,7 @@ export class SettingsDialog {
     $('made-libraries').textContent = `使ったライブラリ: ${libraries.join('、')}`;
     const text = [...hidden.map((n) => `${n}は、${say('足した', '追加した')}ものでなく、コアに同梱のものを使います。\n`), log ?? ''].join('').trim();
     const warnings = (text.match(/^[\w.-]+:\d+:\d+: warning: /gm) ?? []).length;
-    $('made-log').querySelector('summary').textContent = `${say('くわしい出力', 'コンパイラーの出力')}${warnings ? say(`（注意${warnings}件）`, `（警告${warnings}件）`) : ''}`;
+    $('made-log').querySelector('summary').textContent = `${say('くわしい出力', 'コンパイラの出力')}${warnings ? say(`（注意${warnings}件）`, `（警告${warnings}件）`) : ''}`;
     $('made-log').querySelector('pre').textContent = text || 'まだありません。';
   }
 }
