@@ -107,7 +107,8 @@
 <dialog id="shelf" aria-labelledby="shelf-title">
   <header><h2 id="shelf-title">開く</h2><button id="new" data-usual="新規">新しく作る</button><button id="open-folder">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
   <section id="mine"><h3 data-usual="保存してあるスケッチ">作ったもの</h3><div class="cards"></div></section>
-  <section><h3><span data-usual="例">お手本</span> <small>ボードだけで試せます</small></h3><div class="cards" id="lessons"></div>
+  <p id="none" class="quiet" hidden>保存してあるスケッチは、まだありません。</p>
+  <section id="first-examples"><h3><span data-usual="例">お手本</span> <small>ボードだけで試せます</small></h3><div class="cards" id="lessons"></div>
   <button id="more-examples" data-usual="ほかの例">ほかのお手本をさがす</button></section>
 </dialog>
 <dialog id="example-dialog" aria-labelledby="example-title">

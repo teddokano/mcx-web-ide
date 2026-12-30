@@ -149,6 +149,9 @@ function arrange() {
   if (runAbove) $('bar-state').before($('run'));
   else $('go').append($('run'));
   for (const name of Object.keys(BUTTONS)) if (name !== 'run') $(`bar-${name}`).hidden = !bar.includes(name);
+  // What has a button of its own at the top is not in 'open' once more
+  $('new').hidden = bar.includes('new');
+  $('first-examples').hidden = bar.includes('examples');
   $('dock').hidden = $('dock-grip').hidden = !below;
   if (below) $('dock').append($('guide'), $('talk-grip'), $('talk'));
   else $('desk').append($('guide'), $('board-grip'), $('talk'));

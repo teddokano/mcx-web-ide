@@ -935,6 +935,7 @@ function card(files, title, about, onclick) {
 async function showShelf() {
   const mine = programs.list();
   $('mine').hidden = !mine.length;
+  $('none').hidden = mine.length > 0 || !$('first-examples').hidden;
   $('mine').querySelector('.cards').replaceChildren(...mine.map((p) => {
     const one = card(p.files, p.title, p.id === program.id ? '開いています' : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
     if (p.id === program.id) return one;
@@ -951,6 +952,7 @@ async function showShelf() {
     return one;
   }));
   $('shelf').showModal();
+  if ($('first-examples').hidden) return;
   $('lessons').replaceChildren(...await Promise.all(Object.entries(LESSONS).map(async ([name, { title, about }]) =>
     card(await lessonFiles(name).catch(() => ({})), title, about, () => openLesson(name)))));
 }
