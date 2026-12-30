@@ -1,6 +1,7 @@
 // What the compiler's most common errors mean, for those who are new to them. The wording is
 // clang's and lld's (tools/fetch_toolchain.py has the version)
 import { bare } from './board.js';
+import { say } from './view.js';
 import { KNOWN } from './words.js';
 
 const EXPLAIN = [
@@ -18,7 +19,7 @@ const EXPLAIN = [
   [/'((?:\.|src\/)[^']*)' file not found/, (name) => misplaced(name)],
   [/'([^']+)' file not found/, (name) => `「${name}」が見つかりません。ライブラリの追加が必要かもしれません。`],
   [/expected expression/, () => 'ここの書き方が正しくないようです。前後の記号を確かめてください。'],
-  [/undefined symbol: (setup|loop)\b/, (name) => `スケッチに「void ${name}() { }」がありません。中が空でも必要です。`],
+  [/undefined symbol: (setup|loop)\b/, (name) => `「void ${name}() { }」がありません。中が空でも必要です。`],
   [/undefined symbol: (.+)/, (name) => `「${name}」の中身がありません。`],
 ];
 
@@ -83,12 +84,12 @@ const half = (c) => HALF[c] ?? (c >= '！' && c <= '～' ? String.fromCharCode(c
  */
 export function repair(message, line, at, names = []) {
   const open = /^[^"]*"[^"]*?(\)\s*;?)\s*$/.exec(line); // one " only, and then the end of the call
-  if (open) return { from: line.lastIndexOf(open[1]), to: line.lastIndexOf(open[1]), text: '"', label: '「"」を入れる' };
-  const put = (text, length = 0) => ({ from: at, to: at + length, text, label: length ? `${text}にする` : `「${text}」を入れる` });
+  if (open) return { from: line.lastIndexOf(open[1]), to: line.lastIndexOf(open[1]), text: '"', label: `「"」を${say('入れる', '挿入')}` };
+  const put = (text, length = 0) => ({ from: at, to: at + length, text, label: length ? say(`${text}にする`, `${text}に変更`) : `「${text}」を${say('入れる', '挿入')}` });
   if (/character <U\+/.test(message)) {
     const plain = bare(line);
     const text = line.split('').map((c, i) => (plain[i] === ' ' && c !== '\u3000' ? c : half(c))).join('');
-    return text === line ? null : { from: 0, to: line.length, text, label: '半角にする' };
+    return text === line ? null : { from: 0, to: line.length, text, label: say('半角にする', '半角に変換') };
   }
   if (/expected ';'/.test(message)) return put(';');
   // At the end of the line the ; is missing too, but not after if (...

@@ -18,7 +18,7 @@
     <button id="bar-state" data-icon="board" class="bar" hidden></button>
     <button id="bar-new" data-icon="new" class="bar" hidden>新規</button>
     <button id="open" data-icon="folder">開く</button>
-    <input id="title" aria-label="プログラムの名前" spellcheck="false" autocomplete="off" maxlength="60">
+    <input id="title" aria-label="プログラムの名前" data-usual-aria-label="スケッチ名" spellcheck="false" autocomplete="off" maxlength="60">
     <span id="note" role="status"></span>
     <button id="bar-examples" data-icon="book" class="bar" hidden data-usual="例">お手本</button>
     <button id="bar-libraries" data-icon="box" class="bar" hidden>ライブラリ</button>
@@ -27,8 +27,8 @@
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden>整形</button>
     <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-usual="シリアルモニター">ボードからの文字</button><button id="menu-button" data-icon="menu" popovertarget="menu">メニュー</button></div>
     <div id="menu" popover>
-      <button id="menu-verify" data-for="known"><span data-usual="検証（コンパイルだけ）">変換できるか確かめる</span><kbd data-keys="verify"></kbd></button>
-      <button id="menu-new" data-for="known"><span data-usual="新しいスケッチ">新しく作る</span><kbd data-keys="new"></kbd></button>
+      <button id="menu-verify" data-for="known"><span data-usual="検証（コンパイルのみ）">変換できるか確かめる</span><kbd data-keys="verify"></kbd></button>
+      <button id="menu-new" data-for="known"><span data-usual="新規スケッチ">新しく作る</span><kbd data-keys="new"></kbd></button>
       <button id="menu-open" data-for="known">開く<kbd data-keys="open"></kbd></button>
       <button id="menu-examples" data-for="known"><span data-usual="スケッチ例">ほかのお手本</span></button>
       <hr data-for="known">
@@ -36,26 +36,26 @@
       <button id="share"><span data-usual="リンクで共有">リンクで人に渡す</span></button>
       <button id="search"><span data-usual="検索・置換">文字をさがす・置きかえる</span><kbd data-keys="find"></kbd></button>
       <button id="menu-tidy"><span data-usual="自動整形">コードの形をととのえる</span><kbd data-keys="tidy"></kbd></button>
-      <button id="add-file">ファイルを足す<kbd data-keys="addFile"></kbd></button>
+      <button id="add-file"><span data-usual="ファイルの追加">ファイルを足す</span><kbd data-keys="addFile"></kbd></button>
       <hr>
       <button id="add-library"><span data-usual="ライブラリの管理">ライブラリを足す</span><small></small><kbd data-keys="libraries"></kbd></button>
       <button id="menu-monitor" data-for="known"><span data-usual="シリアルモニター">ボードからの文字</span><kbd data-keys="monitor"></kbd></button>
-      <button id="choose">ボードを選び直す</button>
+      <button id="choose" data-usual="ボードの選択">ボードを選び直す</button>
       <button id="open-settings"><span data-usual="ボードとビルドの設定">くわしい設定</span><small></small><kbd data-keys="settings"></kbd></button>
-      <button id="open-view">画面の種類と文字<small></small><kbd data-keys="view"></kbd></button>
-      <button id="own-window" hidden>専用のウィンドウで使う<small></small></button>
+      <button id="open-view"><span data-usual="画面とフォントの設定">画面の種類と文字</span><small></small><kbd data-keys="view"></kbd></button>
+      <button id="own-window" hidden><span data-usual="専用ウィンドウで開く">専用のウィンドウで使う</span><small></small></button>
       <hr>
-      <a href="./licenses.html">このページの部品とライセンス</a>
+      <a href="./licenses.html" data-usual="ライセンス">このページの部品とライセンス</a>
       <p>mcx-web-ide（試作）。独立したプロジェクトで、NXPやArduinoの公式のものではありません。ArduinoはArduino S.r.l.の商標です。</p>
     </div>
   </header>
   <div id="tabs" role="tablist" aria-label="ファイル" hidden></div>
   <form id="find" aria-label="検索と置換" hidden>
-    <input name="query" placeholder="さがす" aria-label="さがす文字" autocomplete="off" spellcheck="false">
+    <input name="query" placeholder="さがす" data-usual-placeholder="検索" aria-label="さがす文字" data-usual-aria-label="検索する文字列" autocomplete="off" spellcheck="false">
     <button type="button" name="previous" aria-label="前へ">↑</button>
     <button type="button" name="next" aria-label="次へ">↓</button>
     <output name="count"></output>
-    <input name="replacement" placeholder="置きかえる" aria-label="置きかえたあとの文字" autocomplete="off" spellcheck="false">
+    <input name="replacement" placeholder="置きかえる" data-usual-placeholder="置換" aria-label="置きかえたあとの文字" data-usual-aria-label="置換後の文字列" autocomplete="off" spellcheck="false">
     <button type="button" name="one">置換</button>
     <button type="button" name="all">すべて</button>
     <label><input type="checkbox" name="matchCase"> 大文字と小文字を区別</label>
@@ -82,7 +82,7 @@
     </div>
     <p id="try" hidden></p>
     <div id="ways"></div>
-    <details id="log-box" hidden><summary>くわしい出力</summary><pre id="log" tabindex="0" aria-label="出力"></pre></details>
+    <details id="log-box" hidden><summary data-usual="出力">くわしい出力</summary><pre id="log" tabindex="0" aria-label="出力"></pre></details>
   </section>
   <div id="board-grip" class="grip" role="separator" aria-orientation="horizontal" aria-label="図と文字の欄の境" tabindex="0" hidden></div>
   <section id="talk" aria-labelledby="talk-title" hidden>
@@ -90,78 +90,75 @@
       <h2 id="talk-title"><span data-usual="シリアルモニター">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h2>
       <button id="graph" data-icon="graph" hidden></button>
       <button id="port" data-icon="plug" hidden></button>
-      <button id="clear" data-icon="clear" hidden>消す</button>
+      <button id="clear" data-icon="clear" hidden data-usual="出力をクリア">消す</button>
     </header>
     <div id="talk-tools" hidden>
-      <select id="talk-speed" aria-label="受け取る速さ"></select>
-      <select id="ending" aria-label="送る文字の終わりに付けるもの"><option value="">改行なし</option><option value="&#10;" selected>LF</option><option value="&#13;">CR</option><option value="&#13;&#10;">CRとLF</option></select>
-      <label data-icon="clock"><input id="stamp" type="checkbox"> 時刻</label>
+      <select id="talk-speed" aria-label="受け取る速さ" data-usual-aria-label="通信速度"></select>
+      <select id="ending" aria-label="送る文字の終わりに付けるもの" data-usual-aria-label="改行コード"><option value="">改行なし</option><option value="&#10;" selected>LF</option><option value="&#13;">CR</option><option value="&#13;&#10;">CRとLF</option></select>
+      <label data-icon="clock"><input id="stamp" type="checkbox"> <span data-usual="タイムスタンプ">時刻</span></label>
       <label data-icon="follow"><input id="follow" type="checkbox" checked> 自動スクロール</label>
     </div>
     <div id="plot" hidden>
       <div id="plot-head">
         <div id="plot-legend"></div>
         <select id="plot-points" aria-label="グラフの横幅"><option value="50">50行</option><option value="200" selected>200行</option><option value="1000">1000行</option><option value="5000">5000行</option></select>
-        <button id="plot-pause" data-icon="pause">止める</button>
+        <button id="plot-pause"></button>
       </div>
-      <div id="plot-area"><canvas id="plot-canvas" role="img" aria-label="届いた数のグラフ。同じ数が、下に文字でも出ます"></canvas><div id="plot-tip" hidden></div></div>
+      <div id="plot-area"><canvas id="plot-canvas" role="img" aria-label="届いた数のグラフ。同じ数が、下に文字でも出ます" data-usual-aria-label="受信した数値のグラフ。同じ数値が、下に文字でも表示されます"></canvas><div id="plot-tip" hidden></div></div>
     </div>
-    <div id="monitor" role="group" aria-label="ボードから届いた文字" tabindex="0"><pre id="heard"></pre></div>
-    <div id="talk-note"><p></p><button id="listen" hidden>文字を受け取る</button></div>
-    <p id="garbled" hidden><span></span> <select id="baud" aria-label="受け取る速さ"></select></p>
-    <form id="send" hidden><input id="input" aria-label="ボードに送る文字" placeholder="ボードに送る文字" autocomplete="off"><button data-icon="send">送る</button></form>
+    <div id="monitor" role="group" aria-label="ボードから届いた文字" data-usual-aria-label="受信した文字" tabindex="0"><pre id="heard"></pre></div>
+    <div id="talk-note"><p></p><button id="listen" hidden data-usual="受信する">文字を受け取る</button></div>
+    <p id="garbled" hidden><span></span> <select id="baud" aria-label="受け取る速さ" data-usual-aria-label="通信速度"></select></p>
+    <form id="send" hidden><input id="input" aria-label="ボードに送る文字" data-usual-aria-label="送信する文字" placeholder="ボードに送る文字" autocomplete="off"><button data-icon="send" data-usual="送信">送る</button></form>
   </section>
 </aside>
 <dialog id="shelf" aria-labelledby="shelf-title">
-  <header><h2 id="shelf-title">開く</h2><button id="new" data-usual="新規">新しく作る</button><button id="open-folder">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
+  <header><h2 id="shelf-title">開く</h2><button id="new" data-usual="新規">新しく作る</button><button id="open-folder" data-usual="フォルダーを開く">パソコンから開く</button><button class="close" aria-label="閉じる">×</button></header>
   <p id="open-wrong" class="wrong" role="alert"></p>
-  <section id="mine"><h3 data-usual="保存してあるスケッチ">作ったもの</h3><div class="cards"></div></section>
-  <p id="none" class="quiet" hidden>保存してあるスケッチは、まだありません。</p>
-  <section id="first-examples"><h3><span data-usual="例">お手本</span> <small>ボードだけで試せます</small></h3><div class="cards" id="lessons"></div>
+  <section id="mine"><h3 data-usual="保存済みのスケッチ">作ったもの</h3><div class="cards"></div></section>
+  <p id="none" class="quiet" hidden>保存済みのスケッチは、まだありません。</p>
+  <section id="first-examples"><h3><span data-usual="例">お手本</span> <small data-usual="配線なしで動きます">ボードだけで試せます</small></h3><div class="cards" id="lessons"></div>
   <button id="more-examples" data-usual="ほかの例">ほかのお手本をさがす</button></section>
 </dialog>
 <dialog id="example-dialog" aria-labelledby="example-title">
   <header><h2 id="example-title" data-usual="スケッチ例">ほかのお手本</h2><button id="example-close" class="close" aria-label="閉じる">×</button></header>
-  <input id="example-query" type="search" placeholder="名前や説明でさがす（servo、温度 など）" aria-label="お手本をさがす" autocomplete="off" spellcheck="false">
+  <input id="example-query" type="search" placeholder="名前や説明でさがす（servo、温度 など）" data-usual-placeholder="名前や説明で検索（servo、温度 など）" aria-label="お手本をさがす" data-usual-aria-label="例の検索" autocomplete="off" spellcheck="false">
   <p id="example-status" role="status"></p>
   <div id="example-list"></div>
 </dialog>
 <dialog id="library-dialog" aria-labelledby="library-title">
   <header><h2 id="library-title" data-usual="ライブラリの管理">ライブラリを足す</h2><button class="close" aria-label="閉じる">×</button></header>
-  <p class="quiet">センサーや画面などを使うための、だれかが作って配っているプログラムの部品です。</p>
-  <section id="library-mine" hidden><h3 data-usual="このスケッチに足したもの">このプログラムに足したもの</h3><ul class="rows"></ul></section>
+  <p class="quiet" data-usual="ライブラリは、スケッチごとに追加します。">センサーや画面などを使うための、だれかが作って配っているプログラムの部品です。</p>
+  <section id="library-mine" hidden><h3 data-usual="追加済みのライブラリ">このプログラムに足したもの</h3><ul class="rows"></ul></section>
   <p id="library-status" role="status"></p>
   <div id="library-find">
-    <input id="library-query" type="search" placeholder="使いたいものの型番や名前（DHT11、SSD1306 など）" aria-label="ライブラリをさがす" autocomplete="off" spellcheck="false">
+    <input id="library-query" type="search" placeholder="使いたいものの型番や名前（DHT11、SSD1306 など）" data-usual-placeholder="ライブラリ名や部品の型番で検索（DHT11、SSD1306 など）" aria-label="ライブラリをさがす" data-usual-aria-label="ライブラリの検索" autocomplete="off" spellcheck="false">
     <ul id="library-results" class="rows"></ul>
   </div>
-  <label class="file"><input id="library-zip" type="file" accept=".zip,application/zip"><span>パソコンの.zipから足す</span></label>
+  <label class="file"><input id="library-zip" type="file" accept=".zip,application/zip"><span data-usual=".zip形式のライブラリを追加">パソコンの.zipから足す</span></label>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
   <header><h2 id="settings-title" data-usual="ボードとビルドの設定">くわしい設定</h2><button class="close" aria-label="閉じる">×</button></header>
-  <p class="quiet">ふだんは、このままで大丈夫です。</p>
-  <section><h3 data-usual="このスケッチのビルド">このプログラムの作り方</h3>
-    <div id="choices"></div>
-    <p id="newer" class="quiet" hidden></p>
-    <button id="usual" hidden>ふだんの設定に戻す</button>
-  </section>
-  <section><h3>できたもの</h3>
-    <p id="made-text" role="status"></p>
+  <div class="lead"><p id="choices-note" class="quiet"></p><button id="usual" hidden>標準に戻す</button></div>
+  <div id="choices"></div>
+  <section>
+    <div class="lead"><h3 data-usual="ビルドの結果">できたプログラム</h3><p id="made-text" class="quiet" role="status"></p></div>
     <div id="usage"></div>
-    <div id="downloads"></div>
+    <div class="choice"><span>ダウンロード</span><small data-usual="">ほかの道具でボードに入れるときに使います。</small><div id="downloads"></div></div>
+    <p id="made-libraries" class="quiet" hidden></p>
     <details id="made-log" hidden><summary></summary><pre></pre></details>
   </section>
-  <section><h3><span data-usual="シリアルモニター">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h3>
-    <label class="choice"><span>受け取る速さ</span><select id="speed"></select></label>
-    <p><button id="listening"></button> <small>ほかのアプリで受け取るときは、こちらをやめます。</small></p>
+  <section id="receiving"><h3><span data-usual="シリアルモニター">ボードからの文字</span> <small data-usual="">シリアルモニター</small></h3>
+    <label class="choice"><span data-usual="通信速度">受け取る速さ</span><small data-usual="">文字が化けるときに、選び直します。</small><select id="speed"></select></label>
+    <div class="choice"><span data-usual="受信">受け取り</span><small data-usual="ほかのアプリでポートを使うときは、止めておきます。">ほかのアプリで受け取るときは、やめておきます。</small><button id="listening"></button></div>
   </section>
-  <details id="flasher"><summary>ほかの方法でボードに入れる（probe-webのFlasher）</summary>
-    <p>チップ全体の消去、照合だけ、ほかで作った<code>.elf</code>の書き込みなどができる、外部の汎用ページです。</p>
+  <details id="flasher"><summary><span data-usual="ほかの方法で書き込む">ほかの方法でボードに入れる</span> <small>probe-webのFlasher</small></summary>
+    <p>外部の汎用ページです。チップ全体の消去、照合だけ、ほかで作った<code>.elf</code>の書き込みもできます。</p>
     <ol>
-      <li>上の「できたもの」の<code>.elf</code>をダウンロードします。</li>
+      <li>上の「ダウンロード」で、<code>.elf</code>を保存します。</li>
       <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer">Flasherを開く</a>（FRDM-MCXA153用の設定で開きます）</li>
-      <li>Connect → Authorize device… → Attach と進み、<code>.elf</code>を選んで Flash を押します。formatが<code>elf</code>になっているか確かめてください。</li>
-      <li>ボードのRESETを押すと、プログラムが動きます。終わったら、そのタブを閉じます。開いている間は、このページから動かせません。</li>
+      <li>Connect、Authorize device…、Attachの順に押し、<code>.elf</code>を選んで、Flashを押します。その前に、formatが<code>elf</code>になっているか確かめてください。</li>
+      <li>ボードのRESETを押すと、動き始めます。終わったら、そのタブを閉じてください。開いている間は、このページから書き込めません。</li>
     </ol>
   </details>
 </dialog>
@@ -176,8 +173,8 @@
   </form>
 </dialog>
 <dialog id="view" aria-labelledby="view-title">
-  <header><h2 id="view-title">画面の種類と文字</h2><button class="close" aria-label="閉じる">×</button></header>
-  <p class="quiet">選ぶと、すぐに変わります。コードはそのままです。</p>
+  <header><h2 id="view-title" data-usual="画面とフォントの設定">画面の種類と文字</h2><button class="close" aria-label="閉じる">×</button></header>
+  <p class="quiet" data-usual="すぐに反映されます。コードは変わりません。">選ぶと、すぐに変わります。コードはそのままです。</p>
   <div id="modes" role="radiogroup" aria-labelledby="view-title"></div>
   <section id="letters"></section>
   <div id="own" hidden></div>

@@ -173,7 +173,7 @@ function arrange() {
   else $('bar-state').after(...tools);
   $('rail').hidden = !railed;
   $('rail-toggle').hidden = !rail;
-  $('rail-toggle').textContent = railed ? 'バーを隠す' : 'バーを出す';
+  $('rail-toggle').textContent = railed ? 'バーを隠す' : say('バーを出す', 'バーを表示');
   $('rail-toggle').setAttribute('aria-expanded', railed);
   (railed ? $('rail') : $('bar-verify').parentElement).prepend($('rail-toggle')); // the same place on the screen
   $(rail ? 'bar-state' : bar.length ? 'bar-tidy' : 'open').after($('title'));
@@ -187,7 +187,7 @@ function arrange() {
   $('verbose').setAttribute('aria-pressed', view.verbose);
   $('talk').classList.toggle('inside', view.inside);
   $(view.inside ? 'monitor' : 'talk').append($('send'));
-  $('input').placeholder = view.inside ? 'ボードに送る文字（Enterで送る）' : 'ボードに送る文字';
+  $('input').placeholder = view.inside ? say('ボードに送る文字（Enterで送る）', '送信する文字（Enterで送信）') : say('ボードに送る文字', '送信する文字');
 
   const page = document.body;
   page.classList.toggle('alone', !desk);
@@ -206,6 +206,12 @@ function arrange() {
     e.dataset.plain ??= e.textContent;
     e.textContent = say(e.dataset.plain, e.dataset.usual);
   }
+  for (const name of ['aria-label', 'placeholder']) {
+    for (const e of document.querySelectorAll(`[data-usual-${name}]`)) {
+      if (!e.hasAttribute(`data-plain-${name}`)) e.setAttribute(`data-plain-${name}`, e.getAttribute(name));
+      e.setAttribute(name, e.getAttribute(`data-${say('plain', 'usual')}-${name}`));
+    }
+  }
   // For a beginner the menu stays short
   for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = state.mode === 'beginner';
   for (const e of document.querySelectorAll('kbd[data-keys]')) {
@@ -217,7 +223,7 @@ function arrange() {
   else $('talk').firstElementChild.after($('talk-tools'));
   const names = { 'rail-toggle': 'rail', 'bar-verify': 'verify', 'bar-new': 'new', open: 'open', 'bar-libraries': 'libraries', 'bar-save': 'save', 'bar-search': 'find', 'bar-tidy': 'tidy', 'bar-monitor': 'monitor' };
   const hints = {
-    run: say(key('Enter'), hint('run')), 'bar-state': 'ボードを選び直す',
+    run: say(key('Enter'), hint('run')), 'bar-state': say('ボードを選び直す', 'ボードの選択'),
     ...Object.fromEntries(Object.entries(names).map(([id, name]) => [id, hint(name, view.keys)])),
   };
   for (const [id, text] of Object.entries(hints)) {
@@ -334,7 +340,7 @@ function letterRow(where) {
 
 function show() {
   fontsHere ??= FONTS.filter(has);
-  $('letters').replaceChildren(element('h3', { textContent: '文字 ' }, element('small', { textContent: `どの画面でも同じ。ページ全体は${key('+')}と${key('−')}で変わります` })), ...Object.keys(LETTERS).map(letterRow));
+  $('letters').replaceChildren(element('h3', { textContent: say('文字 ', 'フォント ') }, element('small', { textContent: `どの画面でも同じ。ページ全体は${key('+')}と${key('−')}で変わります` })), ...Object.keys(LETTERS).map(letterRow));
   $('modes').replaceChildren(...Object.entries(MODES).map(([mode, { title, about }]) => element('label', { className: 'mode' },
     element('input', { type: 'radio', name: 'mode', checked: mode === state.mode, onchange: () => { choose(mode); $('modes').querySelector(':checked').focus(); } }),
     element('span', {}, element('strong', { textContent: title }), element('small', { textContent: about })))));

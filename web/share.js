@@ -60,6 +60,6 @@ export async function sketchInLink() {
     const binary = atob(code.replaceAll('-', '+').replaceAll('_', '/'));
     return checked(JSON.parse(await unpack(Uint8Array.from(binary, (c) => c.charCodeAt(0)))));
   } catch (error) {
-    throw new Error(`リンクのスケッチを読めません。途中で切れているかもしれません（${error.message}）`);
+    throw new Error(`リンクの中身を読めません。途中で切れているかもしれません（${error.message}）`);
   }
 }

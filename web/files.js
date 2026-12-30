@@ -46,7 +46,7 @@ const supported = () => {
 export async function readSketch(folder) {
   const main = `${folder.name}.ino`;
   if (!READABLE.test(main)) throw new Error(`「${folder.name}」には、フォルダーの名前に使えない文字があります。`);
-  const missing = () => new Error(`「${folder.name}」はスケッチのフォルダーではありません（${main} がありません）。`);
+  const missing = () => new Error(`「${folder.name}」に${main}がありません。フォルダーと同じ名前の.inoが入ったフォルダーを選んでください。`);
   // Before all that may be in it is read
   await folder.getFileHandle(main).catch((e) => { throw e.name === 'NotFoundError' ? missing() : e; });
   const left = [];

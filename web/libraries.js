@@ -4,7 +4,7 @@ import { BOARD_ID, coreInfo, newest } from './cores.js';
 import { readFolder } from './files.js';
 import { compareVersions, folderOf } from './library.js';
 import { librariesOf } from './project.js';
-import { inWords } from './view.js';
+import { inWords, say } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const element = (tag, properties, ...children) => {
@@ -75,6 +75,7 @@ export class LibraryDialog {
     if (text !== null) $('library-query').value = text;
     $('library-dialog').showModal();
     this.#show();
+    this.#showFound(); // the view may have other words now
     coreInfo(newest).then(({ libraries }) => { this.#bundled = libraries; }).catch(() => {}).then(() => LIBRARY_LIST && this.#search());
     if (LIBRARY_LIST) $('library-query').select();
   }
@@ -87,6 +88,7 @@ export class LibraryDialog {
   }
 
   #say(text) { $('library-status').textContent = inWords(text); }
+  #fetching(name, version) { this.#say(`${name} ${version} を${say('取りよせて', 'ダウンロードして')}います…`); }
 
   /** The program's own, at the top */
   async #show({ lookForUpdates = true } = {}) {
@@ -99,10 +101,10 @@ export class LibraryDialog {
       const newer = this.#updates[l.name];
       return element('li', {},
         element('div', { className: 'about' }, element('strong', { textContent: l.name }), ` ${l.version}`,
-          ...(l.dependency ? [element('small', { textContent: '　ほかのライブラリに必要なもの' })] : [])),
+          ...(l.dependency ? [element('small', { textContent: say('　ほかのライブラリに必要なもの', '　依存ライブラリ') })] : [])),
         ...(Object.keys(this.#described[l.key]?.examples ?? {}).length ? [button(inWords('お手本'), inWords(`${l.name}のお手本`), () => this.#openExamples(l.name))] : []),
         ...(newer && compareVersions(newer, l.version) > 0 ? [button(`${newer}に更新`, `${l.name}を${newer}に更新`, () => this.#update(l))] : []),
-        ...(l.dependency ? [] : [button('外す', `${l.name}を外す`, () => this.#remove(l.name))]));
+        ...(l.dependency ? [] : [button(say('外す', '削除'), `${l.name}を${say('外す', '削除')}`, () => this.#remove(l.name))]));
     }));
     if (!lookForUpdates || !LIBRARY_LIST || !libraries.length) return;
     const newer = await ask('updates', libraries).catch(() => ({})); // no connection: nothing to say
@@ -122,19 +124,19 @@ export class LibraryDialog {
   async #add(name, version, pressed) {
     const libraries = this.#current();
     pressed.disabled = true;
-    this.#say(`${name} ${version} を取りよせています…`);
+    this.#fetching(name, version);
     try {
       const now = await ask('add', name, version, libraries);
       if (libraries !== this.#current()) return;
       const more = now.filter((l) => l.name !== name && !libraries.some((o) => o.key === l.key)).map((l) => l.name);
       const [{ examples }] = await ask('describe', [now.find((l) => l.name === name).key]);
       this.#changed(now, [
-        `${name} ${version} を足しました。`,
-        more.length ? `必要な${more.join('、')}も入れました。` : '',
-        Object.keys(examples).length ? '使い方は、上の「お手本」で見られます。' : '',
+        `${name} ${version} を${say('足し', '追加し')}ました。`,
+        more.length ? say(`必要な${more.join('、')}も入れました。`, `依存する${more.join('、')}も追加しました。`) : '',
+        Object.keys(examples).length ? say('使い方は、上の「お手本」で見られます。', '使い方は、上の「例」にあります。') : '',
       ].join(''));
     } catch (error) {
-      this.#say(`足せません: ${error.message}`);
+      this.#say(`${say('足せません', '追加できません')}: ${error.message}`);
     } finally {
       pressed.disabled = false;
     }
@@ -143,12 +145,12 @@ export class LibraryDialog {
   async #update({ name, dependency }) {
     const libraries = this.#current();
     const version = this.#updates[name];
-    this.#say(`${name} ${version} を取りよせています…`);
+    this.#fetching(name, version);
     try {
       const now = await ask('add', name, version, libraries);
       if (libraries !== this.#current()) return;
       if (dependency) now.find((l) => l.name === name).dependency = true;
-      this.#changed(now, `${name}を${version}に更新しました。動かないときは、下で前の版をさがして足すと戻せます。`);
+      this.#changed(now, `${name}を${version}に更新しました。${say('動かないときは、下で前の版をさがして足すと戻せます。', '前の版に戻すときは、下で検索して版を選びます。')}`);
     } catch (error) {
       this.#say(`${name}を更新できません: ${error.message}`);
     }
@@ -170,7 +172,7 @@ export class LibraryDialog {
     rest.filter((l) => !l.dependency).forEach(need);
     const removed = all.find((l) => l.name === name);
     this.#changed([...rest.filter((l) => !l.dependency || needed.has(l.name)), ...(needed.has(name) ? [{ ...removed, dependency: true }] : [])],
-      needed.has(name) ? `${name}は、ほかのライブラリに必要なので残します。` : `${name}を外しました。`);
+      needed.has(name) ? `${name}は、${say('ほかのライブラリに必要なので残します', 'ほかのライブラリが依存しているため、残しました')}。` : `${name}を${say('外し', '削除し')}ました。`);
   }
 
   async #search() {
@@ -181,7 +183,7 @@ export class LibraryDialog {
     this.#showFound();
     this.#say('');
     if (!text) return;
-    this.#say('さがしています…（1日の最初だけ、約6MBの一覧を読み込みます）');
+    this.#say(`${say('さがして', '検索して')}います…（1日の最初だけ、約6MBの一覧を読み込みます）`);
     let answer;
     try {
       answer = await ask('search', text);
@@ -192,7 +194,7 @@ export class LibraryDialog {
     if (text !== this.#query) return; // more has been typed
     const { total, found } = answer;
     this.#found = found;
-    this.#say(!total ? '見つかりません。センサーなどの型番か、英語の名前でさがしてください。' : total > found.length ? `${total}件のうち${found.length}件` : `${total}件`);
+    this.#say(!total ? `見つかりません。センサーなどの型番か、英語の名前で${say('さがして', '検索して')}ください。` : total > found.length ? `${total}件のうち${found.length}件` : `${total}件`);
     this.#showFound();
   }
 
@@ -204,13 +206,13 @@ export class LibraryDialog {
     if (stable) choice.value = stable.version;
     const here = this.#current().find((l) => l.name === name && !l.dependency);
     if (versions.some((v) => v.version === here?.version)) choice.value = here.version;
-    const add = button('足す', `${name}を足す`, () => this.#add(name, choice.value, add));
+    const add = button(say('足す', '追加'), `${name}を${say('足す', '追加')}`, () => this.#add(name, choice.value, add));
     if (here) (choice.onchange = () => {
       add.disabled = choice.value === here.version;
-      add.textContent = add.disabled ? '足してあります' : 'この版にする';
+      add.textContent = add.disabled ? say('足してあります', '追加済み') : say('この版にする', 'この版に変更');
     })();
-    const warning = this.#bundled.includes(name) ? 'はじめから入っています。足さなくても使えます。'
-      : fits ? null : `このボード用とは書かれていません（${architectures.join('、')}用）。`;
+    const warning = this.#bundled.includes(name) ? say('はじめから入っています。足さなくても使えます。', 'コアに同梱されています。追加しなくても使えます。')
+      : fits ? null : say(`このボード用とは書かれていません（${architectures.join('、')}用）。`, `対応アーキテクチャ: ${architectures.join('、')}（このボードは含まれていません）`);
     return element('li', {},
       element('div', { className: 'about' },
         element('strong', { textContent: name }), ' ', element('small', { textContent: author }),
@@ -230,9 +232,9 @@ export class LibraryDialog {
       const [{ depends }] = await ask('describe', [l.key]);
       const missing = depends.filter((d) => !this.#bundled.includes(d) && !libraries.some((o) => o.name === d));
       this.#changed([...libraries.filter((o) => o.name !== l.name), { ...l, dir: `libraries/${folderOf(l.name)}` }],
-        `${l.name} ${l.version} を足しました。「パソコンに保存」をすると、フォルダーに写しも入ります。${missing.length ? `次も要ります: ${missing.join('、')}` : ''}`);
+        `${l.name} ${l.version} を${say('足しました。「パソコンに保存」をすると、フォルダーに写しも入ります。', '追加しました。「フォルダーに保存」で、コピーも保存されます。')}${missing.length ? `${say('次も要ります', '依存するライブラリの追加も必要です')}: ${missing.join('、')}` : ''}`);
     } catch (error) {
-      this.#say(`${file.name} を足せません: ${error.message}`);
+      this.#say(`${file.name} を${say('足せません', '追加できません')}: ${error.message}`);
     }
   }
 }

@@ -2,6 +2,7 @@
 import { compareVersions } from './library.js';
 
 export const BOARD_ID = 'frdm_mcxa153';
+export const BOARD_NAME = 'FRDM-MCXA153';
 
 /** The newest first */
 export const versions = await fetch(`./sdk/${BOARD_ID}/versions.json`).then((r) => (r.ok ? r.json() : [])).catch(() => []);
@@ -29,8 +30,8 @@ export function coreInfo(version) {
   return known.get(version);
 }
 
-/** The board's menus that can be chosen from here: those that make_sdk.py has built the core for */
+/** The board's menus that can be chosen from here: those that make_sdk.py has built the core for. `note`: when to change it */
 export const MENUS = {
-  opt: { label: '変換のしかた', term: '最適化', values: { o2: '速く動くように（-O2）', os: '小さくなるように（-Os）' } },
-  eeprom: { label: '電源を切っても残る記憶', term: 'EEPROM', values: { on: 'あり（1KB）', off: 'なし（場所が16KBあく）' } },
+  opt: { label: '変換のしかた', term: '最適化', values: { o2: '速さ優先（-O2）', os: '小ささ優先（-Os）' }, note: '大きすぎてボードに入らないときは、小ささ優先に。' },
+  eeprom: { label: '電源を切っても残る記憶', term: 'EEPROM', values: { on: 'あり（1KB）', off: 'なし（フラッシュ +16KB）' }, note: '「なし」にすると、プログラムの場所が16KB増えます。' },
 };

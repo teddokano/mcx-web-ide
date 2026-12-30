@@ -103,11 +103,11 @@ const operations = {
       const there = result.find((l) => l.name === n);
       if (there) {
         if (!there.dir && !satisfies(there.version, condition))
-          throw new Error(`${by}には${n}の${condition}が要りますが、${there.version}が入っています`);
+          throw new Error(`${by}には${n}の${condition}が必要ですが、${there.version}が入っています`);
         continue;
       }
       const entry = find(libraries, n, condition);
-      if (!entry) throw new Error(by ? `${by}に要る${n}（${condition || 'どの版でも'}）が一覧にありません` : `${n} ${version} が一覧にありません`);
+      if (!entry) throw new Error(by ? `${by}に必要な${n}（${condition || 'どの版でも'}）が一覧にありません` : `${n} ${version} が一覧にありません`);
       result.push({ name: n, version: entry.version, key: key(n, entry.version), ...(dependency ? { dependency } : {}) });
       wanted.push(...entry.dependencies.map((d) => ({ name: d.name, condition: d.version ?? '', dependency: true, by: n })));
     }
@@ -117,7 +117,7 @@ const operations = {
       for (const d of entry?.dependencies ?? []) {
         const other = result.find((o) => o.name === d.name && !o.dir);
         if (other && !satisfies(other.version, d.version ?? ''))
-          throw new Error(`${l.name}には${d.name}の${d.version}が要ります（${other.version}では動きません）`);
+          throw new Error(`${l.name}には${d.name}の${d.version}が必要です（${other.version}では動きません）`);
       }
     }
     if (before?.dependency) delete result.find((l) => l.name === name).dependency; // now asked for by itself

@@ -1,6 +1,6 @@
 // The list of examples to open: those for a first try, then those of the libraries and the core
 
-import { inWords } from './view.js';
+import { say } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,8 +55,8 @@ export class ExampleList {
       ({ name, of, about: about(files[`${name}.ino`] ?? ''), open: async () => ({ name, files, libraries }) }));
     const bundled = Object.keys(core).filter((name) => !(name in CORE));
     this.#groups = [
-      { label: 'はじめてのお手本（配線なしで試せます）', first: true, items: Object.entries(FIRST).map(([name, text]) => ({ name, about: text, open: () => firstSketch(name) })) },
-      ...added.map(({ name, sketches, libraries }) => ({ label: `足したライブラリ: ${name}`, first: true, items: items(sketches, { libraries }) })),
+      { label: 'はじめてのお手本（配線なしで試せます）', usual: '基本の例（配線なしで動きます）', first: true, items: Object.entries(FIRST).map(([name, text]) => ({ name, about: text, open: () => firstSketch(name) })) },
+      ...added.map(({ name, sketches, libraries }) => ({ label: `足したライブラリ: ${name}`, usual: `追加したライブラリ: ${name}`, first: true, items: items(sketches, { libraries }) })),
       { label: '同梱のライブラリ', items: bundled.flatMap((name) => items(core[name], { of: name })) },
       ...Object.keys(CORE).filter((name) => name in core).map((name) => ({ label: CORE[name], items: items(core[name]) })),
     ];
@@ -74,14 +74,15 @@ export class ExampleList {
   #show() {
     const words = $('example-query').value.toLowerCase().split(/\s+/).filter(Boolean);
     let count = 0;
-    $('example-list').replaceChildren(...this.#groups.flatMap(({ label, first, items }) => {
+    $('example-list').replaceChildren(...this.#groups.flatMap(({ label: plain, usual = plain, first, items }) => {
+      const label = say(plain, usual);
       const found = items.filter((i) => words.every((w) => `${label} ${i.of ?? ''} ${i.name} ${i.about}`.toLowerCase().includes(w)));
       if (!found.length) return [];
       count += found.length;
       const group = document.createElement('details');
       group.open = Boolean(first || words.length);
       const summary = document.createElement('summary');
-      summary.append(inWords(label), Object.assign(document.createElement('span'), { className: 'quiet', textContent: `　${found.length}件` }));
+      summary.append(label, Object.assign(document.createElement('span'), { className: 'quiet', textContent: `　${found.length}件` }));
       group.append(summary, ...found.map((i) => this.#item(i)));
       return [group];
     }));

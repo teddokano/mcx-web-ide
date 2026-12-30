@@ -230,17 +230,32 @@ dialog .close { font-size: 1.2rem; padding: 0 .6rem; }
 .file span { border: 1px solid #8790a0; border-radius: 8px; cursor: pointer; display: inline-block; padding: .3rem .8rem; }
 .file span:hover { background: #0000000d; }
 .file input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-#settings { max-width: 40rem; }
-#settings section { border-top: 1px solid var(--line); margin-top: .9rem; }
+/* It is held at the top, so what comes into it below does not move the rest */
+#settings { margin-top: 7vh; max-width: 42rem; }
+#settings section, #flasher { border-top: 1px solid var(--line); margin-top: .8rem; padding-top: .8rem; }
+#settings h3 { margin: 0; }
+.lead { align-items: center; display: flex; flex-wrap: wrap; gap: 0 1rem; justify-content: space-between; min-height: 2.4rem; }
 .choice { align-items: center; display: flex; gap: 1rem; justify-content: space-between; margin: .4rem 0; }
 .choice select { max-width: 60%; }
-#usage label { display: block; }
-#usage label > small { white-space: nowrap; }
-meter { vertical-align: middle; width: 7rem; }
-#downloads { display: flex; flex-wrap: wrap; gap: 0 1.2rem; margin: .3rem 0; }
+/* What it is, below that when to change it; on the right what to choose, all of them as wide */
+#settings .choice { display: grid; gap: 0 1rem; grid-template-columns: minmax(0, 1fr) 17rem; margin: .5rem 0; }
+#settings .choice > :last-child { grid-column: 2; grid-row: 1 / span 2; max-width: none; }
+#settings .choice > :first-child:is(:nth-last-child(2), :has(+ :empty)) { grid-row: 1 / span 2; }
+.only { align-items: center; display: flex; gap: .4rem; padding: .3rem .6rem; }
+.only::before { background: currentColor; content: ''; height: 1.3rem; mask: var(--icon) center / contain no-repeat; width: 1.3rem; }
+#usage { align-items: center; display: grid; font-variant-numeric: tabular-nums; gap: .3rem 1rem; grid-template-columns: auto minmax(5rem, 1fr) 2.4rem 9.6rem; margin: .3rem 0 .6rem; transition: opacity .2s; }
+#usage.old { opacity: .4; }
+#usage > :nth-child(4n), #usage > :nth-child(4n + 3) { text-align: right; }
+#usage small { white-space: nowrap; }
+meter { width: 100%; }
+#downloads { display: grid; gap: .5rem; grid-template-columns: 1fr 1fr; }
+#downloads a { align-items: center; border: 1px solid #8790a0; border-radius: 8px; color: inherit; display: flex; gap: .3rem; justify-content: center; padding: .3rem .8rem; text-decoration: none; }
+#downloads a::before { background: currentColor; content: ''; height: 1.1rem; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14'/%3E%3C/svg%3E") center / contain no-repeat; width: 1.1rem; }
+#downloads a:hover { background: #0000000d; }
+#downloads a:not([href]) { background: none; opacity: .4; }
 #made-log pre { background: #f3f5f9; border-radius: 8px; font-size: 12px; max-height: 12rem; overflow: auto; padding: .6rem; white-space: pre-wrap; }
-#flasher { border-top: 1px solid var(--line); margin-top: .9rem; padding-top: .8rem; }
-#flasher ol { padding-left: 1.4rem; }
+#flasher p { margin: .4rem 0; }
+#flasher ol { margin: .4rem 0; padding-left: 1.4rem; }
 summary { cursor: pointer; }
 
 /* What only some of the views have: see view.js. The buttons at the top */
@@ -418,4 +433,12 @@ summary { cursor: pointer; }
   dialog header { flex-wrap: wrap; }
   dialog header button { white-space: nowrap; }
   #shelf h2 { flex-basis: 100%; }
+}
+
+@media (max-width: 559px) {
+  #settings .choice { grid-template-columns: minmax(0, 1fr); }
+  #settings .choice > :first-child:first-child:first-child, #settings .choice > :last-child { grid-column: 1; grid-row: auto; }
+  #settings .choice > :last-child { margin-top: .2rem; }
+  #usage { gap: 0 .6rem; grid-template-columns: minmax(0, 1fr) 2.4rem 9rem; }
+  #usage > :nth-child(4n + 1) { grid-column: 1 / -1; }
 }

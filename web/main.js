@@ -3,7 +3,7 @@
 // look another way for those who know more, and say things in other words: see say()
 import { BoardView, bare, givenNames, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
-import { BOARD_ID, MENUS, coreInfo, newest, versions } from './cores.js';
+import { BOARD_ID, BOARD_NAME, MENUS, coreInfo, newest, versions } from './cores.js';
 import { Editor } from './editor.js';
 import { ExampleList } from './examples.js';
 import { characterAt, explain, misplaced, repair } from './explain.js';
@@ -135,14 +135,14 @@ function showFile(file) {
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', f === file);
     return tab;
-  }), ...(file === mainFile() ? [] : [button('外す', () => {
+  }), ...(file === mainFile() ? [] : [button(say('外す', '削除'), () => {
     delete program.files[file];
     editors[file].element.remove();
     delete editors[file];
     showFile(mainFile());
     edited();
-    note(`${file}を外しました。`);
-  })]), ...(view.tabs ? [Object.assign(button('＋', addFile), { title: 'ファイルを足す', ariaLabel: 'ファイルを足す' })] : []));
+    note(`${file}を${say('外し', '削除し')}ました。`);
+  })]), ...(view.tabs ? [Object.assign(button('＋', addFile), { title: say('ファイルを足す', 'ファイルの追加'), ariaLabel: say('ファイルを足す', 'ファイルの追加') })] : []));
   const tab = $('tabs').querySelector('[aria-selected=true]');
   $('tabs').scrollTop = tab.offsetTop - $('tabs').offsetTop - ($('tabs').clientHeight - tab.offsetHeight) / 2;
   find.refresh();
@@ -166,13 +166,13 @@ async function tidy() {
   $('menu').hidePopover();
   if (!isC(shown)) { note(`${shown}は、整形できる種類のファイルではありません。`); return; }
   const editor = editors[shown];
-  const loading = setTimeout(() => note('整形の道具を読み込んでいます…', 60), 400);
+  const loading = setTimeout(() => note(say('整形の道具を読み込んでいます…', '整形ツールを読み込んでいます…'), 60), 400);
   try {
     let code;
     let text;
     do text = await format(code = editor.value); while (code !== editor.value); // somebody has gone on in the meantime
     if (editor !== editors[shown]) { note('ほかのファイルに移ったので、整形をやめました。'); return; }
-    note(editor.reshape(text) ? `形をととのえました。${mac ? '⌘Z' : 'Ctrl+Z'}で元に戻せます。` : 'もう、ととのっています。');
+    note(editor.reshape(text) ? `${say('形をととのえました', '整形しました')}。${mac ? '⌘Z' : 'Ctrl+Z'}で元に戻せます。` : say('もう、ととのっています。', '整形済みです。変更はありません。'));
   } catch (error) {
     note(`整形できません（${error.message}）`, 20);
   } finally {
@@ -236,8 +236,8 @@ function askName({ title, label, hint, does, name = '', wrong }) {
 async function addFile() {
   $('menu').hidePopover();
   const answer = await askName({
-    title: 'ファイルを足す', label: 'ファイルの名前', does: '足す',
-    hint: say('例: sensor.h、memo.txt（種類を付けないと、.inoになります）', '例: sensor.h、src/filter.cpp、memo.txt（種類を付けないと、.inoになります）'),
+    title: say('ファイルを足す', 'ファイルの追加'), label: say('ファイルの名前', 'ファイル名'), does: say('足す', '追加'),
+    hint: say('例: sensor.h、memo.txt（種類を付けないと、.inoになります）', '例: sensor.h、src/filter.cpp、memo.txt（拡張子を省くと、.inoになります）'),
     wrong: (name) => wrongFile(withKind(name), Object.keys(program.files)),
   });
   if (!answer) return;
@@ -334,15 +334,15 @@ const MESSAGE = /^([^:\n]+):(\d+):(\d+): (?:fatal )?error: (.*)$/gm;
 /** What is wrong, when it is no place in the code. setting: the one that may help: [menu, value, what to say of it] */
 function troubleIn(log, step) {
   const [, full] = /^(フラッシュ|RAM)(?:が\d+バイト足りません|に入りません)/m.exec(log) ?? [];
-  if (full === 'RAM') return { says: '動くときのメモリーが足りません。大きな配列を小さくしてください。', known: true };
+  if (full === 'RAM') return { says: `${say('動くときのメモリー', 'RAM')}が足りません。大きな配列を小さくしてください。`, known: true };
   if (full) {
     const { opt, eeprom } = program.options;
     const setting = opt !== 'os' ? ['opt', 'os', say('小さくして動かす', '-Osにしてやり直す')]
       : eeprom !== 'off' && !/\bEEPROM\b/.test(bareCode()) ? ['eeprom', 'off', say('EEPROMの場所も使って動かす', 'EEPROMをなしにしてやり直す')] : null;
-    return { says: `プログラムが大きすぎて、ボードに入りません。${setting ? '' : 'ライブラリや長い文字列を減らしてください。'}`, known: true, setting };
+    return { says: `${say('プログラムが大きすぎて、ボード', 'スケッチが大きすぎて、フラッシュ')}に入りません。${setting ? '' : 'ライブラリや長い文字列を減らしてください。'}`, known: true, setting };
   }
-  if (/error: .*EEPROM is set to None/.test(log)) return { says: '電源を切っても残る記憶（EEPROM）が、「なし」になっています。', known: true, setting: ['eeprom', 'on', say('「あり」にして動かす', 'EEPROMをありにしてやり直す')] };
-  if (step === 'library') return { says: '足したライブラリの中に、このボードでは使えない所があります。ほかの版か、ほかのライブラリを試してください。' };
+  if (/error: .*EEPROM is set to None/.test(log)) return { says: say('電源を切っても残る記憶（EEPROM）が、「なし」になっています。', 'EEPROMの設定が「なし」になっています。'), known: true, setting: ['eeprom', 'on', say('「あり」にして動かす', 'EEPROMをありにしてやり直す')] };
+  if (step === 'library') return { says: `${say('足したライブラリの中に、このボードでは使えない所があります。', '追加したライブラリに、このボード用にコンパイルできない所があります。')}ほかの版か、ほかのライブラリを試してください。` };
   return null;
 }
 
@@ -379,7 +379,7 @@ function mistakeIn({ log, code, step }) {
   return {
     file, line, header, log,
     known: Boolean(says),
-    says: says || `ここが読み取れません（${m[4]}）`,
+    says: says || say(`ここが読み取れません（${m[4]}）`, m[4]),
     place: [start + from, start + Math.min(from + word, text.length)],
     mend: mend && { label: mend.label, from: start + mend.from, to: start + mend.to, text: mend.text },
   };
@@ -437,7 +437,7 @@ function showMistake() {
   element.append(says);
   const wrong = mistake;
   if (mend) element.append(button(mend.label, () => mendNow(wrong)));
-  else if (header) element.append(button(FIND_LIBRARY, () => libraries.open(header)));
+  else if (header) element.append(button(findLibrary(), () => libraries.open(header)));
   editors[file].mark([line]);
   editors[file].showNotes([{ start: place[0], end: place[1], element }]);
 }
@@ -518,7 +518,7 @@ function reportOf({ result, more }) {
   const seconds = (ms) => `${(ms / 1000).toFixed(1)}秒`;
   const parts = view.verbose ? Object.entries({ compile: 'スケッチ', library: 'ライブラリ', link: 'リンク' }).filter(([k]) => times[k]).map(([k, name]) => `${name}${(times[k] / 1000).toFixed(2)}秒`) : [];
   return [
-    ...hidden.map((n) => `${n}は、足したものでなく、コアに同梱のものを使います。`),
+    ...hidden.map((n) => `${n}は、${say('足した', '追加した')}ものでなく、コアに同梱のものを使います。`),
     view.verbose && said ? `${said.trim()}\n` : log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
     says ?? '',
     used.length ? `使ったライブラリ: ${used.join('、')}` : '',
@@ -548,22 +548,22 @@ function showGuide() {
   if (failed) { guide('bad', failed.text, failed.detail, failed.ways); return; }
   if (!newest) { guide('bad', 'ビルドの部品がありません', 'tools/make_sdk.py で作ってください。'); return; }
   if (!versions.includes(program.core)) {
-    guide('bad', `コア${program.core}用のプログラムです`, `この画面には、その版の部品がありません。${newest}でも、たいていは動きます。`, [[`${newest}に変える`, () => change({ core: newest })]]);
+    guide('bad', `コア${program.core}用のプログラムです`, `このページには、${say('その版の部品', 'その版のコア')}がありません。${newest}でも、たいていは動きます。`, [[`${newest}に変える`, () => change({ core: newest })]]);
     return;
   }
-  if (!('usb' in navigator)) { guide('bad', 'このブラウザーからは動かせません', 'パソコンのChromeかEdgeで開いてください。コードを書いて確かめることはできます。'); return; }
+  if (!('usb' in navigator)) { guide('bad', say('このブラウザーからは動かせません', 'このブラウザーからは書き込めません'), `パソコンのChromeかEdgeで開いてください。${say('コードを書いて確かめること', '編集と検証')}はできます。`); return; }
   if (onBoard?.id === program.id && boardHere) {
-    if (onBoard.key === keyOf(program)) { guide('ok', say('動いています', '書き込みました。動いています'), view.tries && look || sizesHere(onBoard), nextWays()); return; }
+    if (onBoard.key === keyOf(program)) { guide('ok', say('動いています', '書き込みが完了しました'), view.tries && look || sizesHere(onBoard), nextWays()); return; }
     if (verified?.key !== keyOf(program)) { guide('changed', say('変えた所は、まだボードに入っていません', '変更は、まだ書き込んでいません')); return; }
   }
-  if (verified?.key === keyOf(program)) { guide('ok', say('変換できます。まだボードには入れていません', '検証できました。書き込みはしていません'), sizesHere(verified)); return; }
+  if (verified?.key === keyOf(program)) { guide('ok', say('変換できます。まだボードには入れていません', '検証が完了しました'), sizesHere(verified)); return; }
   const button = say('ボードで動かす', '書き込む');
-  if (boardHere) guide('rest', 'ボードがつながっています', `${say('動かす', '書き込む')}と、ボードに入っているプログラムが、これに置きかわります。`);
-  else if (ranBefore) guide('rest', 'ボードがつながっていません', view.board ? '図の光っている所に、USBケーブルを挿してください。' : USB_PLACE);
+  if (boardHere) guide('rest', say('ボードがつながっています', 'ボードが接続されています'), say('動かすと、ボードに入っているプログラムが、これに置きかわります。', '書き込むと、ボードのスケッチがこれに置き換わります。'));
+  else if (ranBefore) guide('rest', say('ボードがつながっていません', 'ボードが接続されていません'), view.board ? '図の光っている所に、USBケーブルを挿してください。' : usbPlace());
   else if (showsOrder()) guide('rest', '出てきた一覧で「MCU-LINK…」を選び、「接続」を押す', '一覧が出るのは、はじめてのときだけです。ボードに入っているプログラムは、これに置きかわります。');
-  else guide('rest', 'ボードをまだ選んでいません', `${USB_PLACE}「${button}」を押すと一覧が出るので、「MCU-LINK…」を選びます。一覧が出るのは、はじめてのときだけです。`);
+  else guide('rest', say('ボードをまだ選んでいません', 'ボードが選択されていません'), `${usbPlace()}「${button}」を押すと一覧が出るので、「MCU-LINK…」を${say('選びます', '選択します')}。一覧が出るのは、${say('はじめてのとき', '初回')}だけです。`);
 }
-const USB_PLACE = 'USB端子を上にして右側の、「MCU-Link」とある端子につないでください。';
+const usbPlace = () => `USB端子を上にして右側の、「MCU-Link」とある端子に${say('つないで', '接続して')}ください。`;
 
 /** The next change to try in a lesson, or the next lesson */
 function takeAdvice() {
@@ -584,7 +584,7 @@ function showBoard() {
   const first = showsOrder() && !boardHere && !ranBefore && 'usb' in navigator;
   board.show({ files: program.files, first, plug: boardHere ? null : first ? 'ここにケーブルを挿す' : 'ここにつなぎます' });
   const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
-  $('bar-state').replaceChildren(words('span', 'FRDM-MCXA153'), ' ', words('small', boardHere ? '接続中' : '未接続'));
+  $('bar-state').replaceChildren(words('span', BOARD_NAME), ' ', words('small', boardHere ? '接続中' : '未接続'));
   $('bar-state').classList.toggle('connected', boardHere);
 }
 
@@ -627,9 +627,9 @@ function showStep(data) {
   const mega = (n) => Math.round(n / 1e6);
   const now = data?.type === 'download' ? [data.done, data.total] : fetched;
   if (now && data?.type !== 'step') {
-    guide('busy', say('はじめてなので、道具を取りよせています', 'はじめてなので、コンパイラーを読み込んでいます'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。次からは待ちません。`);
+    guide('busy', say('はじめてなので、道具を取りよせています', 'コンパイラーを読み込んでいます'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。${say('次からは待ちません。', '読み込みは初回だけです。')}`);
     progress(...now);
-  } else if (data?.label === 'library') { guide('busy', 'ライブラリを準備しています', data.detail || 'はじめて使うものは、少しかかります。'); progress(0, null); }
+  } else if (data?.label === 'library') { guide('busy', 'ライブラリを準備しています', data.detail || say('はじめて使うものは、少しかかります。', '初回は、コンパイルに時間がかかります。')); progress(0, null); }
   else { guide('busy', say('ボード用に変換しています', 'コンパイルしています')); progress(0, null); }
 }
 
@@ -706,7 +706,7 @@ async function run() {
       text: 'ボードが選ばれませんでした',
       detail: '一覧に「MCU-LINK…」が出ないときは、基板に「MCU-Link」とある端子に挿しているか、充電だけのケーブルでないかを確かめてください。',
     } : { // What the page itself says is in Japanese; the rest is for the output
-      text: say('動かせませんでした', '書き込めませんでした'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [['ボードを選び直す', chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` };
+      text: say('動かせませんでした', '書き込めませんでした'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [[say('ボードを選び直す', 'ボードの選択'), chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` };
     if (failed.log) report = { result: report?.result ?? null, more: failed.log };
   } finally {
     setRunning(false);
@@ -717,7 +717,7 @@ async function run() {
 
 /** @param {() => void} again what to do once a setting has been changed */
 function cannotBuild(result, again) {
-  if (result.step === 'prepare') { failed = { text: 'ライブラリを準備できませんでした', detail: result.says, ways: [['ライブラリを見る', () => libraries.open()]] }; return; }
+  if (result.step === 'prepare') { failed = { text: 'ライブラリを準備できませんでした', detail: result.says, ways: [[say('ライブラリを見る', 'ライブラリの管理'), () => libraries.open()]] }; return; }
   if (result.step === 'crash') {
     const says = /^Error: (.*[ぁ-んァ-ヶ].*)$/m.exec(result.log)?.[1]; // what the page itself says is in Japanese
     failed = { text: say('道具を準備できませんでした', 'コンパイラーを読み込めませんでした'), detail: says ?? 'インターネットにつながっているか確かめて、もう一度押してください。', log: result.log };
@@ -729,12 +729,12 @@ function cannotBuild(result, again) {
   const look = () => { showFile(wrong.file); editors[wrong.file].select(wrong.place[1], wrong.place[1]); editors[wrong.file].reveal(...wrong.place); };
   failed = {
     text: wrong.file ? `${wrong.file === mainFile() ? '' : `${wrong.file}の`}${wrong.line}行目に、${say('直す所', 'エラー')}があります` : say('このままでは動かせません', 'ビルドできません'),
-    detail: wrong.says || 'くわしい出力を見てください。',
+    detail: wrong.says || say('くわしい出力を見てください。', '出力を確認してください。'),
     ways: [
       ...(wrong.mend ? [[wrong.mend.label, () => mendNow(wrong)]] : []),
-      ...(wrong.header ? [[FIND_LIBRARY, () => libraries.open(wrong.header)]] : []),
+      ...(wrong.header ? [[findLibrary(), () => libraries.open(wrong.header)]] : []),
       ...(wrong.setting ? [[wrong.setting[2], () => { setOption(...wrong.setting); again(); }]] : []),
-      ...(wrong.file ? [['そこを見る', look]] : []),
+      ...(wrong.file ? [[say('そこを見る', 'その行へ移動'), look]] : []),
     ],
     log: wrong.known ? null : result.log,
   };
@@ -898,17 +898,19 @@ function showTalk() {
   const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
   $('graph').hidden = numbers < 3 && !graph;
-  $('graph').textContent = graph ? '文字だけ' : 'グラフで見る';
+  $('graph').textContent = graph ? say('文字だけ', 'グラフを隠す') : say('グラフで見る', 'グラフを表示');
   $('graph').dataset.icon = graph ? 'text' : 'graph';
+  $('plot-pause').textContent = plotter.paused ? say('続ける', '再開') : say('止める', '一時停止');
+  $('plot-pause').dataset.icon = plotter.paused ? 'resume' : 'pause';
   $('listen').hidden = !canListen;
   $('port').hidden = !view.serial || canListen; // one of the two is enough
   $('talk-note').hidden = text && !canListen;
-  $('talk-note').firstElementChild.textContent = inWords(listening !== null ? '待っています…'
-    : !('serial' in navigator) ? 'このブラウザーでは受け取れません。'
-      : resting ? '受け取りをやめています。'
-        : wanted ? 'ケーブルが抜けたようです。つなぎ直すと、また届きます。'
-          : ran && !portKnown ? 'ボードが文字を送っています。はじめてのときだけ、もう一度「MCU-LINK…」を選びます。次からは自動で届きます。'
-            : 'プログラムがSerial.printで送った文字が、ここに出ます。');
+  $('talk-note').firstElementChild.textContent = inWords(listening !== null ? say('待っています…', '受信を待っています…')
+    : !('serial' in navigator) ? say('このブラウザーでは受け取れません。', 'このブラウザーでは受信できません。')
+      : resting ? say('受け取りをやめています。', '受信を止めています。')
+        : wanted ? say('ケーブルが抜けたようです。つなぎ直すと、また届きます。', 'ボードとの接続が切れました。接続し直すと、受信を再開します。')
+          : ran && !portKnown ? say('ボードが文字を送っています。はじめてのときだけ、もう一度「MCU-LINK…」を選びます。次からは自動で届きます。', '初回だけ、シリアルポートとして「MCU-LINK…」を選択します。次回からは、自動で受信します。')
+            : say('プログラムがSerial.printで送った文字が、ここに出ます。', 'Serial.printの出力が、ここに表示されます。'));
   $('send').hidden = !(listening !== null ? view.serial || hears() : view.serial && !view.inside);
   $('monitor').hidden = !text && !(view.inside && !$('send').hidden);
   for (const e of $('send').elements) e.disabled = listening === null;
@@ -916,7 +918,7 @@ function showTalk() {
   const garbled = strange > 20 || (listening !== null && chosenSpeed() !== null);
   if (garbled && $('garbled').hidden) showSpeeds();
   $('garbled').hidden = !garbled || (view.serial && strange <= 20);
-  $('garbled').firstElementChild.textContent = strange > 20 ? '文字が化けています。送る速さが違うのかもしれません。' : '受け取る速さを、手で選んでいます。';
+  $('garbled').firstElementChild.textContent = strange > 20 ? say('文字が化けています。送る速さが違うのかもしれません。', '文字化けしています。通信速度が違う可能性があります。') : say('受け取る速さを、手で選んでいます。', '通信速度を手動で指定しています。');
 }
 
 async function lookForPort() {
@@ -947,7 +949,7 @@ async function listenNow() {
     await listen();
     plotter.begin();
   } catch (error) {
-    if (!cancelled(error)) note(`文字を受け取れません。ほかのアプリがボードを使っていないか確かめてください（${error.message}）`, 20);
+    if (!cancelled(error)) note(`${say('文字を受け取れません。ほかのアプリがボードを使っていないか', '受信できません。ほかのアプリがポートを使っていないか')}確かめてください（${error.message}）`, 20);
   }
   showTalk();
 }
@@ -974,8 +976,7 @@ $('graph').onclick = () => { graphWanted = $('plot').hidden; showTalk(); };
 $('plot-points').onchange = () => { plotter.shown = Number($('plot-points').value); };
 $('plot-pause').onclick = () => {
   plotter.paused = !plotter.paused;
-  $('plot-pause').textContent = plotter.paused ? '続ける' : '止める';
-  $('plot-pause').dataset.icon = plotter.paused ? 'resume' : 'pause';
+  showTalk();
 };
 $('send').onsubmit = async (event) => {
   event.preventDefault();
@@ -987,7 +988,7 @@ $('send').onsubmit = async (event) => {
     showTalk();
     toEnd();
   }
-  await monitor.send(`${line}${view.serial ? $('ending').value : '\n'}`).catch((error) => note(`送れませんでした（${error.message}）`, 20));
+  await monitor.send(`${line}${view.serial ? $('ending').value : '\n'}`).catch((error) => note(`${say('送れませんでした', '送信できませんでした')}（${error.message}）`, 20));
 };
 // In the monitor itself: a click anywhere, or just typing, goes to its last line
 $('monitor').onclick = () => { if (view.inside && getSelection().isCollapsed) $('input').focus({ preventScroll: true }); };
@@ -1034,15 +1035,15 @@ async function showShelf() {
   $('mine').querySelector('.cards').replaceChildren(...mine.map((p) => {
     const one = card(p.files, p.title, p.id === program.id ? '開いています' : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
     if (p.id === program.id) return one;
-    const remove = button('消す', () => {
+    const remove = button(say('消す', '削除'), () => {
       programs.remove(p.id);
       const gone = document.createElement('div');
       gone.className = 'card gone';
-      gone.append(`「${p.title}」を消しました`, button('元に戻す', () => { programs.restore(p); gone.replaceWith(one); }));
+      gone.append(`「${p.title}」を${say('消し', '削除し')}ました`, button('元に戻す', () => { programs.restore(p); gone.replaceWith(one); }));
       one.replaceWith(gone);
     });
     remove.className = 'remove';
-    remove.setAttribute('aria-label', `「${p.title}」を消す`);
+    remove.setAttribute('aria-label', `「${p.title}」を${say('消す', '削除')}`);
     one.append(remove);
     return one;
   }));
@@ -1082,7 +1083,7 @@ $('bar-examples').onclick = $('menu-examples').onclick = () => { $('menu').hideP
 
 // ---- libraries, and what hardly anybody needs
 
-const FIND_LIBRARY = LIBRARY_LIST ? 'ライブラリをさがす' : 'ライブラリを足す';
+const findLibrary = () => (LIBRARY_LIST ? say('ライブラリをさがす', 'ライブラリを検索') : say('ライブラリを足す', 'ライブラリを追加'));
 const libraries = new LibraryDialog({
   current: () => program.libraries,
   change: (added) => change({ libraries: added }),
@@ -1113,7 +1114,7 @@ $('open-view').onclick = () => { $('menu').hidePopover(); openView(); };
 $('open-settings').onclick = $('made-with').onclick = () => { $('menu').hidePopover(); showSpeeds(); settings.open(); };
 $('menu').onbeforetoggle = () => {
   const names = program.libraries.filter((l) => !l.dependency).map((l) => l.name);
-  $('add-library').querySelector('small').textContent = names.length ? `${names[0]}${names.length > 1 ? `ほか${names.length - 1}` : ''}` : 'センサーや画面など';
+  $('add-library').querySelector('small').textContent = names.length ? `${names[0]}${names.length > 1 ? `ほか${names.length - 1}` : ''}` : say('センサーや画面など', '');
   $('open-settings').querySelector('small').textContent = unusual(program);
   $('open-view').querySelector('small').textContent = modeTitle();
 };
@@ -1141,7 +1142,7 @@ $('save').onclick = $('bar-save').onclick = async () => {
   let saving = program;
   if (!saving.folder) {
     const name = NAME.test(program.title) ? program.title : await askName({
-      title: say('パソコンに保存', 'フォルダーに保存'), label: '作るフォルダーの名前', does: '置き場所を選ぶ', hint: `使える文字: ${LETTERS}`, name: program.name, wrong: wrongName,
+      title: say('パソコンに保存', 'フォルダーに保存'), label: say('作るフォルダーの名前', 'フォルダー名'), does: say('置き場所を選ぶ', '保存先を選ぶ'), hint: `使える文字: ${LETTERS}`, name: program.name, wrong: wrongName,
     });
     if (!name) return;
     if (name !== program.name) { saving = renamed(program, name); openProgram(saving); saving = program; }
@@ -1180,8 +1181,8 @@ $('share').onclick = async () => {
     const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const left = program.libraries.filter((l) => l.dir).map((l) => l.name);
     note([
-      `リンクをコピーしました。${here ? 'いまの画面はこのパソコンの中だけのものなので、ほかの人は開けません。' : '開いた人は、このプログラムの写しを使えます。'}`,
-      left.length ? `.zipから足したライブラリ（${left.join('、')}）は入っていません。` : '',
+      `リンクをコピーしました。${here ? 'いまの画面はこのパソコンの中だけのものなので、ほかの人は開けません。' : say('開いた人は、このプログラムの写しを使えます。', '開くと、このスケッチのコピーが作られます。')}`,
+      left.length ? `.zipから${say('足した', '追加した')}ライブラリ（${left.join('、')}）は入っていません。` : '',
       link.length > 8000 ? '長いので、送り方によっては途中で切れます。' : '',
     ].join(''), 12);
   } catch (error) {
