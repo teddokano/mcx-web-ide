@@ -6,7 +6,7 @@
 3rd-partyのライブラリ: [LIBRARIES.md](LIBRARIES.md)。
 公開の準備: [PUBLISHING.md](PUBLISHING.md)。
 はじめての人のための画面（いまの`web/index.html`。12月31日に本番の画面にした）: [BEGINNER_UI.md](BEGINNER_UI.md)。
-画面の種類の切り替え（はじめての人向け、経験者向け、カスタム）: [VIEWS.md](VIEWS.md)。
+画面の種類の切り替え（はじめての人向け、経験者向け、カスタム）と、フォントと文字の大きさ: [VIEWS.md](VIEWS.md)。
 
 ## ユーザーが決めたこと
 - 目標: Arduino IDEと同等の「編集・ビルド・書き込み」を、ローカルへのインストールなしで行う

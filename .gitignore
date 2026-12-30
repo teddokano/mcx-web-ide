@@ -4,6 +4,8 @@
 /web/sdk/
 # Made by tools/make_probe.py
 /web/probe/
+# Made by tools/make_format.py
+/web/format/
 /build/
 .DS_Store
 __pycache__/

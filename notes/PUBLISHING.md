@@ -4,12 +4,12 @@
 
 ## 作り方と試し方
 
-1. 部品をそろえる（[BROWSER_BUILD.md](BROWSER_BUILD.md)、[CORE_VERSIONS.md](CORE_VERSIONS.md)、`tools/make_probe.py`）
-2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（70ファイル、41.9MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
+1. 部品をそろえる（[BROWSER_BUILD.md](BROWSER_BUILD.md)、[CORE_VERSIONS.md](CORE_VERSIONS.md)、`tools/make_probe.py`、`tools/make_format.py`）
+2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（75ファイル、43.1MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
 3. `python3 tools/serve.py 8154 build/site` … http://localhost:8154/mcx-web-ide/ で、公開先と同じ下の階層に置いた形を試す
 
 - `index.html`以外は、中身から作った名前のフォルダー（`v/…/`）に入る。更新の途中で、古いファイルと新しいファイルが混ざらない
-- コンパイラーは`.gz`で置き、ページの中で展開する。置き場所の圧縮の設定に左右されない。最初のビルドで22.5MBを読み込む
+- コンパイラーは`.gz`で置き、ページの中で展開する。置き場所の圧縮の設定に左右されない。最初のビルドで22.5MBを読み込む。整形の部品（1.1MB）は、初めて整形するときに読み込む
 - コンパイラーとコアの部品は、中身のハッシュを名前にしてブラウザー（Cache API）に残す。2回目からは読み込まない。サイトを更新しても、変わらない部品は取り直さない
 - 手元で開く`web/`は、これまでどおり圧縮も保存もしない（`web/config.js`の`ASSETS`が`null`）
 

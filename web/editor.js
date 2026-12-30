@@ -90,6 +90,35 @@ export class Editor {
   }
 
   /**
+   * The same text with other spaces and ends of lines. The cursor stays at its letter, and that at its height on
+   * the screen; the browser's undo takes all back at once
+   * @returns {boolean} whether anything was different
+   */
+  reshape(text) {
+    const old = this.value;
+    if (text === old) return false;
+    const at = this.#text.selectionEnd;
+    const lineOf = (s, to) => this.#gutter.children[s.slice(0, to).split('\n').length - 1].getBoundingClientRect().top;
+    const top = lineOf(old, at);
+    const most = Math.min(old.length, text.length);
+    let same = 0;
+    while (same < most && old[same] === text[same]) same++;
+    let after = 0;
+    while (after < most - same && old.at(-1 - after) === text.at(-1 - after)) after++;
+    this.replace(same, old.length - after, text.slice(same, text.length - after));
+
+    const before = old.slice(0, at);
+    let to = 0;
+    // Not the \ that joins two lines of a macro: it comes and goes too
+    for (let letters = before.replace(/\\\n|\s/g, '').length; letters; to++) if (/^(?!\\\n)\S/.test(text.slice(to, to + 2))) letters--;
+    if (/\S/.test(old[at] ?? '')) while (/\s/.test(text[to])) to++;
+    else for (let lines = /\s*$/.exec(before)[0].split('\n').length - 1; lines && text[to] === '\n'; lines--) to++;
+    this.#text.setSelectionRange(to, to);
+    this.element.scrollTop += lineOf(text, to) - top;
+    return true;
+  }
+
+  /**
    * Shows something about a place in the text, at the end of its line. They go when the text changes.
    * @param {{ start: number, end: number, element: HTMLElement }[]} notes the place gets a wavy line
    */

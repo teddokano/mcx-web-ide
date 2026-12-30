@@ -12,8 +12,9 @@ FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコン
 2. `python3 tools/make_sdk.py` … コア1.0.2をタグから取り出し、gccでビルドして`web/sdk/frdm_mcxa153/1.0.2.pack.gz`を作る。比較用のgccの結果は`build/ref/1.0.2/`。
    ほかの版は`--tag 1.0.1`のように指定する（[CORE_VERSIONS.md](CORE_VERSIONS.md)）
 3. `python3 tools/make_probe.py` … 書き込みの部品（`probe-web`）を取り、esbuildでJavaScriptに変換して`web/probe/`に置く
-4. `python3 tools/serve.py` … http://localhost:8153/ を開き、「ビルドだけ」を押す
-5. 比較: ブラウザーのコンソールで次を実行してから、`python3 tools/compare.py`（終了コード0なら合格）
+4. `python3 tools/make_format.py` … コードの整形の部品（clang-format）を取り、`web/format/`に置く（[EDITOR.md](EDITOR.md)の「自動整形」）
+5. `python3 tools/serve.py` … http://localhost:8153/ を開き、「ビルドだけ」を押す
+6. 比較: ブラウザーのコンソールで次を実行してから、`python3 tools/compare.py`（終了コード0なら合格）
 
 ```js
 const w = new Worker('/builder.js', { type: 'module' });
@@ -21,7 +22,7 @@ w.onmessage = async ({ data: r }) => { if (r.type === 'done') for (const [k, v] 
 w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('/examples/BlinkSerial/BlinkSerial.ino')).text() } });
 ```
 
-`web/toolchain/`・`web/sdk/`・`web/probe/`・`build/`はGitに入れない。`make_sdk.py`は、コアのリポジトリの作業ツリーとブランチ、普段のArduinoの環境を変えない
+`web/toolchain/`・`web/sdk/`・`web/probe/`・`web/format/`・`build/`はGitに入れない。`make_sdk.py`は、コアのリポジトリの作業ツリーとブランチ、普段のArduinoの環境を変えない
 （`git archive`と、使い捨てのデータフォルダーを使う）。
 
 ## しくみ

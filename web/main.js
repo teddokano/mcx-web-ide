@@ -10,6 +10,7 @@ import { characterAt, explain, repair } from './explain.js';
 import { NAME, SOURCE, openSketch, saveSketch } from './files.js';
 import { FindBar } from './find.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
+import { format } from './format.js';
 import { EMPTY, LESSONS, lessonFiles } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
@@ -18,7 +19,7 @@ import { coreOf, optionsOf, withCore, withLibraries, withOptions } from './proje
 import { SerialMonitor } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
 import { linkTo, sketchInLink } from './share.js';
-import { inWords, modeTitle, openView, say, setTalk, showsOrder, startView, view } from './view.js';
+import { TIDY, inWords, key, mac, modeTitle, openView, say, setTalk, showsOrder, startView, view } from './view.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -147,6 +148,25 @@ function showCursor() {
 
 const find = new FindBar($('find'), () => editors[shown]);
 $('search').onclick = $('bar-search').onclick = () => { $('menu').hidePopover(); find.show(); };
+
+/** Puts the file in sight in order */
+async function tidy() {
+  $('menu').hidePopover();
+  const editor = editors[shown];
+  const loading = setTimeout(() => note('整形の道具を読み込んでいます…', 60), 400);
+  try {
+    let code;
+    let text;
+    do text = await format(code = editor.value); while (code !== editor.value); // somebody has gone on in the meantime
+    if (editor !== editors[shown]) { note('ほかのファイルに移ったので、整形をやめました。'); return; }
+    note(editor.reshape(text) ? `形をととのえました。${mac ? '⌘Z' : 'Ctrl+Z'}で元に戻せます。` : 'もう、ととのっています。');
+  } catch (error) {
+    note(`整形できません（${error.message}）`, 20);
+  } finally {
+    clearTimeout(loading);
+  }
+}
+$('menu-tidy').onclick = $('bar-tidy').onclick = tidy;
 
 $('title').onchange = () => {
   const title = $('title').value.trim();
@@ -489,7 +509,8 @@ function showBoard() {
 
 function showAll() {
   showBoard();
-  $('bar-state').replaceChildren('FRDM-MCXA153 ', Object.assign(document.createElement('small'), { textContent: boardHere ? '接続中' : '未接続' }));
+  const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
+  $('bar-state').replaceChildren(words('span', 'FRDM-MCXA153'), ' ', words('small', boardHere ? '接続中' : '未接続'));
   $('bar-state').classList.toggle('connected', boardHere);
   const { core, options } = program;
   const [opt, eeprom] = Object.keys(MENUS).map((menu) => options[menu] ?? Object.keys(MENUS[menu].values)[0]);
@@ -673,7 +694,7 @@ function showSpeeds() {
   speedShown = speedInCode();
   for (const select of [$('baud'), $('speed'), $('talk-speed')]) {
     const all = [...new Set([...SPEEDS, now ?? SPEEDS[0]])].sort((a, b) => a - b);
-    select.replaceChildren(new Option(inWords(`プログラムに合わせる（${speedInCode()}）`), ''), ...all.map((n) => new Option(n, n)));
+    select.replaceChildren(new Option(select.id === 'talk-speed' ? `${speedInCode()}（自動）` : inWords(`プログラムに合わせる（${speedInCode()}）`), ''), ...all.map((n) => new Option(n, n)));
     select.value = now ?? '';
     select.onchange = async () => {
       chosen = select.value ? { speed: Number(select.value), instead: speedInCode() } : null;
@@ -686,6 +707,7 @@ function showSpeeds() {
     $(id).textContent = listening !== null ? say('受け取りをやめる', '受信を止める') : say('文字を受け取る', '受信する');
     $(id).disabled = !('serial' in navigator);
   }
+  $('port').dataset.icon = listening !== null ? 'unplug' : 'plug';
 }
 $('listening').onclick = $('port').onclick = async () => {
   if (listening === null) await listenNow();
@@ -700,8 +722,8 @@ $('listening').onclick = $('port').onclick = async () => {
 const monitor = new SerialMonitor({
   onText(text) {
     plotter.feed(text);
-    const box = $('monitor');
-    box.textContent = (box.textContent + stamped(text.replaceAll('\r', ''))).slice(-LIMIT);
+    put(stamped(text.replaceAll('\r', '')));
+    lately = (lately + text).slice(-400);
     const lines = (lineStart + text).split(/\r?\n/);
     lineStart = lines.pop().slice(-1000);
     for (const line of lines) if (line.trim()) numbers = parseLine(line) ? numbers + 1 : 0;
@@ -711,14 +733,35 @@ const monitor = new SerialMonitor({
   onClose() { listening = null; showSpeeds(); showTalk(); },
 });
 
+let kept = 0; // characters in the monitor
+let lately = ''; // the last ones from the board
+/** Adds to what is there, so that a selection in it stays; the oldest goes when there is too much */
+function put(text, sent = false) {
+  if (!text) return;
+  const box = $('heard');
+  if (sent) box.append(Object.assign(document.createElement('span'), { className: 'sent', textContent: text }));
+  else if (box.lastChild?.nodeType === Node.TEXT_NODE) box.lastChild.appendData(text);
+  else box.append(text);
+  kept += text.length;
+  while (kept > LIMIT) {
+    const first = box.firstChild;
+    const length = first.textContent.length;
+    const cut = first.nodeType === Node.TEXT_NODE ? Math.min(kept - LIMIT, length) : length;
+    if (cut === length) first.remove();
+    else first.deleteData(0, cut);
+    kept -= cut;
+  }
+}
+
+const time = () => (view.serial && $('stamp').checked ? new Date().toTimeString().slice(0, 8) + `.${String(Date.now() % 1000).padStart(3, '0')}  ` : '');
 let atStart = true; // whether the next character begins a line
 /** With the time at the start of each line, for those who want it */
 function stamped(text) {
-  const time = view.serial && $('stamp').checked ? new Date().toTimeString().slice(0, 8) + `.${String(Date.now() % 1000).padStart(3, '0')}  ` : '';
+  const now = time();
   return text.split('\n').map((piece, i) => {
     if (i) atStart = true;
     if (!piece) return '';
-    const start = atStart ? time : '';
+    const start = atStart ? now : '';
     atStart = false;
     return start + piece;
   }).join('\n');
@@ -733,7 +776,9 @@ new ResizeObserver(toEnd).observe($('monitor'));
 function clearTalk() {
   following = true;
   atStart = true;
-  $('monitor').textContent = '';
+  $('heard').replaceChildren();
+  kept = 0;
+  lately = '';
   lineStart = '';
   numbers = 0;
   plotter.clear();
@@ -743,34 +788,37 @@ function clearTalk() {
 
 function showTalk() {
   if (!program) return;
-  const text = $('monitor').textContent;
+  const text = kept > 0;
   const ran = onBoard?.id === program.id;
   const canListen = 'serial' in navigator && listening === null && boardHere && (ran || portKnown);
   // Before the first run there is nothing to see in it
-  const needed = Boolean(text) || listening !== null || (talks() && (ran || running || (canListen && ranBefore === program.id)));
+  const needed = text || listening !== null || (talks() && (ran || running || (canListen && ranBefore === program.id)));
   $('talk').hidden = !(view.talk ?? (view.monitor || needed));
   $('board-grip').hidden = $('talk').hidden || view.below || !view.board;
   $('talk-grip').hidden = $('talk').hidden;
   if (view.serial && speedShown !== speedInCode()) showSpeeds();
   $('bar-monitor').setAttribute('aria-pressed', !$('talk').hidden);
   $('talk').classList.toggle('live', listening !== null);
-  $('clear').hidden = !text;
+  $('clear').hidden = !text && !view.serial; // with more buttons beside it, it keeps its place
+  $('clear').disabled = !text;
   const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
   $('graph').hidden = numbers < 3 && !graph;
   $('graph').textContent = graph ? '文字だけ' : 'グラフで見る';
+  $('graph').dataset.icon = graph ? 'text' : 'graph';
   $('listen').hidden = !canListen;
   $('port').hidden = !view.serial || canListen; // one of the two is enough
-  $('talk-note').hidden = Boolean(text) && !canListen;
+  $('talk-note').hidden = text && !canListen;
   $('talk-note').firstElementChild.textContent = inWords(listening !== null ? '待っています…'
     : !('serial' in navigator) ? 'このブラウザーでは受け取れません。'
       : resting ? '受け取りをやめています。'
         : wanted ? 'ケーブルが抜けたようです。つなぎ直すと、また届きます。'
           : ran && !portKnown ? 'ボードが文字を送っています。はじめてのときだけ、もう一度「MCU-LINK…」を選びます。次からは自動で届きます。'
             : 'プログラムがSerial.printで送った文字が、ここに出ます。');
-  $('send').hidden = !(view.serial || (listening !== null && hears()));
+  $('send').hidden = !(listening !== null ? view.serial || hears() : view.serial && !view.inside);
+  $('monitor').hidden = !text && !(view.inside && !$('send').hidden);
   for (const e of $('send').elements) e.disabled = listening === null;
-  const strange = (text.slice(-400).match(/[\ufffd\0-\x08\x0e-\x1f]/g) ?? []).length;
+  const strange = (lately.match(/[\ufffd\0-\x08\x0e-\x1f]/g) ?? []).length;
   const garbled = strange > 20 || (listening !== null && chosenSpeed() !== null);
   if (garbled && $('garbled').hidden) showSpeeds();
   $('garbled').hidden = !garbled || (view.serial && strange <= 20);
@@ -833,12 +881,24 @@ $('plot-points').onchange = () => { plotter.shown = Number($('plot-points').valu
 $('plot-pause').onclick = () => {
   plotter.paused = !plotter.paused;
   $('plot-pause').textContent = plotter.paused ? '続ける' : '止める';
+  $('plot-pause').dataset.icon = plotter.paused ? 'resume' : 'pause';
 };
 $('send').onsubmit = async (event) => {
   event.preventDefault();
   if (listening === null) return;
-  await monitor.send(`${$('input').value}${view.serial ? $('ending').value : '\n'}`);
+  const line = $('input').value;
   $('input').value = '';
+  if (view.inside) { // it stays among the board's words, in another colour
+    put(time() + line || ' ', true);
+    showTalk();
+    toEnd();
+  }
+  await monitor.send(`${line}${view.serial ? $('ending').value : '\n'}`).catch((error) => note(`送れませんでした（${error.message}）`, 20));
+};
+// In the monitor itself: a click anywhere, or just typing, goes to its last line
+$('monitor').onclick = () => { if (view.inside && getSelection().isCollapsed) $('input').focus({ preventScroll: true }); };
+$('monitor').onkeydown = (e) => {
+  if (view.inside && e.target === $('monitor') && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) $('input').focus({ preventScroll: true });
 };
 
 // ---- the shelf: what somebody has made, and the examples
@@ -1056,10 +1116,17 @@ function takeDraft() {
 
 // ---- keys, and the sizes of the places
 
-const mac = /^Mac/.test(navigator.platform);
-for (const kbd of document.querySelectorAll('kbd[data-key]')) kbd.textContent = `${'shift' in kbd.dataset ? (mac ? '⇧' : 'Shift+') : ''}${mac ? '⌘' : 'Ctrl+'}${kbd.dataset.key}`;
+for (const kbd of document.querySelectorAll('kbd[data-key]')) {
+  kbd.textContent = 'alone' in kbd.dataset ? TIDY : key(kbd.dataset.key, 'shift' in kbd.dataset);
+}
 document.addEventListener('keydown', (e) => {
-  if (!(e.metaKey || e.ctrlKey) || e.altKey || document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.shiftKey && e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyF') { // on a Mac the key gives another letter
+    e.preventDefault();
+    if (!e.repeat) tidy();
+    return;
+  }
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
   const inCode = $('editor').contains(document.activeElement) || $('find').contains(document.activeElement);
   const does = (e.shiftKey ? { m: toggleTalk } : {
     Enter: run, u: run, s: () => $('save').click(), f: inCode ? () => find.show() : null, ...(view.keys ? { r: verify, o: showShelf } : {}),

@@ -33,7 +33,7 @@ for p in sorted(web.rglob('*')):
     if p.is_file() and name not in LEAVE and not p.name.startswith('.'):
         files[name] = p.read_bytes()
 versions = json.loads(files['sdk/frdm_mcxa153/versions.json'])
-missing = [n for n in ('toolchain/llvm.core.wasm', 'probe/wasm/index.js', 'sdk/licenses/COPYING3.txt', 'probe-licenses.txt',
+missing = [n for n in ('toolchain/llvm.core.wasm', 'probe/wasm/index.js', 'format/clang-format.wasm', 'sdk/licenses/COPYING3.txt', 'probe-licenses.txt',
                        *(f'sdk/frdm_mcxa153/{v}.pack.gz' for v in versions)) if n not in files]
 if missing:
     raise SystemExit(f'not there yet: {missing}. See notes/BROWSER_BUILD.md')
@@ -41,7 +41,7 @@ if missing:
 assets = {}
 for name in list(files):
     file = name
-    if name.startswith('toolchain/') and name.endswith('.wasm'):
+    if name.startswith(('toolchain/', 'format/')) and name.endswith('.wasm'):
         file += '.gz'
         files[file] = gzip.compress(files.pop(name), 9, mtime=0)
     elif not name.endswith('.pack.gz'):

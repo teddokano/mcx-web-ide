@@ -4,12 +4,15 @@
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
-const mac = /^Mac/.test(navigator.platform);
-const key = (k, shift = false) => `${shift ? (mac ? '⇧' : 'Shift+') : ''}${mac ? '⌘' : 'Ctrl+'}${k}`;
+export const mac = /^Mac/.test(navigator.platform);
+export const key = (k, shift = false) => `${shift ? (mac ? '⇧' : 'Shift+') : ''}${mac ? '⌘' : 'Ctrl+'}${k}`;
+
+/** The key that puts the code in order. The one others have for it, Ctrl/⌘ + T, is the browser's */
+export const TIDY = mac ? '⇧⌥F' : 'Shift+Alt+F';
 
 /** The buttons that can be at the top, in their order. The menu has all of them */
 const BUTTONS = {
-  verify: '検証', run: '書き込む（動かす）', state: 'ボードの状態', new: '新規', examples: '例', libraries: 'ライブラリ', save: '保存', search: '検索', monitor: 'シリアルモニター',
+  verify: '検証', run: '書き込む（動かす）', state: 'ボードの状態', new: '新規', examples: '例', libraries: 'ライブラリ', save: '保存', search: '検索', tidy: '整形', monitor: 'シリアルモニター',
 };
 
 const MODES = {
@@ -17,16 +20,16 @@ const MODES = {
     title: 'はじめての人向け',
     about: 'ボードの図と、次にすることの案内が出ます。',
     has: {
-      words: 'plain', below: false, size: 15, dense: false, board: true, meaning: true, tries: true, check: true,
-      tabs: false, line: false, output: false, monitor: false, serial: false, graph: true, keys: false, bar: [],
+      words: 'plain', icons: false, below: false, size: 15, dense: false, board: true, meaning: true, tries: true, check: true,
+      tabs: false, line: false, output: false, monitor: false, serial: false, inside: false, graph: true, keys: false, bar: [],
     },
   },
   experienced: {
     title: '経験者向け',
     about: 'Arduino IDEに慣れた人に。検証と書き込みのボタン、出力、シリアルモニターが並びます。',
     has: {
-      words: 'usual', below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
-      tabs: true, line: true, output: true, monitor: true, serial: true, graph: false, keys: true,
+      words: 'usual', icons: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
+      tabs: true, line: true, output: true, monitor: true, serial: true, inside: true, graph: false, keys: true,
       bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'monitor'],
     },
   },
@@ -37,8 +40,9 @@ const MODES = {
 const ITEMS = [
   ['置き場所と文字', [
     { name: 'below', label: '結果とシリアルモニターの場所', values: [[false, '右の列'], [true, 'コードの下']] },
+    { name: 'inside', label: 'ボードに送る文字を打つ所', values: [[false, '下の欄'], [true, '届いた文字のすぐ下']] },
     { name: 'words', label: '言葉', values: [['plain', 'やさしい言葉（動かす、お手本）'], ['usual', 'よく使われる言葉（書き込む、例）']] },
-    { name: 'size', label: 'コードの文字の大きさ', values: [12, 13, 14, 15, 16, 18, 20, 24].map((n) => [n, `${n}`]) },
+    { name: 'icons', label: 'ボタンをアイコンにする（名前は、カーソルを乗せると出る）' },
     { name: 'dense', label: 'コードの行の間をつめる' },
   ]],
   ['出すもの', [
@@ -56,9 +60,22 @@ const ITEMS = [
   ['キー', [{ name: 'keys', label: `${key('R')}で検証、${key('O')}で開く（ページの再読み込みには使えなくなる）` }]],
 ];
 
+/** Where the letters can be chosen, whichever the view: their names there, and the size at first */
+const LETTERS = {
+  code: { plain: 'コード', usual: 'コード', size: () => view.size },
+  log: { plain: '結果と案内', usual: '出力と案内', size: () => 12 },
+  serial: { plain: 'ボードからの文字', usual: 'シリアルモニター', size: () => 13 },
+};
+const LETTER_SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32];
+/** Fonts whose letters are all as wide: those that are there can be chosen */
+const FONTS = ['SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Cascadia Code', 'Cascadia Mono', 'Courier New', 'DejaVu Sans Mono', 'Liberation Mono',
+  'Ubuntu Mono', 'Noto Sans Mono', 'Source Code Pro', 'Fira Code', 'Fira Mono', 'JetBrains Mono', 'IBM Plex Mono', 'Roboto Mono', 'Hack', 'Inconsolata',
+  'Osaka-Mono', 'MS Gothic', 'BIZ UDGothic', 'UDEV Gothic', 'HackGen', 'PlemolJP', 'Cica', 'Ricty Diminished', 'Myrica M', 'Source Han Code JP',
+  'M PLUS 1 Code', 'Noto Sans Mono CJK JP'];
+
 /** What the page is to be like now: the names are those of MODES' `has` */
 export const view = {};
-let state = { mode: 'beginner', own: null, talk: null };
+let state = { mode: 'beginner', own: null, talk: null, letters: {} };
 
 /** Only what is known, and of the right kind */
 function sound(own) {
@@ -70,10 +87,25 @@ function sound(own) {
   return good;
 }
 
+/** { [where]: { font, size } }, without what is as at first */
+function soundLetters(letters) {
+  const good = {};
+  for (const where of Object.keys(LETTERS)) {
+    const { font, size } = letters?.[where] ?? {};
+    good[where] = { ...(font && typeof font === 'string' ? { font } : {}), ...(size >= 8 && size <= 40 ? { size: Number(size) } : {}) };
+  }
+  return good;
+}
+
 function read() {
   try {
-    const { mode, own, talk } = JSON.parse(localStorage.getItem(KEY)) ?? {};
-    state = { mode: mode in MODES ? mode : 'beginner', own: sound(own), talk: typeof talk === 'boolean' ? talk : null };
+    const { mode, own, talk, letters } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    state = { mode: mode in MODES ? mode : 'beginner', own: sound(own), talk: typeof talk === 'boolean' ? talk : null, letters: soundLetters(letters) };
+    const usual = state.own?.dense ? MODES.experienced.has.size : MODES.beginner.has.size;
+    if (state.own && ![14, 15].includes(state.own.size)) { // it used to be chosen there, for that view only
+      state.letters.code.size ??= state.own.size;
+      state.own.size = usual;
+    }
   } catch { /* damaged: as at first */ }
 }
 
@@ -104,6 +136,8 @@ function set(next) {
 /** Whether the serial monitor is there: true, false, or null for as the view has it */
 export const setTalk = (talk) => set({ talk });
 
+const quoted = (font) => `"${font.replace(/["\\\n]/g, '')}"`;
+
 /** Puts everything where the view has it */
 function arrange() {
   const { below, board, bar, line } = view;
@@ -118,20 +152,28 @@ function arrange() {
   $('dock').hidden = $('dock-grip').hidden = !below;
   if (below) $('dock').append($('guide'), $('talk-grip'), $('talk'));
   else $('desk').append($('guide'), $('board-grip'), $('talk'));
-  $(bar.length ? 'bar-search' : 'open').after($('title'));
+  $(bar.length ? 'bar-tidy' : 'open').after($('title'));
   $('line').hidden = !line;
   if (line) $('line').append($('note'));
   else $('title').after($('note'));
   $('meaning').hidden = !view.meaning;
   $('talk-tools').hidden = !view.serial;
   $('log-box').open = view.output;
+  $('talk').classList.toggle('inside', view.inside);
+  $(view.inside ? 'monitor' : 'talk').append($('send'));
+  $('input').placeholder = view.inside ? 'ボードに送る文字（Enterで送る）' : 'ボードに送る文字';
 
   const page = document.body;
   page.classList.toggle('alone', !desk);
   page.classList.toggle('below', below);
   page.classList.toggle('dense', view.dense);
   page.classList.toggle('output', view.output);
-  page.style.setProperty('--code-size', `${view.size}px`);
+  for (const [where, { size }] of Object.entries(LETTERS)) {
+    const its = state.letters[where] ?? {};
+    page.style.setProperty(`--${where}-size`, `${its.size ?? size()}px`);
+    if (its.font) page.style.setProperty(`--${where}-font`, quoted(its.font));
+    else page.style.removeProperty(`--${where}-font`);
+  }
 
   for (const e of document.querySelectorAll('[data-usual]')) {
     e.dataset.plain ??= e.textContent;
@@ -140,13 +182,46 @@ function arrange() {
   // For a beginner the menu stays short
   for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = state.mode === 'beginner';
   for (const e of document.querySelectorAll('kbd[data-if=keys]')) e.hidden = !view.keys;
-  $('run').title = key(say('Enter', 'U'));
-  $('bar-verify').title = view.keys ? key('R') : '';
-  $('bar-monitor').title = key('M', true);
+  page.classList.toggle('icons', view.icons);
+  if (view.icons) $('graph').after($('talk-tools')); // what comes and goes is first, so that nothing moves
+  else $('talk').firstElementChild.after($('talk-tools'));
+  const hints = {
+    run: key(say('Enter', 'U')), 'bar-verify': view.keys ? key('R') : '', open: view.keys ? key('O') : '', 'bar-save': key('S'), 'bar-search': key('F'), 'bar-tidy': TIDY,
+    'bar-monitor': key('M', true), 'bar-state': 'ボードを選び直す',
+  };
+  for (const [id, hint] of Object.entries(hints)) {
+    $(id).dataset.hint = hint;
+    $(id).title = view.icons ? '' : hint; // with the name, in showTip()
+  }
 }
 
 /** Whether there is the order of things to show to somebody who has never done it: 1, 2, 3 */
 export const showsOrder = () => view.board && !view.below && !view.bar.includes('run');
+
+// ---- the names of the icons, which come up at once: the browser's own take a second
+
+let tipTimer = null;
+function hideTip() {
+  clearTimeout(tipTimer);
+  $('tip').hidden = true;
+}
+function showTip(e) {
+  const of = e.target.closest?.('.icons :is([data-icon], header > #run)');
+  hideTip();
+  if (!of || (e.type === 'focusin' && !e.target.matches(':focus-visible'))) return;
+  tipTimer = setTimeout(() => {
+    const tip = $('tip');
+    tip.replaceChildren(of.textContent.trim(), ...(of.dataset.hint ? [Object.assign(document.createElement('small'), { textContent: of.dataset.hint })] : []));
+    tip.hidden = false;
+    const box = of.getBoundingClientRect();
+    const below = box.bottom + 6 + tip.offsetHeight < window.innerHeight;
+    tip.style.left = `${Math.max(4, Math.min(box.left + box.width / 2 - tip.offsetWidth / 2, document.documentElement.clientWidth - tip.offsetWidth - 4))}px`;
+    tip.style.top = `${below ? box.bottom + 6 : box.top - 6 - tip.offsetHeight}px`;
+  }, 200);
+}
+for (const type of ['mouseover', 'focusin']) document.addEventListener(type, showTip);
+for (const type of ['focusout', 'pointerdown', 'keydown', 'wheel']) document.addEventListener(type, hideTip, { passive: true });
+document.documentElement.addEventListener('mouseleave', hideTip);
 
 // ---- the dialog
 
@@ -175,7 +250,55 @@ function row({ name, label, values }) {
   return element('label', { className: 'choice' }, element('span', { textContent: label }), select);
 }
 
+const pen = document.createElement('canvas').getContext('2d');
+function width(font, text) {
+  pen.font = `40px ${font}`;
+  return pen.measureText(text).width;
+}
+/** Whether the computer has it: then it does not matter what comes after it */
+const has = (font) => width(`${quoted(font)}, monospace`, 'mmWWiill1') === width(`${quoted(font)}, serif`, 'mmWWiill1');
+const evenly = (font) => width(quoted(font), 'iiii') === width(quoted(font), 'WWWW');
+let fontsHere = null;
+
+function letterRow(where) {
+  const { plain, usual, size } = LETTERS[where];
+  const name = say(plain, usual);
+  const its = () => state.letters[where] ?? {};
+  const put = (change) => set({ letters: { ...state.letters, [where]: { ...its(), ...change } } });
+  const fonts = [...new Set([...fontsHere, ...(its().font ? [its().font] : [])])];
+  const about = element('small', { role: 'status' });
+  const font = element('select', { ariaLabel: `${name}のフォント` }, new Option('標準のフォント', ''), ...fonts.map((f) => new Option(f, f)), new Option('ほかのフォント…', '?'));
+  font.value = its().font ?? '';
+  const other = element('input', { ariaLabel: `${name}のフォントの名前`, placeholder: 'フォントの名前', hidden: true, spellcheck: false, autocomplete: 'off' });
+  font.onchange = () => {
+    other.hidden = font.value !== '?';
+    about.textContent = '';
+    if (other.hidden) put({ font: font.value || undefined });
+    else other.focus();
+  };
+  other.onchange = () => {
+    const wanted = other.value.trim();
+    if (!wanted) return;
+    if (!has(wanted)) { about.textContent = `「${wanted}」は、このパソコンに見つかりません。`; return; }
+    if (![...font.options].some((o) => o.value === wanted)) font.lastChild.before(new Option(wanted, wanted));
+    font.value = wanted;
+    other.hidden = true;
+    about.textContent = evenly(wanted) ? '' : '文字ごとに幅が違うフォントなので、桁はそろいません。';
+    put({ font: wanted });
+    font.focus();
+  };
+  const sizes = [...new Set([...LETTER_SIZES, ...(its().size ? [its().size] : [])])].sort((a, b) => a - b);
+  const large = element('select', { ariaLabel: `${name}の文字の大きさ`, onchange: () => put({ size: Number(large.value) || undefined }) },
+    new Option(`標準（${size()}）`, ''), ...sizes.map((n) => new Option(n, n)));
+  large.value = its().size ?? '';
+  const sample = element('div', { className: 'sample', textContent: 'int led = 13; // 点灯 0O 1lI', ariaHidden: 'true' });
+  sample.style.font = `var(--${where}-size)/1.5 var(--${where}-font, ui-monospace), Menlo, Consolas, monospace`;
+  return element('div', { className: 'letters' }, element('span', { textContent: name }), element('span', {}, font, other, large), sample, about);
+}
+
 function show() {
+  fontsHere ??= FONTS.filter(has);
+  $('letters').replaceChildren(element('h3', { textContent: '文字 ' }, element('small', { textContent: `どの画面でも同じ。ページ全体は${key('+')}と${key('−')}で変わります` })), ...Object.keys(LETTERS).map(letterRow));
   $('modes').replaceChildren(...Object.entries(MODES).map(([mode, { title, about }]) => element('label', { className: 'mode' },
     element('input', { type: 'radio', name: 'mode', checked: mode === state.mode, onchange: () => { choose(mode); $('modes').querySelector(':checked').focus(); } }),
     element('span', {}, element('strong', { textContent: title }), element('small', { textContent: about })))));
