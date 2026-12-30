@@ -464,7 +464,7 @@ function guide(kind, text, detail = '', ways = []) {
   if ($('guide-text').textContent !== inWords(text)) $('guide-text').textContent = inWords(text); // or a screen reader says it again
   $('guide-detail').textContent = inWords(detail);
   $('ways').replaceChildren(...ways.map(([label, does]) => button(inWords(label), does)));
-  $('progress').hidden = true;
+  $('progress').hidden = $('stages').hidden = true;
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
   $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: 'やってみよう' }), advice ?? '');
@@ -530,6 +530,7 @@ function output() {
 }
 
 function progress(done, total) {
+  $('stages').hidden = true;
   $('progress').hidden = false;
   if (total) Object.assign($('progress'), { max: total, value: Math.min(done, total) });
   else $('progress').removeAttribute('value');
@@ -575,13 +576,13 @@ function nextWays() {
 function showBoard() {
   const first = showsOrder() && !boardHere && !ranBefore && 'usb' in navigator;
   board.show({ files: program.files, first, plug: boardHere ? null : first ? 'ここにケーブルを挿す' : 'ここにつなぎます' });
+  const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
+  $('bar-state').replaceChildren(words('span', 'FRDM-MCXA153'), ' ', words('small', boardHere ? '接続中' : '未接続'));
+  $('bar-state').classList.toggle('connected', boardHere);
 }
 
 function showAll() {
   showBoard();
-  const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
-  $('bar-state').replaceChildren(words('span', 'FRDM-MCXA153'), ' ', words('small', boardHere ? '接続中' : '未接続'));
-  $('bar-state').classList.toggle('connected', boardHere);
   const { core, options } = program;
   const [opt, eeprom] = Object.keys(MENUS).map((menu) => options[menu] ?? Object.keys(MENUS[menu].values)[0]);
   $('made-with').textContent = `コア${core}・-${opt === 'os' ? 'Os' : 'O2'}・EEPROM${eeprom === 'off' ? 'なし' : 'あり'}`;
@@ -598,7 +599,37 @@ for (const event of ['connect', 'disconnect']) navigator.usb?.addEventListener(e
 
 // ---- running it on the board
 
-const PARTS = { Erase: [0, 0.2], Program: [0.2, 0.6], Verify: [0.8, 0.2] }; // of the bar: where each starts, and its share
+/** Of the writing, in their order: where each starts in the one bar, its share of it, and what it is called */
+const PARTS = {
+  Erase: { from: 0, share: 0.2, name: '消去', now: '消去しています' },
+  Program: { from: 0.2, share: 0.6, name: '書き込み', now: '書き込んでいます' },
+  Verify: { from: 0.8, share: 0.2, name: '照合', now: '照合しています' },
+};
+const UNPLUG = 'ケーブルを抜かないでください。';
+$('stages').append(...Object.values(PARTS).map(({ name }) => {
+  const item = document.createElement('li');
+  item.append(Object.assign(document.createElement('progress'), { max: 1, ariaLabel: name }), document.createElement('span'));
+  return item;
+}));
+let part = null; // the one that is going on
+
+/** One bar for a beginner; else one for each part, with how much of it is done */
+function showWriting(operation, done, total) {
+  const its = PARTS[operation];
+  if (!its || !total) return;
+  const share = Math.min(1, done / total);
+  if (view.words !== 'usual') { progress(its.from + its.share * share, 1); return; }
+  if (part !== operation) { part = operation; guide('busy', its.now, UNPLUG); }
+  $('progress').hidden = true;
+  $('stages').hidden = false;
+  const at = Object.keys(PARTS).indexOf(operation);
+  Object.values(PARTS).forEach(({ name }, i) => {
+    const item = $('stages').children[i];
+    item.className = i < at ? 'done' : i === at ? 'now' : '';
+    item.firstChild.value = i < at ? 1 : i === at ? share : 0;
+    item.lastChild.textContent = i < at ? `✓ ${name}` : i === at ? `${name} ${Math.floor(100 * share)}%` : name;
+  });
+}
 
 function showStep(data) {
   const mega = (n) => Math.round(n / 1e6);
@@ -658,7 +689,8 @@ async function run() {
     onStep = null;
     report = { result, more: '' };
     if (result.code !== 0) { cannotBuild(result, run); return; }
-    guide('busy', say('ボードに送っています', '書き込んでいます'), 'ケーブルを抜かないでください。');
+    part = null;
+    guide('busy', say('ボードに送っています', 'ボードにつないでいます'), UNPLUG);
     progress(0, null);
     await listenAhead();
     let first = true;
@@ -668,8 +700,7 @@ async function run() {
       serial,
       onProgress(operation, done, total) {
         if (first) { first = false; clearTalk(); } // the old program has stopped
-        const [from, share] = PARTS[operation] ?? [0, 0];
-        if (total && share) progress(from + share * Math.min(1, done / total), 1);
+        showWriting(operation, done, total);
       },
     });
     report.more = `書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒`;

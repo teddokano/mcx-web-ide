@@ -122,6 +122,9 @@ input, select { background: var(--paper); border-color: #8790a0; padding: .3rem 
 #guide[data-kind=bad] #guide-text { color: var(--bad); }
 #guide-detail { font-size: .92em; overflow-wrap: anywhere; }
 progress { accent-color: var(--accent); display: block; margin-top: .4rem; width: 100%; }
+#stages { display: grid; font-size: .92em; gap: 0 .5rem; grid-template-columns: 1fr 2fr 1fr; list-style: none; margin: 0; padding: 0; }
+#stages li { color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#stages .now { color: var(--ink); font-weight: 600; }
 #try { background: var(--hint); border-radius: 10px; font-size: .92em; margin-top: .6rem; padding: .5rem .8rem; }
 #try b { font-size: .85em; margin-right: .7em; }
 #ways { display: flex; flex-wrap: wrap; gap: .5rem; }
