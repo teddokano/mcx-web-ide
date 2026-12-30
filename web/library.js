@@ -1,0 +1,99 @@
+// A library as Arduino defines it: which of its files count, how they are laid out, and which
+// library a header is taken from when two have it.
+
+const TEXT = new TextDecoder();
+const ASIDE = /^(examples?|extras?|docs?|tests?|images?|\..*)$/i; // folders at the top that are no code
+const NOT_CODE = /\.(png|jpe?g|gif|bmp|svg|ico|pdf|zip|gz|docx?|xlsx?|mp[34]|wav|ttf|otf|stl|step|sch|brd|kicad_\w+|a|o|elf|hex|bin|exe)$/i;
+const SOURCE = /\.(c|cpp|cc|cxx|S)$/;
+const HEADER = /\.(h|hpp|hh|hxx)$/;
+const SKETCH_FILE = /\.(ino|h|hpp|cpp|c)$/;
+
+/** The folder it gets in the build and in a sketch's folder */
+export const folderOf = (name) => name.replace(/[^\w.-]+/g, '_').replace(/^\.+/, '_');
+
+const properties = (text) => Object.fromEntries(text.split(/\r?\n/)
+  .filter((line) => /^[^#=]+=/.test(line))
+  .map((line) => { const i = line.indexOf('='); return [line.slice(0, i).trim(), line.slice(i + 1).trim()]; }));
+
+const list = (value) => (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+
+/**
+ * @param {Map<string, Uint8Array>} entries the files of an archive or a folder
+ * @param {{ name: string, version: string }} [fallback] for a library without library.properties
+ */
+export function makeLibrary(entries, fallback = null) {
+  // An archive has it all in one folder; that is where library.properties, or failing that a header, is
+  const paths = [...entries.keys()].filter((p) => !p.startsWith('__MACOSX/'));
+  const shallow = (test) => paths.filter(test).sort((a, b) => a.split('/').length - b.split('/').length)[0];
+  const mark = shallow((p) => /(^|\/)library\.properties$/.test(p)) ?? shallow((p) => HEADER.test(p));
+  if (!mark) throw new Error('Arduinoのライブラリではありません（library.properties もヘッダーもありません）');
+  const base = mark.slice(0, mark.lastIndexOf('/') + 1).replace(/(^|\/)src\/$/, '$1');
+
+  const files = {};
+  const examples = {};
+  for (const path of paths) {
+    if (!path.startsWith(base)) continue;
+    const rel = path.slice(base.length);
+    const dirs = rel.split('/').slice(0, -1);
+    if (/^examples?$/i.test(dirs[0] ?? '')) {
+      const name = dirs.at(-1);
+      if (dirs.length > 1 && SKETCH_FILE.test(rel)) (examples[name] ??= {})[rel.split('/').at(-1)] = TEXT.decode(entries.get(path));
+    } else if (!(dirs.length && ASIDE.test(dirs[0])) && !NOT_CODE.test(rel)) files[rel] = entries.get(path);
+  }
+  for (const [name, sketch] of Object.entries(examples)) if (!(`${name}.ino` in sketch)) delete examples[name];
+
+  const info = files['library.properties'] ? properties(TEXT.decode(files['library.properties'])) : {};
+  const name = info.name || fallback?.name || base.split('/').at(-2) || mark.split('/').at(-1).replace(HEADER, '');
+  const recursive = 'library.properties' in files && Object.keys(files).some((f) => f.startsWith('src/'));
+  return {
+    name, version: info.version || fallback?.version || '0.0.0',
+    include: recursive ? 'src' : '',
+    sources: Object.keys(files).filter((f) => SOURCE.test(f)
+      && (recursive ? f.startsWith('src/') : !f.includes('/') || /^utility\/[^/]+$/.test(f))).sort(),
+    headers: Object.keys(files).filter((f) => HEADER.test(f))
+      .map((f) => (recursive ? f.replace(/^src\//, '') : f)).filter((f) => !f.includes('/')),
+    architectures: list(info.architectures).length ? list(info.architectures) : ['*'],
+    depends: list(info.depends).map((d) => d.replace(/\s*\(.*$/, '')),
+    archive: info.dot_a_linkage === 'true',
+    precompiled: !['', 'false', undefined].includes(info.precompiled),
+    files, examples,
+  };
+}
+
+/** How well a library fits a header: arduino-cli's rule. The higher one is taken */
+export function priority({ name, architectures, bundled }, header) {
+  const simple = (s) => s.toLowerCase().replaceAll('_', ' ');
+  const wanted = simple(header.replace(/\.[^.]*$/, ''));
+  const [real, folder] = [simple(name), simple(folderOf(name))];
+  let points = architectures.includes('mcx') ? 1010 : architectures.includes('*') ? 1000 : 0;
+  if (real === wanted && folder === wanted) points += 700;
+  else if (real === wanted || folder === wanted) points += 600;
+  else if (folder.startsWith(wanted)) points += 300;
+  else if (folder.endsWith(wanted)) points += 200;
+  else if (folder.includes(wanted)) points += 100;
+  return points + (bundled ? 2 : 3);
+}
+
+/** <0, 0, >0. 1.0 is 1.0.0, and 1.1.0-beta comes before 1.1.0 */
+export function compareVersions(a, b) {
+  const parts = (v) => {
+    const [, numbers, pre] = /^([\d.]*)(?:-([^+]*))?/.exec(v);
+    return { n: numbers.split('.').map(Number), pre: pre ?? '' };
+  };
+  const [x, y] = [parts(a), parts(b)];
+  for (let i = 0; i < 3; i++) if ((x.n[i] ?? 0) !== (y.n[i] ?? 0)) return (x.n[i] ?? 0) - (y.n[i] ?? 0);
+  if (!x.pre || !y.pre) return (x.pre ? 0 : 1) - (y.pre ? 0 : 1);
+  return x.pre.localeCompare(y.pre, 'en', { numeric: true });
+}
+
+/** Whether a version meets a dependency's condition, as in ">=1.2.0 && <2.0.0" */
+export function satisfies(version, condition) {
+  if (!condition) return true;
+  return condition.split('||').some((all) => all.split('&&').every((one) => {
+    const [, op, wanted] = /^[\s(]*(\^|~|[<>]=?|=)?\s*([^\s()]+)[\s)]*$/.exec(one) ?? [];
+    if (!wanted) throw new Error(`読めない条件です: ${condition}`);
+    const order = compareVersions(version, wanted);
+    const [major, minor] = [version, wanted].map((v) => v.split('.')).reduce((v, w) => [v[0] === w[0], v[0] === w[0] && v[1] === w[1]]);
+    return { '=': order === 0, '>=': order >= 0, '<=': order <= 0, '>': order > 0, '<': order < 0, '^': order >= 0 && major, '~': order >= 0 && minor }[op ?? '='];
+  }));
+}

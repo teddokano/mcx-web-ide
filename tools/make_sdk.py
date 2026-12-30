@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Make web/sdk/<board>.pack.gz: what a sketch is compiled against and linked with.
+"""Make web/sdk/<board>/<version>.pack.gz: what a sketch is compiled against and linked with.
 
 The board package is taken from a tag with `git archive`, so its working tree and branch are
 not touched. arduino-cli builds a sketch from it with gcc, in a data folder of its own (the
 installed boards are not touched either). From that build come the core as compiled by gcc,
-the exact compiler and linker arguments, and the reference .elf in build/ref/. The package's own
-libraries are compiled the same way, and its examples go into web/sdk/<board>.examples.json.gz.
+the exact compiler and linker arguments, and the reference .elf in build/ref/<version>/. The
+package's own libraries are compiled the same way, and its examples go into <version>.examples.json.gz.
+The versions made so far stay, and web/sdk/<board>/versions.json lists them for the page.
 
     tools/make_sdk.py [--core ../mcx-arduino-core] [--tag 1.0.2]
 """
@@ -23,6 +24,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
+SOURCES = ('.cpp', '.c')  # no library of the package has assembler
+HEADERS = ('.h', '.hpp', '.inc', '.tpp')
 ap = argparse.ArgumentParser()
 ap.add_argument('--core', type=Path, default=root.parent / 'mcx-arduino-core')
 ap.add_argument('--tag', default='1.0.2')
@@ -67,6 +70,7 @@ try:
     name = opt.sketch.name + '.ino'
     entries = json.loads((build / 'compile_commands.json').read_text())
     compile_args = next(e['arguments'] for e in entries if e['file'].endswith(name + '.cpp'))
+    c_args = next(e['arguments'] for e in entries if e['file'].endswith('.c'))
     gxx = Path(compile_args[0])
     gcc = gxx.parent.parent
     gccver = run([gxx, '-dumpfullversion']).stdout.strip()
@@ -104,6 +108,7 @@ try:
             cxxflags.append(a)
     clang = ['--target=thumbv8m.main-none-eabi', '-mfloat-abi=soft', '-mfpu=none', '-fshort-enums',
              '-U_GNU_SOURCE', '-Wno-builtin-macro-redefined',
+             '-Wno-c++11-narrowing',  # an error in clang, a warning in gcc
              '-resource-dir', '/clang', '-nostdlibinc', '-nostdinc++']
     # long, as in gcc: the mangled names depend on it
     for kind, base in (('INT', 'long int'), ('UINT', 'long unsigned int')):
@@ -124,8 +129,8 @@ try:
         if a in ('-plugin', '-o'):
             i += 2
             continue
-        if a.startswith(('-plugin', '--sysroot')) or a in ('-X', '-print-memory-usage'):
-            pass
+        if a.startswith(('-plugin', '--sysroot')) or a in ('-X', '-print-memory-usage', '--no-warn-rwx-segments'):
+            pass  # lld does not know the last, and has no such warning
         elif a.startswith('-L'):
             v = '-L' + virtual(a[2:])
             if multi in v and v not in ldflags:
@@ -147,29 +152,69 @@ try:
     # --- the package's libraries, each compiled as arduino-cli does: every source an object of its own
     suffix = opt.board.removeprefix('frdm_mcx').upper()  # A153
     folders = [d for d in sorted((plat / 'libraries').iterdir()) if d.name not in opt.skip_libraries]
-    base = [a for i, a in enumerate(compile_args) if '-o' not in (a, compile_args[i - 1])][:-1]
-    base += [f'-I{d / "src"}' for d in folders]
-    cxxflags += [f'-I/core/libraries/{d.name}/src' for d in folders]
+
+    def include_folder(lib):
+        return lib / 'src' if (lib / 'src').is_dir() else lib
+
+    def library_files(lib, suffixes):
+        """In src/ and below, or for a library without one, beside library.properties and in utility/"""
+        if (lib / 'src').is_dir():
+            found = (lib / 'src').rglob('*')
+        else:
+            found = [*lib.glob('*'), *lib.glob('utility/*')] if suffixes == SOURCES else \
+                [p for p in lib.rglob('*') if 'examples' not in p.relative_to(lib).parts]
+        return sorted(p for p in found if p.is_file() and p.suffix in suffixes)
+
+    properties = {}
+    for d in folders:
+        lines = (d / 'library.properties').read_text().splitlines()
+        properties[d.name] = dict(line.split('=', 1) for line in lines if '=' in line and not line.startswith('#'))
+        if properties[d.name].get('precompiled', 'false') != 'false':
+            raise SystemExit(f'{d.name}: a precompiled library is not handled')
+    # All the libraries' folders are searched at once, so none may hide another's header
+    seen = {}
+    for d in folders:
+        for p in library_files(d, HEADERS):
+            rel = p.relative_to(include_folder(d))
+            if rel in seen:
+                raise SystemExit(f'{rel} is in two libraries: {seen[rel]} and {d.name}')
+            seen[rel] = d.name
+
+    def base(args):
+        return [a for i, a in enumerate(args) if '-o' not in (a, args[i - 1])][:-1]
+
+    includes = [f'-I{include_folder(d)}' for d in folders]
+    cxxflags += [f'-I{virtual(include_folder(d))}' for d in folders]
 
     def compile_library_source(lib, src):
-        if src.suffix != '.cpp':
-            raise SystemExit(f'{src}: only C++ libraries are handled')
-        out = build / 'libraries' / lib.name / f'{src.relative_to(lib / "src")}.o'
+        out = build / 'libraries' / lib.name / f'{src.relative_to(include_folder(lib))}.o'
         out.parent.mkdir(parents=True, exist_ok=True)
-        run([*base, '-MMD', '-MF', out.with_suffix('.d'), '-o', out, src])
-        return lib.name, out, set(re.findall(r'/libraries/([^/]+)/src/', out.with_suffix('.d').read_text()))
+        run([*base(compile_args if src.suffix == '.cpp' else c_args), *includes,
+             '-MMD', '-MF', out.with_suffix('.d'), '-o', out, src])
+        return lib.name, out, set(re.findall(r'/libraries/([^/]+)/', out.with_suffix('.d').read_text()))
 
     libraries = {d.name: {'objects': [], 'depends': []} for d in folders}
-    jobs = [(d, p) for d in folders for p in sorted((d / 'src').rglob('*')) if p.suffix in ('.cpp', '.c', '.S')]
+    built = {d.name: [] for d in folders}
     with ThreadPoolExecutor(os.cpu_count() // 2) as pool:
+        jobs = [(d, p) for d in folders for p in library_files(d, SOURCES)]
         for lib, out, used in pool.map(lambda job: compile_library_source(*job), jobs):
+            built[lib].append(out)
+            libraries[lib]['depends'] = sorted({*libraries[lib]['depends'], *used} - {lib})
+    for lib, outs in built.items():
+        if outs and properties[lib].get('dot_a_linkage') == 'true':
+            archive = build / 'libraries' / lib / f'{lib}.a'
+            run([gcc / 'bin/arm-none-eabi-ar', 'rcs', archive, *outs])
+            outs = [archive]
+        for out in outs:
             v = f'/prebuilt/{out.relative_to(build)}'
             objects.append((out, v))
             libraries[lib]['objects'].append(v)
-            libraries[lib]['depends'] = sorted({*libraries[lib]['depends'], *used} - {lib})
 
     # --- files
     files = {}
+    # gcc's reference to it, in the vtable of each abstract class, is a weak one that may stay 0
+    files['prebuilt/provide.ld'] = b'PROVIDE(__cxa_pure_virtual = 0);\n'
+    ldflags.append('/prebuilt/provide.ld')
 
     def add(real, virt):
         files[virt.lstrip('/')] = real.read_bytes()
@@ -186,10 +231,13 @@ try:
     with ThreadPoolExecutor(os.cpu_count() // 2) as pool:
         for out, virt in pool.map(strip, objects):
             add(out, virt)
-    for d in ('cores/arduino', f'variants/{opt.board}/include', *(f'libraries/{n}/src' for n in libraries)):
+    for d in ('cores/arduino', f'variants/{opt.board}/include'):
         for p in sorted((plat / d).rglob('*')):
-            if p.is_file() and p.suffix in ('.h', '.hpp', '.inc', '.tpp'):
+            if p.is_file() and p.suffix in HEADERS:
                 add(p, virtual(p))
+    for d in folders:
+        for p in library_files(d, HEADERS):
+            add(p, virtual(p))
     add(plat / 'LICENSE', '/core/LICENSE')
     add(plat / 'THIRD_PARTY_NOTICES.md', '/core/THIRD_PARTY_NOTICES.md')
     ldscript = Path(next(link[i + 1] for i, a in enumerate(link) if a == '-T'))
@@ -224,9 +272,9 @@ try:
     # A length, a JSON header, then the files one after another
     header = json.dumps(head).encode()
     blob = struct.pack('<I', len(header)) + header + b''.join(files.values())
-    sdk = root / 'web/sdk'
+    sdk = root / 'web/sdk' / opt.board
     sdk.mkdir(parents=True, exist_ok=True)
-    out = sdk / f'{opt.board}.pack.gz'
+    out = sdk / f'{opt.tag}.pack.gz'
     out.write_bytes(gzip.compress(blob, 9, mtime=0))
     print(f'{out.relative_to(root)}: {len(files)} files, {len(blob)} bytes, {out.stat().st_size} gzipped')
     for prefix in ('prebuilt/', 'core/', 'gcc/arm-none-eabi/include/c++', 'gcc/arm-none-eabi/include', 'gcc/arm-none-eabi/lib',
@@ -253,13 +301,20 @@ try:
                 left_out.append(ino.stem)
             else:
                 examples.setdefault(group, {})[ino.stem] = sketch
-    out = sdk / f'{opt.board}.examples.json.gz'
-    out.write_bytes(gzip.compress(json.dumps(examples, ensure_ascii=False).encode(), 9, mtime=0))
+    out = sdk / f'{opt.tag}.examples.json.gz'
+    contents = {'libraries': list(libraries), 'examples': examples}
+    out.write_bytes(gzip.compress(json.dumps(contents, ensure_ascii=False).encode(), 9, mtime=0))
     print(f'{out.relative_to(root)}: {sum(map(len, examples.values()))} examples, {out.stat().st_size} gzipped')
     print(f'   left out (other boards, or other libraries): {len(left_out)}: {" ".join(left_out)}')
     print('libraries:', ', '.join(n + (f' (uses {" ".join(v["depends"])})' if v['depends'] else '') for n, v in libraries.items()))
 
-    ref = root / 'build/ref'
+    # Oldest first; 1.1.0-dev comes before 1.1.0
+    versions = [p.name.removesuffix('.pack.gz') for p in sdk.glob('*.pack.gz')]
+    versions.sort(key=lambda v: ([int(n) for n in v.split('-')[0].split('.')], '-' not in v, v))
+    (sdk / 'versions.json').write_text(json.dumps(versions) + '\n')
+    print('versions:', *versions)
+
+    ref = root / 'build/ref' / opt.tag
     ref.mkdir(parents=True, exist_ok=True)
     for p in (build / f'{name}.elf', build / f'{name}.bin', build / f'sketch/{name}.cpp',
               build / f'sketch/{name}.cpp.o'):

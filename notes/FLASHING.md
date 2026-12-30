@@ -34,7 +34,7 @@ https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjso
 
 ## まだのこと
 
-- Edge、Windows、Linux。ほかのボード。`mcxTicker`以外のライブラリの実機での動作
+- Edge、Windows、Linux。ほかのボード。`mcxTicker`（同梱）と`Waveshare_TFT_Touch`（追加）以外のライブラリの実機での動作
 
 ## 1画面にまとめたページ
 

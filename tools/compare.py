@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the browser's .elf (build/out/) with gcc's (build/ref/).
+"""Compare the browser's .elf (build/out/) with gcc's (build/ref/<core version>/).
 
 Sections, vector table (by symbol, since the addresses differ), the table that startup copies
 .data and clears .bss from, the CPU attributes, and the .bin the page makes against objcopy's.
@@ -13,6 +13,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
+ap.add_argument('--core', default='1.0.2')
 ap.add_argument('--name', default='BlinkSerial')
 ap.add_argument('--gcc', type=Path,
                 default=Path.home() / 'Library/Arduino15/packages/nxp/tools/arm-none-eabi-gcc/14.2.1-1.1')
@@ -44,7 +45,7 @@ def load(elf):
     return e
 
 
-gcc = load(root / f'build/ref/{opt.name}.ino.elf')
+gcc = load(root / f'build/ref/{opt.core}/{opt.name}.ino.elf')
 web = load(root / f'build/out/{opt.name}.ino.elf')
 bad = 0
 

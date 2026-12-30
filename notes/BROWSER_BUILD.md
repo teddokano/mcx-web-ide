@@ -7,8 +7,10 @@ FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコン
 要るもの: `python3`、`curl`、`git`、`arduino-cli`、Boards Managerで入れたツール（`arm-none-eabi-gcc` 14.2.1-1.1）、隣の`mcx-arduino-core`。
 `brotli`があれば使う（無ければgzip）。Node.jsは要らない。
 
-1. `python3 tools/fetch_toolchain.py` … npmからclangのwasm版を取り、ハッシュを確かめて`web/toolchain/`に置く
-2. `python3 tools/make_sdk.py` … コア1.0.2をタグから取り出し、gccでビルドして`web/sdk/frdm_mcxa153.pack.gz`を作る。比較用のgccの結果は`build/ref/`
+1. `python3 tools/fetch_toolchain.py` … npmからclangのwasm版を取り、ハッシュを確かめて`web/toolchain/`に置く。
+   `bundle.js`の書き込みの部分だけは、速いものに置き換える（下の「分かったこと」）
+2. `python3 tools/make_sdk.py` … コア1.0.2をタグから取り出し、gccでビルドして`web/sdk/frdm_mcxa153/1.0.2.pack.gz`を作る。比較用のgccの結果は`build/ref/1.0.2/`。
+   ほかの版は`--tag 1.0.1`のように指定する（[CORE_VERSIONS.md](CORE_VERSIONS.md)）
 3. `python3 tools/make_probe.py` … 書き込みの部品（`probe-web`）を取り、esbuildでJavaScriptに変換して`web/probe/`に置く
 4. `python3 tools/serve.py` … http://localhost:8153/ を開き、「ビルド」を押す
 5. 比較: ブラウザーのコンソールで次を実行してから、`python3 tools/compare.py`（終了コード0なら合格）
@@ -16,7 +18,7 @@ FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコン
 ```js
 const w = new Worker('/builder.js', { type: 'module' });
 w.onmessage = async ({ data: r }) => { if (r.type === 'done') for (const [k, v] of Object.entries(r.files)) await fetch('/out/' + k, { method: 'PUT', body: v }); };
-w.postMessage({ board: 'frdm_mcxa153', name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('/examples/BlinkSerial/BlinkSerial.ino')).text() } });
+w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('/examples/BlinkSerial/BlinkSerial.ino')).text() } });
 ```
 
 `web/toolchain/`・`web/sdk/`・`web/probe/`・`build/`はGitに入れない。`make_sdk.py`は、コアのリポジトリの作業ツリーとブランチ、普段のArduinoの環境を変えない
@@ -31,7 +33,7 @@ w.postMessage({ board: 'frdm_mcxa153', name: 'BlinkSerial', files: { 'BlinkSeria
 - 同梱ライブラリ（`EEPROM` `MsTimer2` `Servo` `TimerOne` `WDT` `mcxPinState` `mcxRCServo` `mcxTicker`）も、先にgccでコンパイルして
   詰め合わせに入れる。スケッチが読んだヘッダーをclangに書き出させ（`-MD`）、使ったライブラリだけをリンクする。
   `MCXEthernet`はN947用なので入れていない（`--skip-libraries`）
-- 例は`frdm_mcxa153.examples.json.gz`に入る（106本、143KB）。名前が別ボード用のものと、詰め合わせに無いヘッダーを使うものは除く
+- 例は`<版>.examples.json.gz`に入る（106本、143KB）。名前が別ボード用のものと、詰め合わせに無いヘッダーを使うものは除く
 - パッケージ付属のライブラリ（micro:bitのCortex-M4用、35MB）は読み込まない
 
 ## 確かめたこと
@@ -64,7 +66,7 @@ w.postMessage({ board: 'frdm_mcxa153', name: 'BlinkSerial', files: { 'BlinkSeria
 
 ## まだのこと
 
-- 同梱でないライブラリ（`P3T1755`、`Ethernet`など）を足すこと。スケッチの中の`src/`フォルダー
+- スケッチの中の`src/`フォルダー
 - Edge、Windows、遅い回線や非力なPCでの動作と時間。使うメモリーの量
 - 最適化（-Os）とEEPROMなしのメニュー。いまは既定（-O2、EEPROMあり）だけ
 - `.ino`の変換の制限: `#if`で外れた側の関数にも宣言を出す。引数の既定値がある関数とテンプレートには宣言を出さない
@@ -75,4 +77,8 @@ w.postMessage({ board: 'frdm_mcxa153', name: 'BlinkSerial', files: { 'BlinkSeria
 - `-specs=nano.specs`のgccは`include/newlib-nano`を最初に読む。`clang_trial/clang_wrapper.py`にはこれが無い。今回は入れた
 - `__UINT32_TYPE__`などは、`-U`してから`-D`しないと警告が4つ出る
 - このパッケージの`objcopy`は、出力ファイルを書けない（`Function not implemented`）
+- このパッケージの`bundle.js`は、書き込むたびに出力全体をコピーし直すので、大きい出力ほど急に遅くなる。
+  U8g2のフォント（出力14MB）で58秒。置き換えたあとは、U8g2全体（134ファイル）で9秒
+- gccは`__cxa_pure_virtual`への参照を弱いシンボルで出すが、clangは普通のシンボルで出す。`provide.ld`で0を与えて同じにした
+- 波かっこの中で値が狭まる変換は、gccでは警告、clangではエラー。`-Wno-c++11-narrowing`で通す
 - alpha.2・alpha.3も出ている（未確認）

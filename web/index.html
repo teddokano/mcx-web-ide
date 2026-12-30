@@ -11,6 +11,8 @@
 <p>FRDM-MCXA153用。ビルドも書き込みも、このブラウザーの中で行います。</p>
 <div class="row">
   <label>スケッチ <input id="name" size="24" spellcheck="false" autocomplete="off"></label>
+  <label>コア <select id="core"></select></label>
+  <span id="newer" class="quiet"></span>
   <span id="saved" class="quiet"></span>
 </div>
 <div class="row">
@@ -18,6 +20,11 @@
   <label>例 <select id="examples"><option value="">選んでください</option></select></label>
   <button id="open">フォルダーを開く</button>
   <button id="save">フォルダーに保存</button>
+</div>
+<div class="row" id="libraries">
+  <span>ライブラリ</span>
+  <span id="library-list" class="row"></span>
+  <button id="add-library">ライブラリを追加</button>
 </div>
 <div class="row" id="tabs" role="tablist" aria-label="ファイル"></div>
 <div id="editor"></div>
@@ -41,6 +48,18 @@
   <input id="input" aria-label="送る文字" autocomplete="off">
   <button>送信</button>
 </form>
+<dialog id="library-dialog" aria-labelledby="library-title">
+  <h2 id="library-title">ライブラリを追加</h2>
+  <div class="row">
+    <input id="library-query" type="search" placeholder="名前、センサーの型番、ヘッダー名（DHT.h など）" aria-label="ライブラリを探す" autocomplete="off" spellcheck="false">
+  </div>
+  <p id="library-status" class="quiet" role="status"></p>
+  <ul id="library-results"></ul>
+  <div class="row">
+    <label>zipから追加 <input id="library-zip" type="file" accept=".zip,application/zip"></label>
+    <button id="library-close">閉じる</button>
+  </div>
+</dialog>
 <script type="module" src="./main.js"></script>
 </body>
 </html>
