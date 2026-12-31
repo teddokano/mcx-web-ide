@@ -2,7 +2,7 @@
 // somebody has put it together. It is the same page each time: only what is shown, where, and in which
 // words differs. notes/VIEWS.md says why
 
-import { hint, key, onWindowChange } from './keys.js';
+import { hint, key, onWindowChange, walk } from './keys.js';
 import { LANGUAGES, chooseLanguage, language, say, speakUsual } from './lang.js';
 import { askName } from './ask.js';
 import { linkToTheme, onlyHere, themeInLink } from './share.js';
@@ -54,6 +54,8 @@ const FONTS = ['SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Cascadia Code', 'Casca
 /** What the page is to be like now: the names are those of MODES' `has` */
 export const view = {};
 let state = { mode: 'beginner', own: null, talk: null, folded: false, verbose: false, letters: {} };
+/** Whether nobody has used the page here yet: it asks which view to begin with. Until there is an answer, a reload asks again */
+let fresh = false;
 
 /** Only what is known, and of the right kind */
 function sound(own) {
@@ -77,7 +79,10 @@ function soundLetters(letters) {
 
 function read() {
   try {
-    const { mode, own, talk, folded, verbose, letters } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    const kept = JSON.parse(localStorage.getItem(KEY));
+    fresh = kept ? kept.fresh === true : !localStorage.getItem('mcx-web-ide.programs') && !localStorage.getItem('sketch');
+    if (fresh && !kept) localStorage.setItem(KEY, JSON.stringify({ fresh })); // the page keeps a program soon
+    const { mode, own, talk, folded, verbose, letters } = kept ?? {};
     state = { mode: mode in MODES ? mode : 'beginner', own: sound(own), talk: typeof talk === 'boolean' ? talk : null, folded: folded === true, verbose: verbose === true, letters: soundLetters(letters) };
     const usual = state.own?.dense ? MODES.experienced.has.size : MODES.beginner.has.size;
     if (state.own && ![14, 15].includes(state.own.size)) { // it used to be chosen there, for that view only
@@ -157,12 +162,10 @@ function arrange() {
   $('rail-toggle').setAttribute('aria-expanded', railed);
   (railed ? $('rail') : $('bar-verify').parentElement).prepend($('rail-toggle')); // the same place on the screen
   $(rail ? 'bar-state' : bar.length ? 'bar-ai' : 'open').after($('title'));
-  $('line').hidden = !line;
+  $('cursor').hidden = $('made-with').hidden = !line; // the rest of that line is always there
   if (line) $('line').append($('note'));
   else $('title').after($('note'));
-  $('meaning').hidden = !view.meaning;
-  $(line ? 'line' : 'foot').append($('release')); // it is always there
-  $('foot').hidden = line && !view.meaning;
+  $('foot').hidden = !view.meaning;
   $('talk-tools').hidden = !view.serial;
   $('log-box').open = view.output;
   $('verbose').hidden = !view.output;
@@ -193,6 +196,12 @@ function arrange() {
   for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = !offersMore();
   for (const e of document.querySelectorAll('[data-for=plain]')) e.hidden = offersMore();
   $('menu-language').replaceChildren(languageRow());
+  $('now-view').dataset.sign = state.mode;
+  for (const [id, what, now] of [['now-language', languageWords().join(' / '), LANGUAGES[language()]], ['now-view', say('menu.view'), modeTitle()]]) {
+    $(id).textContent = now;
+    $(id).title = `${what}: ${now}`;
+    $(id).setAttribute('aria-label', $(id).title);
+  }
   for (const e of document.querySelectorAll('kbd[data-keys]')) {
     e.textContent = hint(e.dataset.keys, view.keys);
     e.hidden = !e.textContent;
@@ -320,14 +329,22 @@ function letterRow(where) {
   return element('div', { className: 'letters' }, element('span', { textContent: name }), element('span', {}, font, other, large), sample, about);
 }
 
-/** Its name for this is there too, as everybody can read it */
+/** What it is called: in English too, as everybody can read that */
+const languageWords = () => [...new Set([say('view.language'), 'Language'])];
+
+/** Without a connection it stays as it is */
+async function speak(code) {
+  await chooseLanguage(code).then(() => { arrange(); changed(); }, console.error);
+  if ($('view').open) show();
+  if ($('welcome').open) fillWelcome();
+}
+
 function languageRow() {
-  const names = [...new Set([say('view.language'), 'Language'])];
+  const names = languageWords();
   const select = element('select', {
     onchange: async () => {
-      const place = select.closest('#language, #menu-language').id;
-      await chooseLanguage(select.value).then(() => { arrange(); changed(); }, console.error); // without a connection it stays as it is
-      if ($('view').open) show();
+      const place = select.closest('#language, #menu-language, #welcome-language').id;
+      await speak(select.value);
       $(place).replaceChildren(languageRow());
       $(place).querySelector('select').focus();
     },
@@ -483,6 +500,59 @@ export function openView() {
   $('view').showModal();
 }
 
+// ---- what is in use now, in the line at the bottom, and there to be changed at once
+
+/** A menu of which one is the present one @param {[HTMLButtonElement, boolean, () => void][]} entries */
+function fill(menu, name, entries) {
+  $(menu).setAttribute('aria-label', name);
+  $(menu).replaceChildren(...entries.map(([button, now, then]) => {
+    button.setAttribute('role', 'menuitemradio');
+    button.setAttribute('aria-checked', now);
+    button.autofocus = now;
+    button.onclick = async () => {
+      $(menu).hidePopover();
+      if (!now) await then();
+    };
+    return button;
+  }));
+}
+
+$('languages').onbeforetoggle = ({ newState }) => {
+  if (newState !== 'open') return;
+  fill('languages', languageWords().join(' / '), Object.entries(LANGUAGES).map(([code, name]) => [element('button', { lang: code }, element('span', { textContent: name })), code === language(), () => speak(code)]));
+};
+
+$('views').onbeforetoggle = ({ newState }) => {
+  if (newState !== 'open') return;
+  fill('views', say('menu.view'), Object.keys(MODES).map((mode) => {
+    const button = element('button', {}, element('span', {}, element('strong', { textContent: say(`view.mode.${mode}`) }), element('small', { textContent: say(`view.mode.${mode}About`) })));
+    button.dataset.sign = mode;
+    return [button, mode === state.mode, () => {
+      const first = mode === 'custom' && !state.own;
+      choose(mode);
+      if (first) openView(); // nothing is to be seen of it yet
+    }];
+  }));
+  const more = element('button', { onclick: () => { $('views').hidePopover(); openView(); } }, element('span', { textContent: `${say('menu.view')}…` }));
+  more.setAttribute('role', 'menuitem');
+  $('views').append(element('hr', {}), more);
+};
+for (const menu of ['languages', 'views']) walk($(menu));
+
+// ---- the first time: which view to begin with. Without an answer it is the one for beginners
+
+function fillWelcome() {
+  $('welcome-language').replaceChildren(languageRow());
+  $('welcome-modes').replaceChildren(...['beginner', 'experienced'].map((mode) => {
+    const name = element('strong', { textContent: say(`view.mode.${mode}`) });
+    name.dataset.sign = mode;
+    return element('button', { type: 'button', onclick: () => $('welcome').close(mode) },
+      element('img', { src: new URL(`./pictures/${mode}.${language()}.webp`, import.meta.url).href, alt: '', width: 1120, height: 700 }),
+      name, element('small', { textContent: say(`view.mode.${mode}About`) }));
+  }));
+}
+$('welcome').onclose = () => set({ mode: $('welcome').returnValue || 'beginner' });
+
 /**
  * @param {() => void} onChange after the page has been arranged anew
  * @param {() => void} onRepaint after it has got other colours
@@ -493,4 +563,8 @@ export function startView(onChange, onRepaint) {
   changed = onChange;
   onWindowChange(arrange); // other keys
   startTheme(onRepaint);
+  if (!fresh) return;
+  fillWelcome();
+  $('welcome').showModal();
+  $('welcome').focus(); // neither of the two is chosen already
 }

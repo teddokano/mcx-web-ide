@@ -25,6 +25,17 @@ export function hint(name, all) {
   return key(KEYS[name]);
 }
 
+/** Has the arrows go from one button of a menu to the next */
+export function walk(menu) {
+  menu.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const all = [...menu.querySelectorAll('button:enabled')];
+    all.at((all.indexOf(document.activeElement) + step) % all.length)?.focus();
+  });
+}
+
 /** @returns {string | undefined} what a keydown asks for */
 export function pressed(e, all) {
   if (e.isComposing) return undefined;

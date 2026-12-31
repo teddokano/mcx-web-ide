@@ -721,6 +721,10 @@
     "flasherEnd": "Press RESET on the board to start it. Close that tab when you are done: while it is open, this page cannot write to the board."
   },
 
+  "welcome": {
+    "title": "Which view do you want to start with?",
+    "later": "You can change it at any time, in the line at the bottom of the page."
+  },
   "view": {
     "about": "Changes are seen at once. The code stays as it is.",
     "language": "Language",

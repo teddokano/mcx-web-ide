@@ -19,7 +19,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 
 **Open it → https://teddokano.github.io/mcx-web-ide/** (Chrome or Edge on a PC)
 
-> **This is an early version** (0.1.0). It has been tried on a Mac with Chrome only: see [what you need](#what-you-need).
+> **This is an early version** (0.1.1). It has been tried on a Mac with Chrome only: see [what you need](#what-you-need).
 
 ## What it does
 
@@ -33,7 +33,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
   such as `23.5,40` or `temp:23.5,hum:40`
 - **Libraries**: those that come with the core; others from a .zip or an address on GitHub. The search of Arduino's
   Library Manager is off on the published page for now (Arduino has been asked), and on when you run the page yourself
-- **Three views**, chosen in the menu: for beginners (the drawing, and what to do next), for
+- **Three views**. The page asks at first which to begin with; later, change it at the bottom of the page or in the menu: for beginners (the drawing, and what to do next), for
   those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
   monitor side by side), and one that you put together yourself. In the second, a bar on the left has the usual
   things to do, and the settings at its bottom
@@ -48,7 +48,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Colours, fonts and sizes**: light, dark, paper and high contrast, or as the computer is set. Each colour of
   the page, the code, the output and the serial monitor can be changed, saved as a theme with a name, and given to others as a link.
   Fonts can be chosen too
-- **English, Japanese and Chinese** (simplified), switched on the spot in the menu. The texts are in a file for each language: [how to add one](notes/LANGUAGES.md) (in Japanese)
+- **English, Japanese and Chinese** (simplified), switched on the spot at the bottom of the page or in the menu. The texts are in a file for each language: [how to add one](notes/LANGUAGES.md) (in Japanese)
 - **Settings** such as the core's version, optimisation and EEPROM stay out of sight, and are offered when a sketch needs them
 - **Sketches are kept in the browser** as you type, and can be saved in folders, as the Arduino IDE
   keeps them. Choose a default folder, and new ones go there without asking where. The core's version, the options and the libraries are written to `sketch.yaml`, in the form that arduino-cli uses
@@ -73,7 +73,7 @@ The page itself tells it in full, under “Menu → How this page works” ([web
 - A FRDM-MCXA153, FRDM-MCXA156, FRDM-MCXC444, FRDM-MCXN236 or FRDM-MCXN947, connected by its MCU-Link USB port
 - Chrome or Edge on a PC, version 129 or later: Firefox and Safari have no WebUSB
 - A connection to the internet. The first build downloads about 22.5 MB; after that, what the browser has kept is used
-- On Linux, also the settings that let a browser use a USB device (udev rules)
+- On Linux, also the settings that let a browser use a USB device (udev rules): [how to set them](LINUX.md)
 
 Tried on a Mac with Chrome 159 only; 129 comes from looking up the features that the page uses. Edge, Windows and Linux have not been tried, nor have other boards.
 

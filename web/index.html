@@ -84,10 +84,12 @@
   </form>
   <div id="editor"></div>
   <div id="editor-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.editor" tabindex="0"></div>
-  <div id="foot"><p id="meaning"><code></code><span></span></p><span id="release"><a href="https://github.com/teddokano/mcx-web-ide" target="_blank" rel="noopener" data-say-title="release.source">mcx-web-ide</a><button data-say-title="release.choose"></button></span></div>
+  <div id="foot"><p id="meaning"><code></code><span></span></p></div>
   <div id="dock-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.dock" tabindex="0" hidden></div>
   <div id="dock" hidden><div id="talk-grip" class="grip" role="separator" aria-orientation="vertical" data-say-aria-label="grip.talk" tabindex="0"></div></div>
-  <div id="line" hidden><span id="cursor"></span><button id="made-with" data-say-title="bar.settings"></button></div>
+  <div id="line"><span id="cursor"></span><button id="made-with" data-say-title="bar.settings"></button><button id="now-language" class="now" data-sign="language" popovertarget="languages" aria-haspopup="menu"></button><button id="now-view" class="now" popovertarget="views" aria-haspopup="menu"></button><span id="release"><a href="https://github.com/teddokano/mcx-web-ide" target="_blank" rel="noopener" data-say-title="release.source">mcx-web-ide</a><button data-say-title="release.choose"></button></span></div>
+  <div id="languages" class="menu" role="menu" popover></div>
+  <div id="views" class="menu" role="menu" popover></div>
 </main>
 <div id="divider" class="grip" role="separator" aria-orientation="vertical" data-say-aria-label="grip.side" tabindex="0"></div>
 <aside id="desk" data-say-aria-label="page.board">
@@ -269,6 +271,12 @@
   <p id="theme-faint" class="faint"></p>
   <button id="theme-add" class="primary" data-say="theme.add"></button>
 </dialog>
+<dialog id="welcome" aria-labelledby="welcome-title" tabindex="-1">
+  <header><h2 id="welcome-title" data-say="welcome.title"></h2><div id="welcome-language"></div></header>
+  <div id="welcome-modes"></div>
+  <p class="quiet" data-say="welcome.later"></p>
+</dialog>
+
 <dialog id="view" aria-labelledby="view-title">
   <header><h2 id="view-title" data-say="menu.view"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
   <p class="quiet" data-say="view.about"></p>

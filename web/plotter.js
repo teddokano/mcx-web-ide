@@ -20,15 +20,20 @@ export function parseLine(line) {
   return values.length && values.every(Boolean) ? values : null;
 }
 
-/** Round numbers for the axis, about as many as asked for */
+/** Round numbers for the axis, about as many as asked for, which is two or more. There are always two at least */
 function ticks(low, high, count) {
   const rough = (high - low) / count;
   const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough);
-  const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
-  const list = [];
-  for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) list.push([i * step, (i * step).toFixed(Math.min(digits, 20))]);
-  return list;
+  const steps = [1, 2, 5, 10].map((m) => m * power);
+  const enough = steps.findIndex((s) => s >= rough);
+  const marks = (step) => {
+    const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    const list = [];
+    for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) list.push([i * step, (i * step).toFixed(Math.min(digits, 20))]);
+    return list;
+  };
+  const list = marks(steps[enough]);
+  return list.length < 2 && enough > 0 ? marks(steps[enough - 1]) : list; // in a low graph, the step can be wider than all of it
 }
 
 /** Those of the page as it is now; classic.html has none */

@@ -19,7 +19,7 @@ import { FindBar } from './find.js';
 import { boardIn, boardOfDevice, boardsHere, chooseBoard, deviceWith, nudge, writeSketch } from './flash.js';
 import { format } from './format.js';
 import { addressOf, hasSetup, sketchesAt } from './github.js';
-import { inOwnWindow, key, mac, pressed } from './keys.js';
+import { inOwnWindow, key, mac, pressed, walk } from './keys.js';
 import { isC, isCode, isLeftOut } from './kinds.js';
 import { Told, amount, language, list, say, together, tongue } from './lang.js';
 import { LESSONS, empty, filesFor, inThisLanguage, lessonFiles, lessonsElsewhere } from './lessons.js';
@@ -116,7 +116,7 @@ function openProgram(next) {
   showKept();
   if (before && before !== board) otherBoard();
   showAll();
-  for (const dialog of document.querySelectorAll('dialog[open]:not(#view, #theme-dialog)')) dialog.close(); // those have nothing to do with it
+  for (const dialog of document.querySelectorAll('dialog[open]:not(#view, #theme-dialog, #welcome)')) dialog.close(); // those have nothing to do with it
   if (started) checkSoon(0);
   agent.opened();
 }
@@ -997,13 +997,7 @@ $('boards').onbeforetoggle = ({ newState }) => {
   });
   $('boards').replaceChildren(...all, document.createElement('hr'), entry('menuitem', chooseAgain, text('span', say('bar.newBoard'))));
 };
-$('boards').onkeydown = (e) => {
-  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-  if (!step) return;
-  e.preventDefault();
-  const all = [...$('boards').querySelectorAll('button:enabled')];
-  all.at((all.indexOf(document.activeElement) + step) % all.length)?.focus();
-};
+walk($('boards'));
 
 // ---- what the board says: it comes by itself once the browser has been told of the port
 
@@ -1432,7 +1426,7 @@ $('verbose').onclick = toggleVerbose;
 $('open').onclick = showShelf;
 $('menu-open').onclick = () => { $('menu').hidePopover(); showShelf(); };
 $('new').onclick = $('bar-new').onclick = $('menu-new').onclick = newProgram;
-for (const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll('dialog:not(#welcome)')) { // that one asks something, once: a press beside it is no answer
   dialog.querySelector('.close').onclick = () => dialog.close();
   dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); }; // beside it
 }
