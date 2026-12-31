@@ -7,10 +7,14 @@
 公開の準備: [PUBLISHING.md](PUBLISHING.md)。
 はじめての人のための画面（いまの`web/index.html`。12月31日に本番の画面にした）: [BEGINNER_UI.md](BEGINNER_UI.md)。
 画面の種類の切り替え（はじめての人向け、経験者向け、カスタム）と、フォントと文字の大きさ: [VIEWS.md](VIEWS.md)。
+色とテーマ: [THEMES.md](THEMES.md)。日本語と英語、言語の足し方: [LANGUAGES.md](LANGUAGES.md)。
+ほかのボードへの対応の検討（保留中。まだ入れていない）: [BOARDS.md](BOARDS.md)。
+リリース番号と、前のバージョンの残し方: [RELEASES.md](RELEASES.md)。GitHubからのライブラリの追加とスケッチを開く機能、Gistに公開する試作（このMacだけ）: [GITHUB.md](GITHUB.md)。
 
 ## ユーザーが決めたこと
 - 目標: Arduino IDEと同等の「編集・ビルド・書き込み」を、ローカルへのインストールなしで行う
 - サーバーは使わない（費用・監視・安全対策は、いまは無理）。ビルドはブラウザーの中で行う
+- GitHubへのサインインに要る中継役も、今はインターネットに置かない（2026-12-31）
 - gccとclangの差は気にしない
 - mcx-arduino-coreのスコープ外なので、別リポジトリ・別セッションにしたい、という意見（リポジトリの名前と作成は未決定）
 

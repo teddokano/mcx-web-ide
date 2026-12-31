@@ -1,105 +1,94 @@
 // What the code at the cursor does, in one line of plain words, for those who read a program for
 // the first time
 import { bare, forPin, givenNames, plainName } from './board.js';
+import { say } from './lang.js';
 
 const number = (n) => (/^\d+(\.\d+)?$/.test(n) ? Number(n) : null);
 
+/** So many thousandths of a second */
 function time(ms) {
-  if (ms >= 60000 && ms % 60000 === 0) return `${ms / 60000}分`;
-  return ms >= 100 ? `${+(ms / 1000).toFixed(3)}秒` : `${ms / 1000}秒（1000分の${ms}秒）`;
+  if (ms >= 60000 && ms % 60000 === 0) return say('words.minutes', { n: ms / 60000 });
+  return ms >= 100 ? say('words.seconds', { n: +(ms / 1000).toFixed(3) }) : say('words.milliseconds', { s: ms / 1000, n: ms });
 }
 
-/** 「x」, or what it is on the board */
-const thing = (name, given) => plainName(name) ?? (given[name] && plainName(given[name]) ? `${plainName(given[name])}（${name}）` : `「${name}」の端子`);
+/** 'pin "x"', or what it is on the board */
+const thing = (name, given) => plainName(name) ?? (given[name] && plainName(given[name]) ? say('words.thing', { part: plainName(given[name]), name }) : say('words.pin', { name }));
 const isLed = (name, given) => /^(LED_BUILTIN|LED[RGB])$/.test(given[name] ?? name);
 const isButton = (name, given) => /^SW[23]$/.test(given[name] ?? name);
+const call = (name, values) => say(`words.call.${name}`, values);
 
 /** By name; each is given what is between the parentheses, and the names that the program has given */
 const CALLS = {
-  pinMode: ([pin, mode], given) => ({
-    OUTPUT: `${thing(pin, given)}を、出力（電気を出したり止めたりする側）として使う準備`,
-    INPUT: `${thing(pin, given)}を、入力（電気が来ているかを調べる側）として使う準備`,
-    INPUT_PULLUP: `${thing(pin, given)}を、入力として使う準備。何もつながっていないときはHIGHになる`,
-    INPUT_PULLDOWN: `${thing(pin, given)}を、入力として使う準備。何もつながっていないときはLOWになる`,
-  }[mode] ?? `${thing(pin, given)}の使い方を決める`),
-  digitalWrite: ([pin, level], given) => (isLed(pin, given) && /^(LOW|HIGH)$/.test(level ?? '')
-    ? `${thing(pin, given)}を${level === 'LOW' ? '光らせる' : '消す'}（このボードのLEDは、LOWで光り、HIGHで消える）`
-    : `${thing(pin, given)}を${{ LOW: 'LOW（0V）', HIGH: 'HIGH（3.3V）' }[level] ?? `「${level ?? '…'}」の値（HIGHかLOW）`}にする`),
-  digitalRead: ([pin], given) => (isButton(pin, given) ? `${thing(pin, given)}を調べる。押しているとLOW、離しているとHIGH（INPUT_PULLUPのとき）` : `${thing(pin, given)}がHIGHかLOWかを調べる`),
-  analogRead: ([pin], given) => `${thing(pin, given)}の電圧を、0〜1023の数で読む`,
-  analogWrite: ([pin, value], given) => `${thing(pin, given)}の強さを、0〜255で決める${number(value) === null ? '' : `（${value}は約${Math.round(number(value) / 2.55)}%）`}`,
-  delay: ([ms], given) => { const n = number(given[ms] ?? ms); return n === null ? `「${ms ?? '…'}」の間、待つ（1000で1秒）` : `${time(n)}待つ（数字は1000で1秒）`; },
-  delayMicroseconds: ([us]) => `ごく短い間、待つ（${us}は、100万分の${us}秒）`,
-  millis: () => '動きはじめてからの時間（1000で1秒）',
-  micros: () => '動きはじめてからの時間（100万で1秒）',
-  'Serial.begin': ([speed]) => `パソコンと文字をやりとりする準備（${speed}は、送る速さ）`,
-  'Serial.print': ([what]) => `${said(what)}パソコンに送る。続けて送ると、同じ行に並ぶ`,
-  'Serial.println': ([what]) => (what ? `${said(what)}パソコンに送って、改行する` : '改行だけを、パソコンに送る'),
-  'Serial.available': () => 'パソコンから届いて、まだ読んでいない文字の数',
-  'Serial.read': () => 'パソコンから届いた文字を、1つ読む',
-  'Serial.readStringUntil': () => 'パソコンから届いた文字を、区切りの文字まで読む',
-  'Serial.parseInt': () => 'パソコンから届いた文字を、整数として読む',
-  random: (a) => (a.length > 1 ? `${a[0]}から、${a[1]}の1つ手前までの数を、でたらめに選ぶ` : `0から、${a[0] ?? '…'}の1つ手前までの数を、でたらめに選ぶ`),
-  map: ([v, a, b, c, d]) => `「${v}」を、${a}〜${b}の範囲から、${c}〜${d}の範囲に置きかえる`,
-  constrain: ([v, a, b]) => `「${v}」が${a}〜${b}からはみ出さないようにする`,
-  tone: ([pin, hz], given) => `${thing(pin, given)}から、高さ${hz}の音を出す`,
-  noTone: ([pin], given) => `${thing(pin, given)}の音を止める`,
-  attachInterrupt: () => '端子が変化した瞬間に、決めた命令を動かすようにする',
-  'Wire.begin': () => 'I2C（センサーなどをつなぐ、2本の線）を使う準備',
-  'Wire1.begin': () => 'ボードの温度センサーとつながる線を使う準備',
-  beginTransmission: ([a]) => `「${a}」番の部品に送りはじめる`,
-  endTransmission: () => 'ここまでの分を、部品に送る',
-  'Wire.write': ([v]) => `部品に送る値「${v}」を用意する`,
-  'Wire1.write': ([v]) => `部品に送る値「${v}」を用意する`,
-  'Wire.read': () => '部品から届いた値を、1つ読む',
-  'Wire1.read': () => '部品から届いた値を、1つ読む',
-  requestFrom: ([a, n]) => `「${a}」番の部品から、${n}バイト受け取る`,
+  pinMode: ([pin, mode], given) => call(/^(OUTPUT|INPUT(_PULLUP|_PULLDOWN)?)$/.test(mode) ? mode : 'pinMode', { pin: thing(pin, given) }),
+  digitalWrite([pin, level = '…'], given) {
+    const which = { LOW: isLed(pin, given) ? 'ledOn' : 'writeLow', HIGH: isLed(pin, given) ? 'ledOff' : 'writeHigh' }[level];
+    return call(which ?? 'write', { pin: thing(pin, given), level });
+  },
+  digitalRead: ([pin], given) => call(isButton(pin, given) ? 'readButton' : 'read', { pin: thing(pin, given) }),
+  analogRead: ([pin], given) => call('analogRead', { pin: thing(pin, given) }),
+  analogWrite: ([pin, value], given) => (number(value) === null ? call('analogWrite', { pin: thing(pin, given) })
+    : call('analogWritePercent', { pin: thing(pin, given), value, percent: Math.round(number(value) / 2.55) })),
+  delay([ms = '…'], given) { const n = number(given[ms] ?? ms); return n === null ? call('delayName', { name: ms }) : call('delay', { time: time(n) }); },
+  delayMicroseconds: ([us]) => call('delayMicroseconds', { us }),
+  millis: () => call('millis'),
+  micros: () => call('micros'),
+  'Serial.begin': ([speed]) => call('begin', { speed }),
+  'Serial.print': ([what = '']) => sent('print', what),
+  'Serial.println': ([what]) => (what ? sent('println', what) : call('println')),
+  'Serial.available': () => call('available'),
+  'Serial.read': () => call('readSerial'),
+  'Serial.readStringUntil': () => call('readStringUntil'),
+  'Serial.parseInt': () => call('parseInt'),
+  random: (a) => call('random', { from: a.length > 1 ? a[0] : 0, to: (a.length > 1 ? a[1] : a[0]) ?? '…' }),
+  map: ([value, a, b, c, d]) => call('map', { value, a, b, c, d }),
+  constrain: ([value, a, b]) => call('constrain', { value, a, b }),
+  tone: ([pin, hz], given) => call('tone', { pin: thing(pin, given), hz }),
+  noTone: ([pin], given) => call('noTone', { pin: thing(pin, given) }),
+  attachInterrupt: () => call('attachInterrupt'),
+  'Wire.begin': () => call('wireBegin'),
+  'Wire1.begin': () => call('wire1Begin'),
+  beginTransmission: ([address]) => call('beginTransmission', { address }),
+  endTransmission: () => call('endTransmission'),
+  'Wire.write': ([value]) => call('wireWrite', { value }),
+  'Wire1.write': ([value]) => call('wireWrite', { value }),
+  'Wire.read': () => call('wireRead'),
+  'Wire1.read': () => call('wireRead'),
+  requestFrom: ([address, bytes]) => call('requestFrom', { address, bytes }),
 };
-const said = (what = '') => (/^"/.test(what) ? `${what.replace(/^"|"$/g, '「').replace(/「$/, '」')}という文字を、` : `「${what}」の中身を、`);
+/** A text as it is, or what something stands for */
+const sent = (how, what) => call(`${how}${/^"/.test(what) ? 'Text' : 'Value'}`, { text: what.replace(/^"|"$/g, '') });
 
-const WORDS = {
-  setup: '「void setup() { }」の中は、動きはじめに1回だけ行う',
-  loop: '「void loop() { }」の中は、setupのあと、ずっとくり返す',
-  HIGH: '電気が来ている状態（3.3V）',
-  LOW: '電気が来ていない状態（0V）。このボードのLEDは、LOWで光る',
-  OUTPUT: '出力。電気を出したり止めたりする側',
-  INPUT: '入力。電気が来ているかを調べる側',
-  INPUT_PULLUP: '入力。何もつながっていないときはHIGHになる',
-  true: '「はい」',
-  false: '「いいえ」',
-  return: 'この命令のまとまりを、ここで終わる',
-  break: 'くり返しを、ここでやめる',
-};
+const WORDS = ['setup', 'loop', 'HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false', 'return', 'break'];
+const TYPES = ['int', 'long', 'byte', 'float', 'double', 'bool', 'char', 'String'];
+const IS = { '==': 'same', '!=': 'different', '>': 'more', '<': 'less', '>=': 'atLeast', '<=': 'atMost' };
 
-const TYPES = { int: '整数', long: '大きな整数', byte: '0〜255の整数', float: '小数', double: '小数', bool: 'true（はい）かfalse（いいえ）', char: '文字1つ', String: '文字の並び' };
-const IS = { '==': 'と同じ', '!=': 'と違う', '>': 'より大きい', '<': 'より小さい', '>=': '以上', '<=': '以下' };
-
-/** To be followed by なら or 間 */
-function condition(text, given) {
+/** @param {'if' | 'while'} how the sentence that it is for goes on */
+function condition(how, text, given) {
+  const as = (name, values) => say(`words.${how}.${name}`, values);
   const pressed = /^\s*digitalRead\s*\(\s*(\w+)\s*\)\s*==\s*(LOW|HIGH)\s*$/.exec(text);
-  if (pressed && isButton(pressed[1], given)) return `${thing(pressed[1], given)}を${pressed[2] === 'LOW' ? '押している' : '離している'}`;
+  if (pressed && isButton(pressed[1], given)) return as(pressed[2] === 'LOW' ? 'pressed' : 'released', { pin: thing(pressed[1], given) });
   const arrived = /^\s*Serial\s*\.\s*available\s*\(\s*\)\s*(?:(==)\s*0|>\s*0|!=\s*0)?\s*$/.exec(text);
-  if (arrived) return `パソコンから文字が届いてい${arrived[1] ? 'ない' : 'る'}`;
+  if (arrived) return as(arrived[1] ? 'nothing' : 'arrived');
   const m = /^\s*([^=!<>&|]+?)\s*(==|!=|>=|<=|>|<)\s*([^=!<>&|]+?)\s*$/.exec(text);
-  return m ? `「${m[1]}」が「${m[3]}」${IS[m[2]]}` : `「${text.trim()}」が正しい`;
+  return m ? as(IS[m[2]], { a: m[1], b: m[3] }) : as('true', { a: text.trim() });
 }
-const during = (text, given) => { const c = condition(text, given); return `${c}${/以[上下]$/.test(c) ? 'の' : ''}間`; };
-const result = (value) => (/^\w+(?:\.\w+)*\(.*\)$/.test(value) ? `「${value}」の結果` : `「${value}」`);
+const line = (name, values) => say(`words.line.${name}`, values);
+const result = (value) => line(/^\w+(?:\.\w+)*\(.*\)$/.test(value) ? 'result' : 'value', { value });
 
 /** Whole lines, when the cursor is on nothing that has an entry of its own */
 const LINES = [
-  [/^#\s*include\s*[<"]([\w./]+?)(?:\.h(?:pp)?)?[>"]/, (name) => `「${name}」という部品（ライブラリ）を使えるようにする`],
-  [/^#\s*define\s+(\w+)\s+(.+)$/, (name, value) => `「${name}」を、「${value}」の別の名前にする`],
-  [/^(?:static\s+)?(const\s+|constexpr\s+)?(?:unsigned\s+)?(?:int|long|byte|float|double|bool|char|u?int(?:8|16|32)_t|String)\s+(\w+)\s*=\s*(.+);/, (fixed, name, value) => `「${name}」という入れものを作り、${result(value)}を入れる${fixed ? '（あとから変えない）' : ''}`],
-  [/^(?:static\s+)?(?:unsigned\s+)?(int|long|byte|float|double|bool|char|u?int(?:8|16|32)_t|String)\s+(\w+)\s*;/, (type, name) => `${TYPES[type] ?? '整数'}を入れる、「${name}」という入れものを作る`],
-  [/^(\w+)\s*\+\+\s*;|^\+\+\s*(\w+)\s*;/, (a, b) => `「${a ?? b}」を1ふやす`],
-  [/^(\w+)\s*--\s*;|^--\s*(\w+)\s*;/, (a, b) => `「${a ?? b}」を1へらす`],
-  [/^(\w+)\s*\+=\s*(.+);/, (name, by) => `「${name}」を「${by}」だけふやす`],
-  [/^(\w+)\s*-=\s*(.+);/, (name, by) => `「${name}」を「${by}」だけへらす`],
-  [/^(\w+(?:\[.+?\])?)\s*=\s*([^=].*);/, (name, value) => `「${name}」に、${result(value)}を入れる`],
-  [/^\}?\s*else\b(?!\s*if)/, () => 'そうでなければ、次の命令を行う'],
-  [/^(?:void|int)\s+(setup|loop)\s*\(/, (name) => WORDS[name]],
-  [/^(?:void|int|float|bool|long)\s+(\w+)\s*\([^;]*\)\s*\{?/, (name) => `「${name}」という命令を、自分で作る。中身は次の { } の中`],
+  [/^#\s*include\s*[<"]([\w./]+?)(?:\.h(?:pp)?)?[>"]/, (name) => line('include', { name })],
+  [/^#\s*define\s+(\w+)\s+(.+)$/, (name, value) => line('define', { name, value })],
+  [/^(?:static\s+)?(const\s+|constexpr\s+)?(?:unsigned\s+)?(?:int|long|byte|float|double|bool|char|u?int(?:8|16|32)_t|String)\s+(\w+)\s*=\s*(.+);/, (fixed, name, value) => line(fixed ? 'makeConst' : 'make', { name, value: result(value) })],
+  [/^(?:static\s+)?(?:unsigned\s+)?(int|long|byte|float|double|bool|char|u?int(?:8|16|32)_t|String)\s+(\w+)\s*;/, (type, name) => line('declare', { name, type: say(`words.type.${TYPES.includes(type) ? type : 'int'}`) })],
+  [/^(\w+)\s*\+\+\s*;|^\+\+\s*(\w+)\s*;/, (a, b) => line('plusOne', { name: a ?? b })],
+  [/^(\w+)\s*--\s*;|^--\s*(\w+)\s*;/, (a, b) => line('minusOne', { name: a ?? b })],
+  [/^(\w+)\s*\+=\s*(.+);/, (name, by) => line('plus', { name, by })],
+  [/^(\w+)\s*-=\s*(.+);/, (name, by) => line('minus', { name, by })],
+  [/^(\w+(?:\[.+?\])?)\s*=\s*([^=].*);/, (name, value) => line('put', { name, value: result(value) })],
+  [/^\}?\s*else\b(?!\s*if)/, () => line('else')],
+  [/^(?:void|int)\s+(setup|loop)\s*\(/, (name) => say(`words.word.${name}`)],
+  [/^(?:void|int|float|bool|long)\s+(\w+)\s*\([^;]*\)\s*\{?/, (name) => line('function', { name })],
 ];
 
 /** if (...), while (...) and for (...), with what is between their parentheses */
@@ -114,13 +103,14 @@ function control(text, given) {
     else if (plain[end] === ')' && --depth === 0) break;
   }
   const inside = text.slice(m[0].length, end);
-  const what = /^\)\s*[^\s{]/.test(text.slice(end)) ? 'うしろの命令' : '次の { } の中';
-  if (m[2] === 'if') return `${m[1] ? 'そうでなく、' : ''}もし${condition(inside, given)}なら、${what}を行う`;
-  if (m[2] === 'while') return `${during(inside, given)}、${what}をくり返す`;
+  const what = line(/^\)\s*[^\s{]/.test(text.slice(end)) ? 'command' : 'block');
+  if (m[2] === 'if') return line(m[1] ? 'elseIf' : 'if', { condition: condition('if', inside, given), what });
+  const during = (text) => line('while', { condition: condition('while', text, given), what });
+  if (m[2] === 'while') return during(inside);
   const [, name, times] = /^\s*(?:\w+\s+)?(\w+)\s*=\s*0\s*;\s*\1\s*<\s*([^;]+?)\s*;\s*(?:\1\s*\+\+|\+\+\s*\1)\s*$/.exec(inside) ?? [];
-  if (name) return `${what}を、${times}回くり返す（「${name}」は、0から1ずつふえる）`;
+  if (name) return line('times', { what, times, name });
   const until = inside.split(';')[1];
-  return until?.trim() ? `${during(until, given)}、${what}をくり返す` : `${what}を、ずっとくり返す`;
+  return until?.trim() ? during(until) : line('forever', { what });
 }
 
 /** The parts of f(a, g(b, c)): between the parentheses that open at, split at its own commas */
@@ -158,15 +148,15 @@ function openingOf(plain, at) {
 export function wordsFor(code, at) {
   const start = code.lastIndexOf('\n', at - 1) + 1;
   const stop = code.indexOf('\n', at) < 0 ? code.length : code.indexOf('\n', at);
-  const line = code.slice(start, stop);
-  if (!line.trim()) return null;
+  const all = code.slice(start, stop);
+  if (!all.trim()) return null;
   const plain = bare(code);
   const plainLine = plain.slice(start, stop);
   const given = givenNames(plain);
-  const comment = line.search(/\S/) >= 0 && !plainLine.trim() ? line.search(/\S/) : line.slice(plainLine.trimEnd().length).search(/\/\/|\/\*/) + plainLine.trimEnd().length;
+  const comment = all.search(/\S/) >= 0 && !plainLine.trim() ? all.search(/\S/) : all.slice(plainLine.trimEnd().length).search(/\/\/|\/\*/) + plainLine.trimEnd().length;
   // At the very end of a line that has both, the code is meant
-  if (!plainLine.trim() || (at > start + comment && at < stop && comment >= plainLine.trimEnd().length && /^\s*\/[/*]/.test(line.slice(comment))))
-    return { code: '//', says: 'ここは人が読むためのメモ。プログラムの動きには関係しない', words: [] };
+  if (!plainLine.trim() || (at > start + comment && at < stop && comment >= plainLine.trimEnd().length && /^\s*\/[/*]/.test(all.slice(comment))))
+    return { code: '//', says: say('words.comment'), words: [] };
 
   const tokens = [...plainLine.matchAll(/[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)?/g)].map((m) => {
     const from = start + m.index;
@@ -178,38 +168,38 @@ export function wordsFor(code, at) {
   });
   const under = tokens.find((t) => at >= t.from && at <= t.to) ?? null;
   const words = under ? [under.name.split('.')[0]] : [];
-  const say = (t) => ({ code: code.slice(t.from, t.end + 1).trim(), says: t.known(t.call.list, given), words: [...words, ...t.call.list, t.name.split('.')[0]] });
-  if (under?.call) return say(under);
+  const of = (t) => ({ code: code.slice(t.from, t.end + 1).trim(), says: t.known(t.call.list, given), words: [...words, ...t.call.list, t.name.split('.')[0]] });
+  if (under?.call) return of(under);
   if (under) {
     // A name for a number is one for a pin only if it is used as such
     const named = given[under.name];
     const isPin = named && (!/^\d+$/.test(named) || forPin(under.name) || new RegExp(`\\b(?:pinMode|digitalWrite|digitalRead|analogWrite)\\s*\\(\\s*${under.name}\\b`).test(plain));
     const part = plainName(under.name) ?? (isPin ? plainName(named) : null);
-    const says = WORDS[under.name] ?? (part ? `ボードの${part}` : null);
+    const says = WORDS.includes(under.name) ? say(`words.word.${under.name}`) : part ? say('words.onBoard', { part }) : null;
     if (says) return { code: under.name, says, words };
   }
   const around = tokens.filter((t) => t.call && at > t.to && at <= t.end + 1).at(-1);
-  if (around) return say(around);
+  if (around) return of(around);
   const text = code.slice(start, start + plainLine.trimEnd().length).trim();
   if (/^\}\s*;?$/.test(text)) {
     const open = openingOf(plain, start + plainLine.indexOf('}'));
     if (open >= 0) {
       const head = code.slice(code.lastIndexOf('\n', open) + 1, open).trim().replace(/^\}\s*/, '');
-      return { code: '}', says: head ? `「${head}」のまとまりの終わり` : 'まとまりの終わり', words };
+      return { code: '}', says: head ? say('words.endOf', { head }) : say('words.end'), words };
     }
   }
   const controls = control(text, given);
   if (controls) return { code: text, says: controls, words };
   const own = /^(\w+)\s*\(/.exec(text)?.[1];
-  if (own && !CALLS[own] && new RegExp(`^[ \\t]*\\w[\\w \\t]*[ \\t]${own}\\s*\\([^;{]*\\)\\s*\\{`, 'm').test(plain)) return { code: text, says: `自分で作った命令「${own}」を行う`, words };
+  if (own && !CALLS[own] && new RegExp(`^[ \\t]*\\w[\\w \\t]*[ \\t]${own}\\s*\\([^;{]*\\)\\s*\\{`, 'm').test(plain)) return { code: text, says: say('words.own', { name: own }), words };
   for (const [pattern, says] of LINES) {
     const m = pattern.exec(text);
     if (m) return { code: text, says: says(...m.slice(1)), words };
   }
   const first = tokens.find((t) => t.call);
-  return first ? say(first) : null;
+  return first ? of(first) : null;
 }
 
 /** Names that a misspelt one may stand for */
-export const KNOWN = [...new Set([...Object.keys(CALLS), ...Object.keys(WORDS), 'LED_BUILTIN', 'LEDR', 'LEDG', 'LEDB', 'SW2', 'SW3',
-  ...Object.keys(TYPES), 'void', 'const', 'unsigned', 'else', 'while'])];
+export const KNOWN = [...new Set([...Object.keys(CALLS), ...WORDS, 'LED_BUILTIN', 'LEDR', 'LEDG', 'LEDB', 'SW2', 'SW3',
+  ...TYPES, 'void', 'const', 'unsigned', 'else', 'while'])];

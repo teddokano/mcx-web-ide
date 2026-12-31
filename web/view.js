@@ -3,69 +3,43 @@
 // words differs. notes/VIEWS.md says why
 
 import { hint, key, onWindowChange } from './keys.js';
+import { LANGUAGES, chooseLanguage, language, say, speakUsual } from './lang.js';
+import { PARTS, THEMES, changes, chooseColour, chooseTheme, colourOf, faint, forgetColours, isOwn, startTheme, theme } from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
 
 /** The buttons that can be there, in their order. The menu has all of them */
-const BUTTONS = {
-  verify: '検証', run: '書き込む（動かす）', state: 'ボードの状態', new: '新規', examples: '例', libraries: 'ライブラリ', save: '保存', search: '検索', tidy: '整形', monitor: 'シリアルモニター',
-};
+const BUTTONS = ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'save', 'search', 'tidy', 'monitor'];
 /** Those that can be in the bar on the left instead of at the top */
 const RAIL = ['bar-new', 'open', 'bar-examples', 'bar-libraries', 'bar-save', 'bar-search', 'bar-tidy'];
 
 const MODES = {
   beginner: {
-    title: 'はじめての人向け',
-    about: 'ボードの図と、次にすることの案内が出ます。',
     has: {
       words: 'plain', icons: false, rail: false, below: false, size: 15, dense: false, board: true, meaning: true, tries: true, check: true,
       tabs: false, line: false, output: false, monitor: false, serial: false, inside: false, graph: true, keys: false, bar: [],
     },
   },
   experienced: {
-    title: '経験者向け',
-    about: 'Arduino IDEに慣れた人に。検証と書き込みのボタン、出力、シリアルモニターが並びます。',
     has: {
       words: 'usual', icons: true, rail: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
       tabs: true, line: true, output: true, monitor: true, serial: true, inside: true, graph: false, keys: true,
-      bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'monitor'],
+      bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'search', 'tidy', 'monitor'],
     },
   },
-  custom: { title: 'カスタム', about: '出すものと置き場所を、自分で選びます。' },
+  custom: {},
 };
 
-/** What can be chosen. Without values: to have it or not */
-const ITEMS = [
-  ['置き場所と文字', [
-    { name: 'rail', label: '新規、開く、例などのボタンの場所', values: [[false, '上'], [true, '左のバー']] },
-    { name: 'below', label: '結果とシリアルモニターの場所', values: [[false, '右の列'], [true, 'コードの下']] },
-    { name: 'inside', label: 'ボードに送る文字を打つ所', values: [[false, '下の欄'], [true, '届いた文字のすぐ下']] },
-    { name: 'words', label: '言葉', values: [['plain', 'やさしい言葉（動かす、お手本）'], ['usual', 'よく使われる言葉（書き込む、例）']] },
-    { name: 'icons', label: 'ボタンをアイコンにする（名前は、カーソルを乗せると出る）' },
-    { name: 'dense', label: 'コードの行の間をつめる' },
-  ]],
-  ['出すもの', [
-    { name: 'board', label: 'ボードの図' },
-    { name: 'meaning', label: 'カーソルの所のコードの意味' },
-    { name: 'tries', label: 'お手本の「やってみよう」' },
-    { name: 'check', label: '書いている間の、間違いの知らせ' },
-    { name: 'tabs', label: 'ファイルのタブを、1つのときも' },
-    { name: 'line', label: '下の行（カーソルの位置、コアの版と設定）' },
-    { name: 'output', label: 'コンパイラーの出力を、うまくいったときも' },
-    { name: 'monitor', label: 'シリアルモニターを、いつも' },
-    { name: 'serial', label: 'シリアルモニターの操作（速さ、改行、時刻など）' },
-    { name: 'graph', label: '数が届いたら、すぐグラフに' },
-  ]],
-  ['キー', [{ name: 'keys', label: `Arduino IDEと同じキー（${key('R')}で検証、${key('O')}で開くなど。${key('R')}は、ページの再読み込みに使えなくなる）` }]],
-];
-
-/** Where the letters can be chosen, whichever the view: their names there, and the size at first */
-const LETTERS = {
-  code: { plain: 'コード', usual: 'コード', size: () => view.size },
-  log: { plain: '結果と案内', usual: '出力と案内', size: () => 12 },
-  serial: { plain: 'ボードからの文字', usual: 'シリアルモニタ', size: () => 13 },
+/** What can be chosen, by the title above it. Its values, and what each is called; without them: to have it or not */
+const ITEMS = {
+  places: { rail: { Off: false, On: true }, below: { Off: false, On: true }, inside: { Off: false, On: true }, words: { Plain: 'plain', Usual: 'usual' }, icons: null, dense: null },
+  shown: { board: null, meaning: null, tries: null, check: null, tabs: null, line: null, output: null, monitor: null, serial: null, graph: null },
+  keysTitle: { keys: null },
 };
+
+/** Where the letters can be chosen, whichever the view, and their size at first */
+const LETTERS = { code: () => view.size, log: () => 12, serial: () => 13 };
 const LETTER_SIZES = [9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32];
 /** Fonts whose letters are all as wide: those that are there can be chosen */
 const FONTS = ['SF Mono', 'Menlo', 'Monaco', 'Consolas', 'Cascadia Code', 'Cascadia Mono', 'Courier New', 'DejaVu Sans Mono', 'Liberation Mono',
@@ -82,7 +56,7 @@ function sound(own) {
   if (!own || typeof own !== 'object') return null;
   const usual = MODES.beginner.has;
   const good = Object.fromEntries(Object.keys(usual).map((n) => [n, typeof own[n] === typeof usual[n] ? own[n] : usual[n]]));
-  good.bar = Array.isArray(own.bar) ? Object.keys(BUTTONS).filter((b) => own.bar.includes(b)) : [];
+  good.bar = Array.isArray(own.bar) ? BUTTONS.filter((b) => own.bar.includes(b)) : [];
   if (!(good.size >= 8 && good.size <= 40)) good.size = usual.size;
   return good;
 }
@@ -113,21 +87,17 @@ function take() {
   if (state.mode === 'custom' && !state.own) state.mode = 'beginner';
   Object.assign(view, state.mode === 'custom' ? state.own : MODES[state.mode].has, { talk: state.talk });
   view.verbose = view.output && state.verbose; // its button is with the output
+  speakUsual(knows());
 }
 read();
 take();
 
-/** One of two ways to say it */
-export const say = (plain, usual) => (view.words === 'usual' ? usual : plain);
-/** Without the ー at their ends, as the Arduino IDE has them */
-const ENDS = { コンパイラー: 'コンパイラ', シリアルモニター: 'シリアルモニタ', フォルダー: 'フォルダ', ブラウザー: 'ブラウザ', メモリー: 'メモリ' };
-/** What is in 「」 is the name of something, often one that somebody has given it: it stays */
-const swap = (text, words) => (view.words === 'usual' ? text.replace(new RegExp(`「[^」]*」|${Object.keys(words).join('|')}`, 'g'), (w) => words[w] ?? w) : text);
-const cut = (text) => swap(text, ENDS);
-/** The same text, with the words that others use for the same things */
-export const inWords = (text) => swap(text, { プログラム: 'スケッチ', お手本: '例', ...ENDS });
+/** Whether it is for somebody who knows the words of the Arduino IDE */
+export function knows() { return view.words === 'usual'; }
+/** Whether it offers more than what a beginner needs, in whichever words */
+export function offersMore() { return state.mode !== 'beginner'; }
 
-export const modeTitle = () => MODES[state.mode].title;
+export const modeTitle = () => say(`view.mode.${state.mode}`);
 
 let changed = () => {};
 
@@ -166,7 +136,7 @@ function arrange() {
   $('go').hidden = runAbove;
   if (runAbove) $('bar-state').before($('run'));
   else $('go').append($('run'));
-  for (const name of Object.keys(BUTTONS)) if (name !== 'run') $(`bar-${name}`).hidden = !bar.includes(name);
+  for (const name of BUTTONS) if (name !== 'run') $(`bar-${name}`).hidden = !bar.includes(name);
   // What has a button of its own at the top is not in 'open' once more
   $('new').hidden = bar.includes('new');
   $('first-examples').hidden = bar.includes('examples');
@@ -178,7 +148,7 @@ function arrange() {
   else $('bar-state').after(...tools);
   $('rail').hidden = !railed;
   $('rail-toggle').hidden = !rail;
-  $('rail-toggle').textContent = railed ? 'バーを隠す' : say('バーを出す', 'バーを表示');
+  $('rail-toggle').textContent = say(railed ? 'bar.hide' : 'bar.show');
   $('rail-toggle').setAttribute('aria-expanded', railed);
   (railed ? $('rail') : $('bar-verify').parentElement).prepend($('rail-toggle')); // the same place on the screen
   $(rail ? 'bar-state' : bar.length ? 'bar-tidy' : 'open').after($('title'));
@@ -186,13 +156,14 @@ function arrange() {
   if (line) $('line').append($('note'));
   else $('title').after($('note'));
   $('meaning').hidden = !view.meaning;
+  $(line ? 'line' : 'foot').append($('release')); // it is always there
+  $('foot').hidden = line && !view.meaning;
   $('talk-tools').hidden = !view.serial;
   $('log-box').open = view.output;
   $('verbose').hidden = !view.output;
   $('verbose').setAttribute('aria-pressed', view.verbose);
   $('talk').classList.toggle('inside', view.inside);
   $(view.inside ? 'monitor' : 'talk').append($('send'));
-  $('input').placeholder = view.inside ? say('ボードに送る文字（Enterで送る）', '送信する文字（Enterで送信）') : say('ボードに送る文字', '送信する文字');
 
   const page = document.body;
   page.classList.toggle('alone', !desk);
@@ -200,25 +171,22 @@ function arrange() {
   page.classList.toggle('below', below);
   page.classList.toggle('dense', view.dense);
   page.classList.toggle('output', view.output);
-  for (const [where, { size }] of Object.entries(LETTERS)) {
+  for (const [where, size] of Object.entries(LETTERS)) {
     const its = state.letters[where] ?? {};
     page.style.setProperty(`--${where}-size`, `${its.size ?? size()}px`);
     if (its.font) page.style.setProperty(`--${where}-font`, quoted(its.font));
     else page.style.removeProperty(`--${where}-font`);
   }
 
-  for (const e of document.querySelectorAll('[data-usual]')) {
-    e.dataset.plain ??= e.textContent;
-    e.textContent = say(e.dataset.plain, e.dataset.usual);
-  }
-  for (const name of ['aria-label', 'placeholder']) {
-    for (const e of document.querySelectorAll(`[data-usual-${name}]`)) {
-      if (!e.hasAttribute(`data-plain-${name}`)) e.setAttribute(`data-plain-${name}`, e.getAttribute(name));
-      e.setAttribute(name, e.getAttribute(`data-${say('plain', 'usual')}-${name}`));
-    }
-  }
+  // What index.html has to say is there by its key only
+  document.title = say('page.title');
+  for (const e of document.querySelectorAll('[data-say]')) e.textContent = say(e.dataset.say);
+  for (const e of document.querySelectorAll('[data-say-html]')) e.innerHTML = say(e.dataset.sayHtml); // with <code> in it
+  for (const name of ['aria-label', 'placeholder', 'title', 'href'])
+    for (const e of document.querySelectorAll(`[data-say-${name}]`)) e.setAttribute(name, say(e.getAttribute(`data-say-${name}`)));
+  if (view.inside) $('input').placeholder = say('talk.inputInside');
   // For a beginner the menu stays short
-  for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = state.mode === 'beginner';
+  for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = !offersMore();
   for (const e of document.querySelectorAll('kbd[data-keys]')) {
     e.textContent = hint(e.dataset.keys, view.keys);
     e.hidden = !e.textContent;
@@ -228,7 +196,7 @@ function arrange() {
   else $('talk').firstElementChild.after($('talk-tools'));
   const names = { 'rail-toggle': 'rail', 'bar-verify': 'verify', 'bar-new': 'new', open: 'open', 'bar-libraries': 'libraries', 'bar-save': 'save', 'bar-search': 'find', 'bar-tidy': 'tidy', 'bar-monitor': 'monitor' };
   const hints = {
-    run: say(key('Enter'), hint('run')), 'bar-state': say('ボードを選び直す', 'ボードの選択'),
+    run: knows() ? hint('run') : key('Enter'), 'bar-state': say('bar.chooseBoard'),
     ...Object.fromEntries(Object.entries(names).map(([id, name]) => [id, hint(name, view.keys)])),
   };
   for (const [id, text] of Object.entries(hints)) {
@@ -287,14 +255,15 @@ function choose(mode) {
 
 const setOwn = (parts) => set({ own: { ...state.own, ...parts }, ...('monitor' in parts ? { talk: null } : {}), ...('rail' in parts ? { folded: false } : {}) });
 
-function row({ name, label, values }) {
+function row([name, values]) {
+  const label = say(`view.item.${name}`, { verify: key('R'), open: key('O') });
   if (!values) {
     const box = element('input', { type: 'checkbox', checked: view[name], onchange: () => setOwn({ [name]: box.checked }) });
-    return element('label', { className: 'tick' }, box, ` ${cut(label)}`);
+    return element('label', { className: 'tick' }, box, ` ${label}`);
   }
-  const select = element('select', { onchange: () => setOwn({ [name]: values[select.selectedIndex][0] }) }, ...values.map(([, text]) => new Option(text)));
-  select.selectedIndex = values.findIndex(([value]) => value === view[name]);
-  return element('label', { className: 'choice' }, element('span', { textContent: cut(label) }), select);
+  const select = element('select', { onchange: () => setOwn({ [name]: Object.values(values)[select.selectedIndex] }) }, ...Object.keys(values).map((which) => new Option(say(`view.item.${name}${which}`))));
+  select.selectedIndex = Object.values(values).indexOf(view[name]);
+  return element('label', { className: 'choice' }, element('span', { textContent: label }), select);
 }
 
 const pen = document.createElement('canvas').getContext('2d');
@@ -308,15 +277,15 @@ const evenly = (font) => width(quoted(font), 'iiii') === width(quoted(font), 'WW
 let fontsHere = null;
 
 function letterRow(where) {
-  const { plain, usual, size } = LETTERS[where];
-  const name = say(plain, usual);
+  const size = LETTERS[where];
+  const name = say(`view.${where}`);
   const its = () => state.letters[where] ?? {};
   const put = (change) => set({ letters: { ...state.letters, [where]: { ...its(), ...change } } });
   const fonts = [...new Set([...fontsHere, ...(its().font ? [its().font] : [])])];
   const about = element('small', { role: 'status' });
-  const font = element('select', { ariaLabel: `${name}のフォント` }, new Option('標準のフォント', ''), ...fonts.map((f) => new Option(f, f)), new Option('ほかのフォント…', '?'));
+  const font = element('select', { ariaLabel: say('view.font', { where: name }) }, new Option(say('view.fontUsual'), ''), ...fonts.map((f) => new Option(f, f)), new Option(say('view.fontOther'), '?'));
   font.value = its().font ?? '';
-  const other = element('input', { ariaLabel: `${name}のフォントの名前`, placeholder: 'フォントの名前', hidden: true, spellcheck: false, autocomplete: 'off' });
+  const other = element('input', { ariaLabel: say('view.fontNameOf', { where: name }), placeholder: say('view.fontName'), hidden: true, spellcheck: false, autocomplete: 'off' });
   font.onchange = () => {
     other.hidden = font.value !== '?';
     about.textContent = '';
@@ -326,43 +295,104 @@ function letterRow(where) {
   other.onchange = () => {
     const wanted = other.value.trim();
     if (!wanted) return;
-    if (!has(wanted)) { about.textContent = `「${wanted}」は、このパソコンに見つかりません。`; return; }
+    if (!has(wanted)) { about.textContent = say('view.fontAbsent', { font: wanted }); return; }
     if (![...font.options].some((o) => o.value === wanted)) font.lastChild.before(new Option(wanted, wanted));
     font.value = wanted;
     other.hidden = true;
-    about.textContent = evenly(wanted) ? '' : '文字ごとに幅が違うフォントなので、桁はそろいません。';
+    about.textContent = evenly(wanted) ? '' : say('view.fontUneven');
     put({ font: wanted });
     font.focus();
   };
   const sizes = [...new Set([...LETTER_SIZES, ...(its().size ? [its().size] : [])])].sort((a, b) => a - b);
-  const large = element('select', { ariaLabel: `${name}の文字の大きさ`, onchange: () => put({ size: Number(large.value) || undefined }) },
-    new Option(`標準（${size()}）`, ''), ...sizes.map((n) => new Option(n, n)));
+  const large = element('select', { ariaLabel: say('view.size', { where: name }), onchange: () => put({ size: Number(large.value) || undefined }) },
+    new Option(say('view.sizeUsual', { size: size() }), ''), ...sizes.map((n) => new Option(n, n)));
   large.value = its().size ?? '';
-  const sample = element('div', { className: 'sample', textContent: 'int led = 13; // 点灯 0O 1lI', ariaHidden: 'true' });
+  const sample = element('div', { className: 'sample', textContent: say('view.sample'), ariaHidden: 'true' });
   sample.style.font = `var(--${where}-size)/1.5 var(--${where}-font, ui-monospace), Menlo, Consolas, monospace`;
+  sample.style.background = `var(--${where}-paper)`;
+  sample.style.color = `var(--${where}-ink)`;
   return element('div', { className: 'letters' }, element('span', { textContent: name }), element('span', {}, font, other, large), sample, about);
+}
+
+/** Its name for this is there too, as everybody can read it */
+function languageRow() {
+  const names = [...new Set([say('view.language'), 'Language'])];
+  const select = element('select', {
+    onchange: async () => {
+      await chooseLanguage(select.value).then(() => { arrange(); changed(); }, console.error); // without a connection it stays as it is
+      show();
+      $('language').querySelector('select').focus();
+    },
+  }, ...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
+  select.value = language();
+  return element('label', { className: 'choice' }, element('span', {}, names[0], ...(names[1] ? [' ', element('small', { textContent: names[1], lang: 'en' })] : [])), select);
+}
+
+/** A little of the code as a theme has it */
+function swatch(name) {
+  const word = (kind, textContent) => element('span', { className: `t-${kind}`, textContent });
+  const piece = element('span', { className: 'swatch', ariaHidden: 'true' }, word('type', 'int'), ' led = ', word('number', '13'), ';\n', word('comment', '// 0 1 2'));
+  piece.dataset.theme = name;
+  return piece;
+}
+
+/** The themes; and, out of sight until somebody wants them, the colours one by one */
+function showColours() {
+  const themes = THEMES.map((name) => element('label', { className: 'theme' },
+    element('span', { className: 'swatches' }, ...(name === 'auto' ? ['light', 'dark'] : [name]).map(swatch)),
+    element('span', {}, element('input', { type: 'radio', name: 'theme', checked: name === theme(), onchange: () => { chooseTheme(name); showSingle(); } }), say(`view.theme.${name}`))));
+  const open = $('single')?.open ?? false;
+  $('colours').replaceChildren(
+    element('h3', { textContent: `${say('view.colours')} ` }, element('small', { textContent: say('view.coloursNote') })),
+    element('div', { id: 'themes', role: 'radiogroup', ariaLabel: say('view.colours') }, ...themes),
+    element('p', { id: 'faint', role: 'status' }),
+    element('details', { id: 'single', open }, element('summary', {}), element('div', {}), element('button', { id: 'all-usual', type: 'button', textContent: say('view.coloursUsual'), onclick: () => { forgetColours(); showSingle(); } })));
+  showSingle();
+}
+function showSingle() {
+  $('single').querySelector('div').replaceChildren(...Object.entries(PARTS).map(([group, parts]) => element('section', {}, element('h4', { textContent: say(`view.colourGroup.${group}`) }), ...parts.map((part) => {
+    const name = say(`view.colour.${part}`);
+    const input = element('input', { type: 'color', value: colourOf(part), oninput: () => { chooseColour(part, input.value); follow(); } });
+    const back = element('button', { type: 'button', textContent: '↺', ariaLabel: say('view.colourUsual', { part: name }), title: say('view.colourUsual', { part: name }), onclick: () => { chooseColour(part, null); follow(); input.focus(); } });
+    input.dataset.part = part;
+    return element('div', { className: 'colour' }, element('label', {}, input, name), back);
+  }))));
+  follow();
+}
+/** What goes with each colour: another that follows it, whether it can be put back, and whether all can be read */
+function follow() {
+  for (const input of $('single').querySelectorAll('input')) {
+    const { part } = input.dataset;
+    if (input.value !== colourOf(part)) input.value = colourOf(part);
+    input.closest('.colour').querySelector('button').hidden = !isOwn(part);
+  }
+  $('single').querySelector('summary').replaceChildren(`${say('view.eachColour')} `, element('small', { textContent: changes() ? say('view.coloursOwn', { n: changes() }) : '' }));
+  $('all-usual').hidden = !changes();
+  $('faint').textContent = faint();
 }
 
 function show() {
   fontsHere ??= FONTS.filter(has);
-  $('letters').replaceChildren(element('h3', { textContent: say('文字 ', 'フォント ') }, element('small', { textContent: `どの画面でも同じ。ページ全体は${key('+')}と${key('−')}で変わります` })), ...Object.keys(LETTERS).map(letterRow));
-  $('modes').replaceChildren(...Object.entries(MODES).map(([mode, { title, about }]) => element('label', { className: 'mode' },
+  showColours();
+  $('language').replaceChildren(languageRow());
+  $('letters').replaceChildren(element('h3', { textContent: `${say('view.letters')} ` }, element('small', { textContent: say('view.lettersNote', { larger: key('+'), smaller: key('−') }) })), ...Object.keys(LETTERS).map(letterRow));
+  $('modes').replaceChildren(...Object.keys(MODES).map((mode) => element('label', { className: 'mode' },
     element('input', { type: 'radio', name: 'mode', checked: mode === state.mode, onchange: () => { choose(mode); $('modes').querySelector(':checked').focus(); } }),
-    element('span', {}, element('strong', { textContent: title }), element('small', { textContent: cut(about) })))));
+    element('span', {}, element('strong', { textContent: say(`view.mode.${mode}`) }), element('small', { textContent: say(`view.mode.${mode}About`) })))));
   $('own').hidden = state.mode !== 'custom';
   if ($('own').hidden) return;
-  const buttons = Object.entries(BUTTONS).map(([name, label]) => {
+  const buttons = BUTTONS.map((name) => {
     const box = element('input', {
       type: 'checkbox', checked: view.bar.includes(name),
-      onchange: () => setOwn({ bar: Object.keys(BUTTONS).filter((b) => (b === name ? box.checked : view.bar.includes(b))) }),
+      onchange: () => setOwn({ bar: BUTTONS.filter((b) => (b === name ? box.checked : view.bar.includes(b))) }),
     });
-    return element('label', { className: 'tick' }, box, ` ${cut(label)}`);
+    return element('label', { className: 'tick' }, box, ` ${say(['run', 'state', 'examples', 'monitor'].includes(name) ? `view.button.${name}` : `bar.${name}`)}`);
   });
-  const anew = (mode) => element('button', { type: 'button', textContent: `${MODES[mode].title}の形`, onclick: () => { set({ own: structuredClone(MODES[mode].has), talk: null }); show(); } });
+  const anew = (mode) => element('button', { type: 'button', textContent: say('view.anewAs', { mode: say(`view.mode.${mode}`) }), onclick: () => { set({ own: structuredClone(MODES[mode].has), talk: null }); show(); } });
   $('own').replaceChildren(
-    ...ITEMS.map(([title, items]) => element('section', {}, element('h3', { textContent: title }), ...items.map(row))),
-    element('section', {}, element('h3', { textContent: '並べるボタン ' }, element('small', { textContent: '置かなくても、どれもメニューにあります' })), element('div', { className: 'ticks' }, ...buttons)),
-    element('section', {}, element('h3', { textContent: '選び直す ' }, element('small', { textContent: 'ここで選んだものは消えます' })), element('div', { className: 'anew' }, anew('beginner'), anew('experienced'))));
+    ...Object.entries(ITEMS).map(([title, items]) => element('section', {}, element('h3', { textContent: say(`view.${title}`) }), ...Object.entries(items).map(row))),
+    element('section', {}, element('h3', { textContent: `${say('view.buttons')} ` }, element('small', { textContent: say('view.buttonsNote') })), element('div', { className: 'ticks' }, ...buttons)),
+    element('section', {}, element('h3', { textContent: `${say('view.anew')} ` }, element('small', { textContent: say('view.anewNote') })), element('div', { className: 'anew' }, anew('beginner'), anew('experienced'))));
 }
 
 export function openView() {
@@ -370,9 +400,14 @@ export function openView() {
   $('view').showModal();
 }
 
-/** @param {() => void} onChange after the page has been arranged anew */
-export function startView(onChange) {
+/**
+ * @param {() => void} onChange after the page has been arranged anew
+ * @param {() => void} onRepaint after it has got other colours
+ */
+export function startView(onChange, onRepaint) {
   arrange();
+  document.body.classList.remove('starting');
   changed = onChange;
   onWindowChange(arrange); // other keys
+  startTheme(onRepaint);
 }

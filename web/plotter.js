@@ -1,8 +1,9 @@
 // The serial plotter: draws the numbers that a sketch prints, one line of text for each point in
 // time, in the form that Arduino's plotter takes: "23.5,40" or "temperature:23.5,humidity:40",
 // separated by commas, tabs or spaces.
+import { amount, say } from './lang.js';
 
-const COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']; // in this order, for the colour-blind
+const SERIES = 8; // so many colours has each theme in style.css, in an order for the colour-blind
 const LIMIT = 5000; // points kept
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 
@@ -30,6 +31,13 @@ function ticks(low, high, count) {
   return list;
 }
 
+/** Those of the page as it is now; classic.html has none */
+function colours() {
+  const page = getComputedStyle(document.documentElement);
+  const of = (name, other) => page.getPropertyValue(`--${name}`).trim() || other;
+  return { series: of('series', '#257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17 #6a4ce2 #ec4647').split(' '), words: of('quiet', '#666'), lines: of('line', '#e7e7e7'), pointer: of('edge', '#999'), paper: of('paper', '#fff') };
+}
+
 export class Plotter {
   #canvas;
   #legend;
@@ -43,6 +51,7 @@ export class Plotter {
   #left = false; // whether some values had no colour left
   #waiting = false;
   #pointer = null;
+  #colours = colours();
 
   constructor({ canvas, legend, tip }) {
     this.#canvas = canvas;
@@ -52,6 +61,9 @@ export class Plotter {
     canvas.onpointermove = (e) => { this.#pointer = e.offsetX; this.#redraw(); };
     canvas.onpointerleave = () => { this.#pointer = null; this.#redraw(); };
   }
+
+  /** The same once more: in other colours, or in another language */
+  repaint() { this.#colours = colours(); this.#redraw(); }
 
   set shown(points) { this.#shown = points; this.#redraw(); }
 
@@ -84,10 +96,10 @@ export class Plotter {
       if (!values) continue;
       const point = [];
       values.forEach(([name, value], i) => {
-        const key = name ?? `値${i + 1}`;
+        const key = name ?? say('plot.value', { n: i + 1 });
         let at = this.#names.indexOf(key);
         if (at < 0) {
-          if (this.#names.length === COLOURS.length) { this.#left = true; return; }
+          if (this.#names.length === SERIES) { this.#left = true; return; }
           at = this.#names.push(key) - 1;
         }
         point[at] = value;
@@ -119,9 +131,9 @@ export class Plotter {
     this.#drawLegend(points);
     this.#tip.hidden = true;
     if (!points.length) {
-      g.fillStyle = '#666';
+      g.fillStyle = this.#colours.words;
       g.textAlign = 'center';
-      g.fillText('数値の行を受信すると、ここに描きます（例: 23.5,40 や temp:23.5,hum:40）', width / 2, height / 2);
+      g.fillText(say('plot.empty'), width / 2, height / 2);
       return;
     }
 
@@ -140,8 +152,8 @@ export class Plotter {
     const y = (v) => bottom - (bottom - top) * (v - low) / (high - low);
 
     g.lineWidth = 1;
-    g.strokeStyle = '#e7e7e7';
-    g.fillStyle = '#666';
+    g.strokeStyle = this.#colours.lines;
+    g.fillStyle = this.#colours.words;
     g.textAlign = 'right';
     g.textBaseline = 'middle';
     for (const [value, text] of marks) {
@@ -152,14 +164,14 @@ export class Plotter {
     g.textBaseline = 'top';
     const first = count - points.length; // the number of the first point shown
     g.textAlign = 'left';
-    g.fillText(`${(first + 1).toLocaleString()}行目`, Math.min(x(0), right - 160), bottom + 6);
+    g.fillText(say('plot.line', { line: amount(first + 1) }), Math.min(x(0), right - 160), bottom + 6);
     g.textAlign = 'right';
-    g.fillText(`${count.toLocaleString()}行目`, right, bottom + 6);
+    g.fillText(say('plot.line', { line: amount(count) }), right, bottom + 6);
 
     g.lineWidth = 2;
     g.lineJoin = g.lineCap = 'round';
     this.#names.forEach((_, s) => {
-      g.strokeStyle = COLOURS[s];
+      g.strokeStyle = this.#colours.series[s];
       g.beginPath();
       let drawing = false;
       points.forEach((point, i) => {
@@ -173,14 +185,14 @@ export class Plotter {
     if (this.#pointer === null) return;
     const i = Math.max(0, Math.min(points.length - 1, Math.round((this.#pointer - left) / (right - left) * across - this.#shown + points.length)));
     g.lineWidth = 1;
-    g.strokeStyle = '#999';
+    g.strokeStyle = this.#colours.pointer;
     g.beginPath(); g.moveTo(x(i), top); g.lineTo(x(i), bottom); g.stroke();
     points[i].forEach((v, s) => {
       g.beginPath(); g.arc(x(i), y(v), 4, 0, 7);
-      g.fillStyle = COLOURS[s]; g.fill();
-      g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+      g.fillStyle = this.#colours.series[s]; g.fill();
+      g.lineWidth = 2; g.strokeStyle = this.#colours.paper; g.stroke();
     });
-    this.#tip.replaceChildren(`${(first + i + 1).toLocaleString()}行目`, ...this.#items(points[i]));
+    this.#tip.replaceChildren(say('plot.line', { line: amount(first + i + 1) }), ...this.#items(points[i]));
     this.#tip.hidden = false;
     const over = x(i) + 12 + this.#tip.offsetWidth > width;
     this.#tip.style.left = `${over ? x(i) - 12 - this.#tip.offsetWidth : x(i) + 12}px`;
@@ -191,7 +203,7 @@ export class Plotter {
       if (point[s] === undefined) return [];
       const item = document.createElement('span');
       const key = document.createElement('i');
-      key.style.background = COLOURS[s];
+      key.style.background = this.#colours.series[s];
       item.append(key, `${name} `, Object.assign(document.createElement('b'), { textContent: point[s] }));
       return [item];
     });
@@ -201,6 +213,6 @@ export class Plotter {
   #drawLegend(points) {
     const last = [];
     for (const point of points.slice(-50)) point.forEach((v, s) => { last[s] = v; });
-    this.#legend.replaceChildren(...this.#items(last), ...(this.#left ? [`${COLOURS.length}本まで描きます`] : []));
+    this.#legend.replaceChildren(...this.#items(last), ...(this.#left ? [say('plot.most', { count: SERIES })] : []));
   }
 }

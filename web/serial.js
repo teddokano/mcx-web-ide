@@ -1,4 +1,6 @@
 // The serial monitor, over WebSerial
+import { say } from './lang.js';
+
 const NXP = 0x1fc9;
 
 export class SerialMonitor {
@@ -17,7 +19,7 @@ export class SerialMonitor {
 
   /** Call it from a click: the browser may show its list of ports. */
   async open(baudRate) {
-    if (!('serial' in navigator)) throw new Error('このブラウザーはWebSerialに対応していません。PCのChromeかEdgeで開いてください。');
+    if (!('serial' in navigator)) throw new Error(say('talk.noSerial'));
     const known = (await navigator.serial.getPorts()).filter((p) => p.getInfo().usbVendorId === NXP);
     const port = known.length === 1 ? known[0] : await navigator.serial.requestPort({ filters: [{ usbVendorId: NXP }] });
     await port.open({ baudRate });

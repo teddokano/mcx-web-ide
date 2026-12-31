@@ -1,4 +1,5 @@
 // The versions of the core that this page has, and what comes with each of them
+import { say } from './lang.js';
 import { compareVersions } from './library.js';
 
 export const BOARD_ID = 'frdm_mcxa153';
@@ -21,7 +22,7 @@ export function coreInfo(version) {
   if (!known.has(version)) {
     const info = (async () => {
       const response = await fetch(`./sdk/${BOARD_ID}/${version}.examples.json.gz`);
-      if (!response.ok) throw new Error(`コア${version}の一覧を読み込めません（${response.status}）`);
+      if (!response.ok) throw new Error(say('load.core', { version, status: response.status }));
       return JSON.parse(await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text());
     })();
     known.set(version, info);
@@ -30,8 +31,5 @@ export function coreInfo(version) {
   return known.get(version);
 }
 
-/** The board's menus that can be chosen from here: those that make_sdk.py has built the core for. `note`: when to change it */
-export const MENUS = {
-  opt: { label: '変換のしかた', term: '最適化', values: { o2: '速さ優先（-O2）', os: '小ささ優先（-Os）' }, note: '大きすぎてボードに入らないときは、小ささ優先に。' },
-  eeprom: { label: '電源を切っても残る記憶', term: 'EEPROM', values: { on: 'あり（1KB）', off: 'なし（フラッシュ +16KB）' }, note: '「なし」にすると、プログラムの場所が16KB増えます。' },
-};
+/** The board's menus that can be chosen from here, with the choices that make_sdk.py has built the core for: the first is the usual one */
+export const MENUS = { opt: ['o2', 'os'], eeprom: ['on', 'off'] };

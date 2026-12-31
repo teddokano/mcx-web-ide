@@ -1,6 +1,7 @@
 // The large files: the compiler and the packs of the core. On the published site they are kept in
 // the browser under their hash, so that each is downloaded once, however often the site changes.
 import { ASSETS } from './config.js';
+import { Told, say } from './lang.js';
 
 const CACHE = 'mcx-web-ide'; // other pages of the same host may have theirs
 const TYPES = { wasm: 'application/wasm' };
@@ -18,7 +19,7 @@ async function download(url, size, onProgress) {
     done += part.length;
     onProgress?.(done, size);
   }
-  if (size !== null && done !== size) throw new Error(`${url}: 途中で切れました（${done} / ${size}バイト）`);
+  if (size !== null && done !== size) throw new Told(say('load.cut', { url, done, size }));
   return new Blob(parts);
 }
 
@@ -39,6 +40,5 @@ export async function load(path, onProgress) {
     // No room: it is downloaded again next time
     await cache?.put(address(asset.hash), new Response(data)).then(() => forget(cache)).catch(() => {});
   }
-  const packed = asset.file !== path; // else it is a .gz that its reader unpacks
-  return new Response(packed ? data.stream().pipeThrough(new DecompressionStream('gzip')) : data, { headers });
+  return new Response(asset.packed ? data.stream().pipeThrough(new DecompressionStream('gzip')) : data, { headers });
 }

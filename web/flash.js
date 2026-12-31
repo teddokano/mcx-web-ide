@@ -1,4 +1,6 @@
 // Writes a sketch to the board over WebUSB, with probe-rs compiled to WebAssembly (probe-web).
+import { Told, say } from './lang.js';
+
 const NXP = 0x1fc9;
 const CHIP = 'MCXA153';
 const BOARD = /MCXA153/i;
@@ -10,12 +12,12 @@ const isMcuLink = (d) => d.vendorId === NXP;
  * Call it from a click; the browser shows its list only then.
  */
 export async function chooseBoard({ again = false } = {}) {
-  if (!('usb' in navigator)) throw new Error('このブラウザーはWebUSBに対応していません。PCのChromeかEdgeで開いてください。');
+  if (!('usb' in navigator)) throw new Told(say('flash.noUsb'));
   const known = again ? [] : (await navigator.usb.getDevices()).filter((d) => isMcuLink(d) && BOARD.test(d.productName ?? ''));
   const device = known.length === 1 ? known[0] : await navigator.usb.requestDevice({ filters: [{ vendorId: NXP }] });
   // An MCU-Link gives its board's name. Another FRDM board has another chip, and this is no sketch for it
   if (!BOARD.test(device.productName ?? ''))
-    throw new Error(`FRDM-MCXA153ではありません: ${device.productName || '名前のない機器'}。書き込みを中止しました。`);
+    throw new Told(say('flash.otherBoard', { board: 'FRDM-MCXA153', name: device.productName || say('flash.nameless') }));
   return device;
 }
 
@@ -32,7 +34,7 @@ let careful = false; // after a failure: 1 MHz, and all as probe-rs does it by i
 /** Has probe-rs write 4 KB at a time instead of 128 bytes: see tools/make_flash_algo.py */
 async function writeInLargePieces(client) {
   const response = await fetch(new URL('./mcxa153.yaml', import.meta.url));
-  if (!response.ok) throw new Error('書き込みの設定を読み込めませんでした。もう一度試してください。');
+  if (!response.ok) throw new Told(say('flash.noSettings'));
   await client.loadChipFamily(await response.text());
 }
 
@@ -53,13 +55,13 @@ function flashParts(elf) {
  * Reads back what has been written and compares every byte. probe-rs can check too, but it sends all of it
  * to the board once more, 128 bytes at a time with several exchanges for each
  */
-async function check(session, elf, say) {
+async function check(session, elf, onProgress) {
   const core = session.core(0);
   const parts = flashParts(elf);
   const total = parts.reduce((n, { bytes }) => n + bytes.length, 0);
-  if (!total) throw new Error('照合するものがありません。');
+  if (!total) throw new Told(say('flash.nothing'));
   let done = 0;
-  say(done, total);
+  onProgress(done, total);
   for (const { address, bytes } of parts) {
     for (let at = 0; at < bytes.length;) {
       const from = (address + at) & ~3; // it reads whole words
@@ -68,10 +70,10 @@ async function check(session, elf, say) {
       const words = await core.readMemory32(from, Math.ceil((skip + want.length) / 4));
       const got = new Uint8Array(words.buffer, words.byteOffset, words.byteLength).subarray(skip, skip + want.length);
       if (got.length !== want.length || want.some((byte, i) => byte !== got[i]))
-        throw new Error('ボードから読み返した内容が、書き込んだものと違います。もう一度書き込んでください。');
+        throw new Told(say('flash.different'));
       at += want.length;
       done += want.length;
-      say(done, total);
+      onProgress(done, total);
     }
   }
 }
@@ -91,7 +93,7 @@ export async function writeSketch({ elf, serial, onProgress }) {
   try {
     const probes = await client.listProbes();
     const probe = probes.find((p) => p.serial_number === serial);
-    if (!probe) throw new Error('ボードが見つかりません。USBケーブルを挿し直してください。');
+    if (!probe) throw new Told(say('flash.notFound'));
     attaching = true;
     if (!careful) await writeInLargePieces(client);
     const session = await client.attach({ probe, chip: CHIP, protocol: 'Swd', speedKhz: careful ? 1000 : SPEED });

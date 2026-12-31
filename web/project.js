@@ -1,6 +1,7 @@
 // sketch.yaml, the project file of arduino-cli: the core's version, the board's options and the
 // libraries that a sketch is built with. Only those are read and written, line by line, so that the rest of the file stays
 // as it is.
+import { say } from './lang.js';
 
 const PACKAGE = 'nxp:mcx';
 const INDEX = 'https://raw.githubusercontent.com/teddokano/mcx-arduino-core/main/package_nxp_mcx_index.json';
@@ -67,7 +68,7 @@ export function withCore(text, board, version) {
     lines[profile.at] = lines[profile.at].replace(PLATFORM, (_, before, old, after) => `${before} (${version})${after}`);
     return lines.join(text.includes('\r\n') ? '\r\n' : '\n');
   }
-  if (top >= 0 && !/^profiles:\s*(#.*)?$/.test(lines[top])) throw new Error('この書き方のprofilesには書き足せません');
+  if (top >= 0 && !/^profiles:\s*(#.*)?$/.test(lines[top])) throw new Error(say('folder.projectForm'));
   let name = board;
   for (let n = 2; profiles.some((p) => p.name === name); n++) name = `${board}_${n}`;
   const at = ' '.repeat(depth ?? 2);
@@ -125,6 +126,18 @@ export function librariesOf(text, board) {
     const [, , dependency, name, version] = LIBRARY.exec(lines[i]) ?? [];
     return name ? { name, version: version.trim(), ...(dependency ? { dependency: true } : {}) } : null;
   }).filter(Boolean);
+}
+
+// Where on GitHub a library is, for a gist, which cannot have the copy: a comment, as arduino-cli has no form for it
+const PLACE = /^# github: (.+@[0-9a-f]{40})$/;
+/** @param {string | null} text @returns {string[]} <owner>/<repository>/<path>@<commit> */
+export const placesIn = (text) => (text ?? '').split(/\r?\n/).map((line) => PLACE.exec(line)?.[1]).filter(Boolean);
+/** @param {string | null} text @param {string[]} places instead of those that are there */
+export function withPlaces(text, places) {
+  if (!text || (!places.length && !placesIn(text).length)) return text;
+  const lines = text.split(/\r?\n/).filter((line) => !PLACE.test(line));
+  while (lines.at(-1) === '') lines.pop();
+  return [...lines, ...places.map((p) => `# github: ${p}`), ''].join('\n');
 }
 
 /** The folders of the copies, for any board @param {string | null} text */

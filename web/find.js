@@ -1,4 +1,5 @@
 // Find and replace in the file that is shown
+import { say } from './lang.js';
 
 const literal = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
@@ -88,7 +89,7 @@ export class FindBar {
 
   #say() {
     const { query, count, one, all, previous, next } = this.#bar.elements;
-    count.value = !query.value ? '' : this.#matches.length ? `${this.#current + 1} / ${this.#matches.length}` : '見つかりません';
+    count.value = !query.value ? '' : this.#matches.length ? `${this.#current + 1} / ${this.#matches.length}` : say('find.none');
     for (const button of [one, all, previous, next]) button.disabled = !this.#matches.length;
     this.#editor().showMatches(this.#matches, this.#current);
   }
@@ -124,7 +125,7 @@ export class FindBar {
     const back = document.activeElement;
     editor.replace(from, to, changed);
     this.#search(0);
-    count.value = `${matches.length}件を置き換えました`;
+    count.value = say('find.replaced', { n: matches.length });
     back.focus();
   }
 }

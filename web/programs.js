@@ -1,5 +1,7 @@
 // The programs that somebody has made, all kept in the browser: there is nothing to save, and
 // opening one never loses another
+import { language, say } from './lang.js';
+
 const KEY = 'mcx-web-ide.programs';
 const NOW = 'mcx-web-ide.current';
 
@@ -78,9 +80,9 @@ export const make = (parts) => ({
 
 export function whenText(time) {
   const minutes = Math.floor((Date.now() - time) / 60000);
-  if (minutes < 1) return 'たったいま';
-  if (minutes < 60) return `${minutes}分前`;
+  if (minutes < 1) return say('shelf.justNow');
+  if (minutes < 60) return say('shelf.minutes', { n: minutes });
   const date = new Date(time);
-  if (date.toDateString() === new Date().toDateString()) return `今日 ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  if (date.toDateString() === new Date().toDateString()) return say('shelf.today', { time: `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}` });
+  return date.toLocaleDateString(language(), { month: 'short', day: 'numeric' });
 }

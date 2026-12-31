@@ -5,10 +5,10 @@
 ## 作り方と試し方
 
 1. 部品をそろえる（[BROWSER_BUILD.md](BROWSER_BUILD.md)、[CORE_VERSIONS.md](CORE_VERSIONS.md)、`tools/make_probe.py`、`tools/make_format.py`。`probe-web`の版を変えたら`tools/make_flash_algo.py`も）
-2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（80ファイル、43.1MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
+2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（96ファイル、43.3MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
 3. `python3 tools/serve.py 8154 build/site` … http://localhost:8154/mcx-web-ide/ で、公開先と同じ下の階層に置いた形を試す
 
-- `index.html`と、専用のウィンドウのための`manifest.webmanifest`・`icon.svg`のほかは、中身から作った名前のフォルダー（`v/…/`）に入る。更新の途中で、古いファイルと新しいファイルが混ざらない
+- リリースごとのファイルは、中身から作った名前のフォルダー（`v/…/`）に入る。更新の途中で、古いファイルと新しいファイルが混ざらない。大きい部品は`parts/`で共有する。前のバージョンの残し方は[RELEASES.md](RELEASES.md)
 - コンパイラーは`.gz`で置き、ページの中で展開する。置き場所の圧縮の設定に左右されない。最初のビルドで22.5MBを読み込む。整形の部品（1.1MB）は、初めて整形するときに読み込む
 - コンパイラーとコアの部品は、中身のハッシュを名前にしてブラウザー（Cache API）に残す。2回目からは読み込まない。サイトを更新しても、変わらない部品は取り直さない
 - 手元で開く`web/`は、これまでどおり圧縮も保存もしない（`web/config.js`の`ASSETS`が`null`）
@@ -50,7 +50,7 @@ GitHub Pagesを使う場合、公式の制限は、サイト1GB、1か月100GB�
   3.2は、Platformを使って競合するサービスを作ることも禁じている。ブラウザーのIDEがこれに当たるかは書かれていない
 - ライブラリの一覧（`library_index.json`）がPlatformの内容に当たるかは書かれていない。サーバーは、ほかのサイトからの読み込みを技術的には許している（CORSが`*`）。
   一覧の元の登録リスト（arduino/library-registry）はCC0だが、一覧そのもののライセンスの記載は見つからなかった
-- 切ると、ライブラリの追加は`.zip`だけになる。`sketch.yaml`や共有リンクに名前のあるライブラリは、取得できないと表示する
+- 切ると、ライブラリの追加は`.zip`と、GitHubのアドレス（経験者向けとカスタム）だけになる。`sketch.yaml`や共有リンクに名前のあるライブラリは、取得できないと表示する
 - 許可が得られたら`python3 tools/make_site.py --library-list`で入れる
 - 画面の名前に「Arduino」は入れず、公式のものではないことをメニューの下に書いた
 

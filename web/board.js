@@ -3,6 +3,7 @@
 // The USB connectors are at the top.
 
 import { isCode } from './kinds.js';
+import { language, list, say } from './lang.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 export const WIDTH = 53.34;
@@ -19,15 +20,15 @@ const PINS = Object.fromEntries([
 ]);
 
 const LED = [17.4, 85.4];
-const LEDS = { LED_BUILTIN: ['緑のLED', '#2fd06a'], LEDG: ['緑のLED', '#2fd06a'], LEDR: ['赤のLED', '#ff5a4f'], LEDB: ['青のLED', '#4f8cff'] };
+const LEDS = { LED_BUILTIN: ['green', '#2fd06a'], LEDG: ['green', '#2fd06a'], LEDR: ['red', '#ff5a4f'], LEDB: ['blue', '#4f8cff'] };
 const BUTTONS = { SW2: [4.1, 78], SW3: [48.9, 78] };
 
-/** What a name in the code is called: '緑のLED', 'ボタンSW2', '端子D3', or null */
+/** What a name in the code is called within a sentence: 'the green LED', 'button SW2', 'pin D3', or null */
 export function plainName(name) {
-  if (name in LEDS) return LEDS[name][0];
-  if (name in BUTTONS) return `ボタン${name}`;
-  if (name in PINS) return `端子${name}`;
-  return /^\d+$/.test(name) && `D${Number(name)}` in PINS ? `端子D${Number(name)}` : null;
+  if (name in LEDS) return say(`board.part.${LEDS[name][0]}`);
+  if (name in BUTTONS) return say('board.part.button', { name });
+  if (name in PINS) return say('board.part.pin', { name });
+  return /^\d+$/.test(name) && `D${Number(name)}` in PINS ? say('board.part.pin', { name: `D${Number(name)}` }) : null;
 }
 
 /** The code with its comments and strings blanked out, every character in its place */
@@ -56,10 +57,10 @@ export function partsIn(files) {
   const leds = Object.keys(LEDS).filter((n) => words.has(n));
   if (leds.length) {
     const colours = [...new Set(leds.map((n) => LEDS[n][1]))];
-    parts.push({ id: 'led', at: LED, label: colours.length > 1 ? 'LED' : LEDS[leds[0]][0], names: leds, colours });
+    parts.push({ id: 'led', at: LED, label: say(`board.label.${colours.length > 1 ? 'leds' : LEDS[leds[0]][0]}`), names: leds, colours });
   }
-  for (const n of Object.keys(BUTTONS)) if (words.has(n)) parts.push({ id: n, at: BUTTONS[n], label: 'ボタン', names: [n] });
-  if (words.has('Wire1')) parts.push({ id: 'sensor', at: [21.5, 75.1], label: '温度センサー', names: ['Wire1'] });
+  for (const n of Object.keys(BUTTONS)) if (words.has(n)) parts.push({ id: n, at: BUTTONS[n], label: say('board.label.button'), names: [n] });
+  if (words.has('Wire1')) parts.push({ id: 'sensor', at: [21.5, 75.1], label: say('board.label.sensor'), names: ['Wire1'] });
   const pins = new Map(); // of the board -> in the code
   const use = (pin, name) => { if (pin in PINS && !/^(AREF|GND)$/.test(pin)) pins.set(pin, [...(pins.get(pin) ?? []), name]); };
   for (const n of Object.keys(PINS)) if (words.has(n)) use(n, n);
@@ -70,7 +71,7 @@ export function partsIn(files) {
   }
   for (const [name, value] of Object.entries(given)) if (forPin(name) && /^\d+$/.test(value)) use(`D${Number(value)}`, name);
   if (words.has('Wire')) for (const n of ['D18', 'D19']) use(n, 'Wire');
-  for (const [pin, names] of pins) parts.push({ id: pin, at: PINS[pin], label: `端子${pin}`, names: [...new Set(names)] });
+  for (const [pin, names] of pins) parts.push({ id: pin, at: PINS[pin], label: say('board.label.pin', { name: pin }), names: [...new Set(names)] });
   // The program's own names for them too
   for (const [name, value] of Object.entries(given)) parts.find((p) => p.names.includes(value) && !p.names.includes(name))?.names.push(name);
   return parts;
@@ -90,7 +91,7 @@ function drawing(detailed) {
   const socket = '#0b0c0e';
   const metal = '#c3c8d0';
   const out = [
-    box(0, 0, WIDTH, HEIGHT, '#24262b', { rx: 1.8 }),
+    box(0, 0, WIDTH, HEIGHT, '#24262b', { rx: 1.8, class: 'pcb' }),
     ...[16, 30].map((x) => box(x, -1.2, 8.4, 7.7, metal, { rx: 0.8 })),
     ...[[46.86, 24.9, 25.7], [46.86, 51.8, 20.6], [1.14, 34.4, 20.6], [1.14, 56.9, 15.5]].map(([x, y, h]) => box(x, y, 5.34, h, socket, { rx: 0.4 })),
     ...[13.9, 37.1].map((x) => box(x, 50.9, 2.8, 20.6, socket, { rx: 0.4 })),
@@ -138,9 +139,8 @@ export class BoardView {
     this.#box = box;
     this.#onPart = onPart;
     // The cable comes from above, into the right one of the two connectors
-    this.#cable.append(box_(31.4, -13, 5.6, 14.4), element('path', { d: 'M34.2 -13 V-40', class: 'wire' }));
+    this.#cable.append(element('rect', { x: 31.4, y: -13, width: 5.6, height: 14.4, rx: 1.2, class: 'plug' }), element('path', { d: 'M34.2 -13 V-40', class: 'wire' }));
     this.#svg = element('svg', { viewBox: `-2 -17 ${WIDTH + 4} ${HEIGHT + 19}`, class: 'board', role: 'img' }, this.#cable, ...drawing(true), this.#lit);
-    this.#svg.setAttribute('aria-label', 'ボードの図。USB端子を上にして、右側がMCU-Link');
     box.replaceChildren(this.#svg, this.#lines, this.#labels);
     new ResizeObserver(() => this.#place()).observe(box);
   }
@@ -153,8 +153,10 @@ export class BoardView {
    */
   show(state) {
     const parts = partsIn(state.files);
-    const same = JSON.stringify([parts, state.plug, state.first]) === JSON.stringify([this.#state.parts, this.#state.plug, this.#state.first]);
-    this.#state = { ...state, parts };
+    const next = { ...state, parts, language: language() };
+    const drawn = ({ parts, plug, first, language }) => JSON.stringify([parts, plug, first, language]);
+    const same = drawn(next) === drawn(this.#state);
+    this.#state = next;
     if (!same) this.#draw();
   }
 
@@ -168,6 +170,7 @@ export class BoardView {
 
   #draw() {
     const { parts, plug, first } = this.#state;
+    this.#svg.setAttribute('aria-label', say('board.picture'));
     this.#cable.classList.toggle('in', plug === null);
     const shown = first ? [] : parts; // without the cable too: that is when wires are put in
     this.#lit.replaceChildren(
@@ -184,9 +187,9 @@ export class BoardView {
     const room = plug === null ? 6 : 4;
     const seen = shown.slice(0, shown.length > room ? room - 1 : room);
     this.#labels.replaceChildren(
-      ...(plug === null ? [] : [this.#label({ at: [38.4, 2.6], id: 'usb', label: plug, note: '基板に「MCU-Link」とある、右側の端子' })]),
-      ...seen.map((p) => this.#label({ ...p, note: p.names.filter((n) => n !== p.id || p.id in BUTTONS).join('、') })));
-    if (seen.length < shown.length) this.#labels.append(Object.assign(document.createElement('p'), { className: 'quiet', textContent: `ほかに${shown.length - seen.length}か所` }));
+      ...(plug === null ? [] : [this.#label({ at: [38.4, 2.6], id: 'usb', label: plug, note: say('board.plugNote') })]),
+      ...seen.map((p) => this.#label({ ...p, note: list(p.names.filter((n) => n !== p.id || p.id in BUTTONS)) })));
+    if (seen.length < shown.length) this.#labels.append(Object.assign(document.createElement('p'), { className: 'quiet', textContent: say('board.more', { n: shown.length - seen.length }) }));
     this.#place();
     if (this.#chosen) { const id = this.#chosen; this.#chosen = null; for (const e of this.#box.querySelectorAll('[data-part]')) if (e.dataset.part === id) e.classList.add('chosen'); this.#chosen = id; }
   }
@@ -198,7 +201,7 @@ export class BoardView {
     e.dataset.part = id;
     e.part_ = part;
     e.append(Object.assign(document.createElement('strong'), { textContent: label }), Object.assign(document.createElement(names ? 'code' : 'span'), { textContent: note }));
-    if (names) { e.title = 'コードの中の場所へ'; e.onclick = () => this.#onPart(part); }
+    if (names) { e.title = say('board.toCode'); e.onclick = () => this.#onPart(part); }
     return e;
   }
 
@@ -226,5 +229,3 @@ export class BoardView {
     if (more) more.style.top = `${all.height - rest}px`;
   }
 }
-
-function box_(x, y, width, height) { return box(x, y, width, height, '#5b616c', { rx: 1.2 }); }

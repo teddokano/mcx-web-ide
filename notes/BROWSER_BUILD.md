@@ -19,7 +19,7 @@ FRDM-MCXA153用のスケッチを、ブラウザーの中のclangとlldでコン
 ```js
 const w = new Worker('/builder.js', { type: 'module' });
 w.onmessage = async ({ data: r }) => { if (r.type === 'done') for (const [k, v] of Object.entries(r.files)) await fetch('/out/' + k, { method: 'PUT', body: v }); };
-w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('/examples/BlinkSerial/BlinkSerial.ino')).text() } });
+w.postMessage({ board: 'frdm_mcxa153', core: '1.0.2', name: 'BlinkSerial', files: { 'BlinkSerial.ino': await (await fetch('/examples/ja/BlinkSerial/BlinkSerial.ino')).text() } });
 ```
 
 `web/toolchain/`・`web/sdk/`・`web/probe/`・`web/format/`・`build/`はGitに入れない。`make_sdk.py`は、コアのリポジトリの作業ツリーとブランチ、普段のArduinoの環境を変えない

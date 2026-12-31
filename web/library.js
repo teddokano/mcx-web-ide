@@ -2,6 +2,7 @@
 // library a header is taken from when two have it.
 
 import { READABLE, isCode } from './kinds.js';
+import { say } from './lang.js';
 
 const TEXT = new TextDecoder();
 const ASIDE = /^(examples?|extras?|docs?|tests?|images?|\..*)$/i; // folders at the top that are no code
@@ -15,23 +16,40 @@ export const MADE = 2;
 /** The folder it gets in the build and in a sketch's folder */
 export const folderOf = (name) => name.replace(/[^\w.-]+/g, '_').replace(/^\.+/, '_');
 
-const properties = (text) => Object.fromEntries(text.split(/\r?\n/)
+/** What a library.properties says */
+export const properties = (text) => Object.fromEntries(text.split(/\r?\n/)
   .filter((line) => /^[^#=]+=/.test(line))
   .map((line) => { const i = line.indexOf('='); return [line.slice(0, i).trim(), line.slice(i + 1).trim()]; }));
 
 const list = (value) => (value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+
+/** An archive has it all in one folder; that is where library.properties, or failing that a header, is */
+function placeIn(paths) {
+  const shallow = (test) => paths.filter(test).sort((a, b) => a.split('/').length - b.split('/').length)[0];
+  const mark = shallow((p) => /(^|\/)library\.properties$/.test(p)) ?? shallow((p) => HEADER.test(p));
+  if (!mark) throw new Error(say('library.notOne'));
+  return { mark, base: mark.slice(0, mark.lastIndexOf('/') + 1).replace(/(^|\/)src\/$/, '$1') };
+}
+
+/** Those of the paths that makeLibrary() has a use for */
+export function neededIn(paths) {
+  const { base } = placeIn(paths);
+  return paths.filter((path) => {
+    if (!path.startsWith(base)) return false;
+    const rel = path.slice(base.length);
+    const [first, ...more] = rel.split('/');
+    if (more.length && /^examples?$/i.test(first)) return isCode(rel.replace(/\.pde$/, '.ino'));
+    return !first.startsWith('.') && !(more.length && ASIDE.test(first)) && !NOT_CODE.test(rel);
+  });
+}
 
 /**
  * @param {Map<string, Uint8Array>} entries the files of an archive or a folder
  * @param {{ name: string, version: string }} [fallback] for a library without library.properties
  */
 export function makeLibrary(entries, fallback = null) {
-  // An archive has it all in one folder; that is where library.properties, or failing that a header, is
   const paths = [...entries.keys()].filter((p) => !p.startsWith('__MACOSX/'));
-  const shallow = (test) => paths.filter(test).sort((a, b) => a.split('/').length - b.split('/').length)[0];
-  const mark = shallow((p) => /(^|\/)library\.properties$/.test(p)) ?? shallow((p) => HEADER.test(p));
-  if (!mark) throw new Error('Arduinoのライブラリではありません（library.properties もヘッダーもありません）');
-  const base = mark.slice(0, mark.lastIndexOf('/') + 1).replace(/(^|\/)src\/$/, '$1');
+  const { mark, base } = placeIn(paths);
 
   const files = {};
   const examples = {};
@@ -100,7 +118,7 @@ export function satisfies(version, condition) {
   if (!condition) return true;
   return condition.split('||').some((all) => all.split('&&').every((one) => {
     const [, op, wanted] = /^[\s(]*(\^|~|[<>]=?|=)?\s*([^\s()]+)[\s)]*$/.exec(one) ?? [];
-    if (!wanted) throw new Error(`読めない条件です: ${condition}`);
+    if (!wanted) throw new Error(say('library.condition', { condition }));
     const order = compareVersions(version, wanted);
     const [major, minor] = [version, wanted].map((v) => v.split('.')).reduce((v, w) => [v[0] === w[0], v[0] === w[0] && v[1] === w[1]]);
     return { '=': order === 0, '>=': order >= 0, '<=': order <= 0, '>': order > 0, '<': order < 0, '^': order >= 0 && major, '~': order >= 0 && minor }[op ?? '='];

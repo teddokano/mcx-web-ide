@@ -1,6 +1,7 @@
 // Puts the code in order, with LLVM's clang-format (tools/make_format.py). It is fetched when it is
 // first asked for
 import { load } from './assets.js';
+import { say } from './lang.js';
 
 /** Only spaces and the ends of lines change. The includes keep their order, and nothing is cut to a width */
 const STYLE = JSON.stringify({
@@ -42,7 +43,7 @@ export async function format(code) {
   tool ??= start();
   try {
     const result = (await tool).format(code, 'sketch.cpp', STYLE);
-    if (bare(result) !== bare(code)) throw new Error('空白のほかも変わってしまうため、やめました');
+    if (bare(result) !== bare(code)) throw new Error(say('note.tidyMore'));
     return result;
   } catch (error) {
     tool = null; // after a failed download, or in a state that nobody knows: from the beginning next time

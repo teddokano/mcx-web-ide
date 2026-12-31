@@ -3,6 +3,7 @@
 // say ({ type: 'said', text }); all of that is in the result too.
 import { load } from './assets.js';
 import { isSource } from './kinds.js';
+import { Told, list, say, speak } from './lang.js';
 import { folderOf, priority } from './library.js';
 import { get, put } from './library-store.js';
 import { inoToCpp } from './sketch.js';
@@ -77,7 +78,7 @@ function cFlags(cxxflags) {
 }
 
 let tools = null; // the compiler's session, once started
-let versions = ''; // of clang and lld, as they say it
+let versions = []; // of clang and lld, as they say it
 let sdk = null; // the pack that is unpacked in it
 
 async function startTools() {
@@ -90,7 +91,7 @@ async function startTools() {
   let text = '';
   const stdout = (bytes) => { if (bytes !== null) text += decoder.decode(bytes); };
   for (const tool of ['clang', 'ld.lld']) await session.run([tool, '--version'], { stdout, stderr() {} });
-  versions = (text.match(/^(clang version|LLD) [\d.]+/gm) ?? []).join('、').replace('version ', '');
+  versions = (text.match(/^(clang version|LLD) [\d.]+/gm) ?? []).map((v) => v.replace('version ', ''));
   return session;
 }
 
@@ -157,8 +158,8 @@ let mounted = ''; // the keys of those in the session's /libraries
 async function mountLibraries(session, keys) {
   const libraries = await Promise.all(keys.map(async (key) => {
     const library = await get('libraries', key);
-    if (!library) throw new Error(`ライブラリがブラウザーに残っていません: ${key}`);
-    if (library.precompiled) throw new Error(`${library.name}: コンパイル済みの部品を含むライブラリには対応していません`);
+    if (!library) throw new Told(say('library.gone', { name: key }));
+    if (library.precompiled) throw new Told(say('library.precompiled', { name: library.name }));
     const folder = folderOf(library.name);
     const include = `/libraries/${folder}${library.include && `/${library.include}`}`;
     const flags = [`-I${include}`, ...(library.include ? [] : [`-I${include}/utility`])];
@@ -257,7 +258,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   };
 
   const menus = Object.entries(sdk.options).map(([menu, value]) => `${menu}=${options[menu] ?? value}`).join(',');
-  tell(`FQBN: nxp:mcx:${board}${menus && `:${menus}`}\nコア: ${core}（gcc ${sdk.gcc}で作ってあるものを使います）\nコンパイラとリンカ: ${versions}\n\nスケッチをコンパイルしています…\n`);
+  tell(`FQBN: nxp:mcx:${board}${menus && `:${menus}`}\n${say('builder.begin', { core, gcc: sdk.gcc, tools: list(versions) })}\n`);
   for (const f of sources) {
     result.code = await compile('compile', `/${dir}/${f}`, `/${dir}/${f}`);
     if (result.code !== 0) break;
@@ -284,7 +285,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     };
     need(await librariesRead(session, sources.map((f) => `${dir}/${f}.d`)));
     for (const library of waiting) {
-      tell(`\nライブラリ: ${library.name} ${library.version}\n`);
+      tell(`\n${say('builder.library', { name: library.name, version: library.version })}\n`);
       const built = await buildLibrary(library);
       if (!built) { result.step = 'library'; result.code = 1; break; }
       const files = [];
@@ -297,7 +298,10 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     }
   }
 
-  function complain(text) {
+  /** There is no room left in the flash or the RAM */
+  function complain(kind, key, values) {
+    result.full = kind;
+    const text = say(key, { place: kind === 'flash' ? say('output.flash') : 'RAM', ...values });
     log = `${text}\n${log}`;
     tell(`${text}\n`);
   }
@@ -308,7 +312,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     const kept = await get('objects', key);
     const here = (list, names) => list.every((n) => names.includes(n));
     if (kept && here(kept.added, visible.added.map((l) => l.key)) && here(kept.bundled, visible.bundled.map((l) => l.name))) {
-      tell('前にコンパイルしたものを使います\n');
+      tell(`${say('builder.before')}\n`);
       return kept;
     }
     const built = { objects: {}, bundled: [], added: [] };
@@ -332,22 +336,22 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     result.step = 'link';
     result.libraries = [...[...used.added].map((l) => `${l.name} ${l.version}`), ...used.bundled].sort();
     objects.push(...[...used.bundled].sort().flatMap((l) => sdk.libraries[l].objects));
-    tell(`${used.bundled.size ? `\n同梱のライブラリ（作ってあるものを使います）: ${[...used.bundled].sort().join('、')}\n` : ''}\nリンクしています…\n`);
+    tell(`${used.bundled.size ? `\n${say('builder.bundled', { names: list([...used.bundled].sort()) })}\n` : ''}\n${say('builder.linking')}\n`);
     // Without --print-memory-usage: it counts up to the stack at the end of the RAM, 92% for any sketch
     result.code = await step('link', ['ld.lld', '-o', `/${elf}`, ...sdk.ldflags.flatMap((f) => (f === '{objects}' ? objects : f))]);
     const [, region, over] = /will not fit in region '(\w+)': overflowed by (\d+) bytes/.exec(log) ?? [];
-    if (region) complain(`${/FLASH/i.test(region) ? 'フラッシュ' : 'RAM'}が${over}バイト足りません。`);
+    if (region) complain(/FLASH/i.test(region) ? 'flash' : 'ram', 'builder.over', { bytes: over });
   }
   result.hidden = visible.hidden.map((l) => l.name);
   if (result.code === 0) {
     result.step = 'size';
-    tell('\n大きさを調べています…\n');
+    tell(`\n${say('builder.sizes')}\n`);
     const before = log.length;
     result.code = await step('size', ['size', '-A', `/${elf}`]);
     result.usage = usage(log.slice(before), sdk.limits);
     for (const [kind, { used, size }] of Object.entries(result.usage)) {
       if (used <= size) continue;
-      complain(`${{ flash: 'フラッシュ', ram: 'RAM' }[kind]}に入りません: ${used}バイト（使えるのは${size}バイト）`);
+      complain(kind, 'builder.large', { used, size });
       result.code = 1;
     }
   }
@@ -364,7 +368,7 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
 // One after another: the files of a build must stay until it ends
 let last = Promise.resolve();
 self.onmessage = ({ data }) => {
-  last = last.then(() => build(data)).catch((error) => (
-    { type: 'done', step: 'crash', code: -1, log: String(error?.stack ?? error), files: {}, times: {}, libraries: [] }
+  last = last.then(() => speak(data.tongue ?? { language: 'ja', usual: false })).then(() => build(data)).catch((error) => (
+    { type: 'done', step: 'crash', code: -1, log: String(error?.stack ?? error), says: error instanceof Told ? error.message : null, files: {}, times: {}, libraries: [] }
   )).then((result) => postMessage(result));
 };

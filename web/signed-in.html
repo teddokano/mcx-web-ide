@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width">
+<title>GitHub — mcx-web-ide</title>
+<style>body { font: 1rem/1.8 system-ui, sans-serif; margin: 3rem auto; max-width: 26rem; padding: 0 1rem; text-align: center; } @media (prefers-color-scheme: dark) { body { background: #16181d; color: #e8e8ea; } }</style>
+</head>
+<body>
+<!-- GitHub sends the window for signing in back to here. What it brings goes to the page that has opened it: signin.js -->
+<p>このウィンドウは閉じてかまいません。</p>
+<p lang="en">You can close this window.</p>
+<script>
+  const brought = new URLSearchParams(location.search);
+  history.replaceState(null, '', location.pathname);
+  new BroadcastChannel('mcx-web-ide.signin').postMessage({ code: brought.get('code'), state: brought.get('state'), error: brought.get('error') });
+  setTimeout(() => close(), 200);
+</script>
+</body>
+</html>

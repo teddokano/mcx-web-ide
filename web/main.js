@@ -1,27 +1,31 @@
 // The page: the code, the board, and one button for those who have never programmed a board. The rest is
 // done without being asked (saving, checking, connecting), or shown when it is needed. view.js has it
-// look another way for those who know more, and say things in other words: see say()
+// look another way for those who know more; lang.js has all that it says
 import { BoardView, bare, givenNames, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
 import { BOARD_ID, BOARD_NAME, MENUS, coreInfo, newest, versions } from './cores.js';
 import { Editor } from './editor.js';
 import { ExampleList } from './examples.js';
 import { characterAt, explain, misplaced, repair } from './explain.js';
-import { LETTERS, NAME, openSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
+import { NAME, openSketch, readSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
 import { FindBar } from './find.js';
 import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
 import { format } from './format.js';
+import { addressOf, hasSetup, sketchesAt } from './github.js';
 import { inOwnWindow, key, mac, pressed } from './keys.js';
 import { isC, isCode, isLeftOut } from './kinds.js';
-import { EMPTY, LESSONS, lessonFiles } from './lessons.js';
+import { Told, amount, language, list, say, together, tongue } from './lang.js';
+import { LESSONS, empty, inThisLanguage, lessonFiles } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
 import * as programs from './programs.js';
-import { coreOf, optionsOf, withCore, withLibraries, withOptions } from './project.js';
+import { coreOf, optionsOf, placesIn, withCore, withLibraries, withOptions, withPlaces } from './project.js';
+import { PublishDialog } from './publish.js';
+import { showRelease, startRelease } from './release.js';
 import { SerialMonitor } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
-import { linkTo, sketchInLink } from './share.js';
-import { inWords, modeTitle, openView, say, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view } from './view.js';
+import { isPlace, linkTo, sketchInLink } from './share.js';
+import { knows, modeTitle, openView, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view } from './view.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,14 +41,14 @@ let shown = null; // the file
 
 let noteTimer = null;
 function note(text, seconds = 8) {
-  $('note').textContent = inWords(text);
+  $('note').textContent = text;
   $('note').classList.add('news');
   clearTimeout(noteTimer);
   noteTimer = setTimeout(showKept, seconds * 1000);
 }
 function showKept() {
   $('note').classList.remove('news');
-  $('note').textContent = program.kept ? say('自動で保存しています', '自動保存済み') : '';
+  $('note').textContent = program.kept ? say('note.kept') : '';
 }
 
 function keep() {
@@ -52,7 +56,7 @@ function keep() {
     programs.keep(program);
     if (!$('note').classList.contains('news')) showKept();
   } catch (error) {
-    note(`保存できません。ブラウザーの空きが足りないようです（${error.message}）`, 60);
+    note(say('note.noRoom', { error: error.message }), 60);
   }
 }
 
@@ -86,11 +90,8 @@ function edited() {
 
 function openProgram(next) {
   program = { ...next, core: next.core ?? newest };
-  editors = {};
   showTitle();
-  $('editor').replaceChildren();
-  Object.keys(program.files).forEach(addEditor);
-  showFile(mainFile());
+  editFiles(mainFile());
   mistake = null;
   failed = null;
   advice = null;
@@ -102,8 +103,15 @@ function openProgram(next) {
   keep();
   showKept();
   showAll();
-  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  for (const dialog of document.querySelectorAll('dialog[open]:not(#view)')) dialog.close(); // from there it is only in another language
   if (started) checkSoon(0);
+}
+
+function editFiles(first) {
+  editors = {};
+  $('editor').replaceChildren();
+  Object.keys(program.files).forEach(addEditor);
+  showFile(first);
 }
 
 /** An example that nobody has changed is called as the view has it */
@@ -135,14 +143,14 @@ function showFile(file) {
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', f === file);
     return tab;
-  }), ...(file === mainFile() ? [] : [button(say('外す', '削除'), () => {
+  }), ...(file === mainFile() ? [] : [button(say('bar.removeFile'), () => {
     delete program.files[file];
     editors[file].element.remove();
     delete editors[file];
     showFile(mainFile());
     edited();
-    note(`${file}を${say('外し', '削除し')}ました。`);
-  })]), ...(view.tabs ? [Object.assign(button('＋', addFile), { title: say('ファイルを足す', 'ファイルの追加'), ariaLabel: say('ファイルを足す', 'ファイルの追加') })] : []));
+    note(say('note.fileRemoved', { file }));
+  })]), ...(view.tabs ? [Object.assign(button('＋', addFile), { title: say('bar.addFile'), ariaLabel: say('bar.addFile') })] : []));
   const tab = $('tabs').querySelector('[aria-selected=true]');
   $('tabs').scrollTop = tab.offsetTop - $('tabs').offsetTop - ($('tabs').clientHeight - tab.offsetHeight) / 2;
   find.refresh();
@@ -155,7 +163,7 @@ function showCursor() {
   const editor = editors[shown];
   if (!view.line || !editor) return;
   const lines = editor.value.slice(0, editor.selection[1]).split('\n');
-  $('cursor').textContent = `行 ${lines.length}、列 ${lines.at(-1).length + 1}`;
+  $('cursor').textContent = say('bar.cursor', { line: lines.length, column: lines.at(-1).length + 1 });
 }
 
 const find = new FindBar($('find'), () => editors[shown]);
@@ -164,17 +172,17 @@ $('search').onclick = $('bar-search').onclick = () => { $('menu').hidePopover();
 /** Puts the file in sight in order */
 async function tidy() {
   $('menu').hidePopover();
-  if (!isC(shown)) { note(`${shown}は、整形できる種類のファイルではありません。`); return; }
+  if (!isC(shown)) { note(say('note.notCode', { file: shown })); return; }
   const editor = editors[shown];
-  const loading = setTimeout(() => note(say('整形の道具を読み込んでいます…', '整形ツールを読み込み中…'), 60), 400);
+  const loading = setTimeout(() => note(say('note.tidyLoading'), 60), 400);
   try {
     let code;
     let text;
     do text = await format(code = editor.value); while (code !== editor.value); // somebody has gone on in the meantime
-    if (editor !== editors[shown]) { note('ほかのファイルに移ったので、整形をやめました。'); return; }
-    note(editor.reshape(text) ? `${say('形をととのえました', '整形しました')}。${mac ? '⌘Z' : 'Ctrl+Z'}で元に戻せます。` : say('もう、ととのっています。', '整形済みです。変更はありません。'));
+    if (editor !== editors[shown]) { note(say('note.tidyLeft')); return; }
+    note(editor.reshape(text) ? say('note.tidied', { key: mac ? '⌘Z' : 'Ctrl+Z' }) : say('note.tidyAlready'));
   } catch (error) {
-    note(`整形できません（${error.message}）`, 20);
+    note(say('note.tidyFailed', { error: error.message }), 20);
   } finally {
     clearTimeout(loading);
   }
@@ -185,7 +193,7 @@ $('title').onchange = () => {
   const title = $('title').value.trim();
   if (!title || title === program.title) { $('title').value = program.title; return; }
   // Those who know of sketches expect the file to have the name too
-  if (say(false, true) && NAME.test(title) && !program.folder && !(`${title}.ino` in program.files)) program = renamed(program, title);
+  if (knows() && NAME.test(title) && !program.folder && !(`${title}.ino` in program.files)) program = renamed(program, title);
   program.title = title;
   program.kept = true;
   program.updated = Date.now();
@@ -210,20 +218,20 @@ function askName({ title, label, hint, does, name = '', wrong }) {
   const dialog = $('name');
   const form = dialog.querySelector('form');
   const text = $('name-text');
-  const say = (what) => { $('name-wrong').textContent = what; text.setAttribute('aria-invalid', Boolean(what)); };
+  const complain = (what) => { $('name-wrong').textContent = what; text.setAttribute('aria-invalid', Boolean(what)); };
   $('name-title').textContent = title;
   form.querySelector('label').textContent = label;
   form.querySelector('button').textContent = does;
   $('name-hint').textContent = hint;
   text.value = name;
-  say('');
-  text.oninput = () => say('');
+  complain('');
+  text.oninput = () => complain('');
   return new Promise((done) => {
     let good = null;
     form.onsubmit = (e) => {
       e.preventDefault();
-      const what = inWords(wrong(text.value.trim()));
-      if (what) { say(what); text.focus(); return; }
+      const what = wrong(text.value.trim());
+      if (what) { complain(what); text.focus(); return; }
       good = text.value.trim();
       dialog.close();
     };
@@ -236,8 +244,7 @@ function askName({ title, label, hint, does, name = '', wrong }) {
 async function addFile() {
   $('menu').hidePopover();
   const answer = await askName({
-    title: say('ファイルを足す', 'ファイルの追加'), label: say('ファイルの名前', 'ファイル名'), does: say('足す', '追加'),
-    hint: say('例: sensor.h、memo.txt（種類を付けないと、.inoになります）', '例: sensor.h、src/filter.cpp、memo.txt（拡張子を省くと、.inoになります）'),
+    title: say('bar.addFile'), label: say('name.file'), does: say('name.fileAdd'), hint: say('name.fileHint'),
     wrong: (name) => wrongFile(withKind(name), Object.keys(program.files)),
   });
   if (!answer) return;
@@ -247,7 +254,7 @@ async function addFile() {
   showFile(file);
   edited();
   editors[file].select(0, 0);
-  if (isLeftOut(file)) note(`${file}は、このままではコンパイルしません（Arduino IDEと同じです）。コンパイルするファイルは、「src」というフォルダーに入れてください。`, 30);
+  if (isLeftOut(file)) note(say('note.leftOut', { file }), 30);
 }
 $('add-file').onclick = addFile;
 
@@ -274,7 +281,7 @@ function showMeaning() {
   const found = touched && isCode(shown) ? wordsFor(editor.value, editor.selection[1]) : null;
   $('meaning').classList.toggle('idle', !found);
   $('meaning').firstElementChild.textContent = found?.code ?? '';
-  $('meaning').lastElementChild.textContent = found ? found.says : touched ? '' : 'コードの気になる所を押すと、ここに意味が出ます';
+  $('meaning').lastElementChild.textContent = found ? found.says : touched ? '' : say('words.idle');
   board.choose(found?.words ?? []);
 }
 
@@ -318,7 +325,7 @@ function build() {
     }
     const r = await new Promise((resolve) => {
       waiting.push({ resolve, key });
-      builder.postMessage({ board: BOARD_ID, core, options: usable, name, files, libraries: libraries.map((l) => l.key) });
+      builder.postMessage({ board: BOARD_ID, core, options: usable, name, files, libraries: libraries.map((l) => l.key), tongue: tongue() });
     });
     // One that failed for the lack of the tools may go well the next time
     if (r.step !== 'crash') built = { ...r, key };
@@ -332,29 +339,28 @@ function build() {
 const MESSAGE = /^([^:\n]+):(\d+):(\d+): (?:fatal )?error: (.*)$/gm;
 
 /** What is wrong, when it is no place in the code. setting: the one that may help: [menu, value, what to say of it] */
-function troubleIn(log, step) {
-  const [, full] = /^(フラッシュ|RAM)(?:が\d+バイト足りません|に入りません)/m.exec(log) ?? [];
-  if (full === 'RAM') return { says: `${say('動くときのメモリー', 'RAM')}が足りません。大きな配列を小さくしてください。`, known: true };
+function troubleIn({ log, step, full }) {
+  if (full === 'ram') return { says: say('trouble.ram'), known: true };
   if (full) {
     const { opt, eeprom } = program.options;
-    const setting = opt !== 'os' ? ['opt', 'os', say('小さくして動かす', '-Osにしてやり直す')]
-      : eeprom !== 'off' && !/\bEEPROM\b/.test(bareCode()) ? ['eeprom', 'off', say('EEPROMの場所も使って動かす', 'EEPROMをなしにしてやり直す')] : null;
-    return { says: `${say('プログラムが大きすぎて、ボード', 'スケッチが大きすぎて、フラッシュ')}に入りません。${setting ? '' : 'ライブラリや長い文字列を減らしてください。'}`, known: true, setting };
+    const setting = opt !== 'os' ? ['opt', 'os', say('trouble.useOs')]
+      : eeprom !== 'off' && !/\bEEPROM\b/.test(bareCode()) ? ['eeprom', 'off', say('trouble.useEeprom')] : null;
+    return { says: together(say('trouble.flash'), setting ? '' : say('trouble.flashLess')), known: true, setting };
   }
-  if (/error: .*EEPROM is set to None/.test(log)) return { says: say('電源を切っても残る記憶（EEPROM）が、「なし」になっています。', 'EEPROMの設定が「なし」になっています。'), known: true, setting: ['eeprom', 'on', say('「あり」にして動かす', 'EEPROMをありにしてやり直す')] };
-  if (step === 'library') return { says: `${say('足したライブラリの中に、このボードでは使えない所があります。', '追加したライブラリに、このボード用にコンパイルできない所があります。')}ほかの版か、ほかのライブラリを試してください。` };
+  if (/error: .*EEPROM is set to None/.test(log)) return { says: say('trouble.eeprom'), known: true, setting: ['eeprom', 'on', say('trouble.eepromOn')] };
+  if (step === 'library') return { says: say('trouble.library') };
   return null;
 }
 
 /** The first mistake that a build has found: where it is, what it means, and how to mend it */
-function mistakeIn({ log, code, step }) {
+function mistakeIn({ log, code, step, full }) {
   if (code === 0) return null;
   const m = [...log.matchAll(MESSAGE)].find(([, f]) => f in program.files);
   const missing = /fatal error: '([^'\n]+)' file not found/.exec(log)?.[1];
   // One of the sketch's own, or one of a library
   const own = missing && (/^(?:\.|src\/)/.test(missing) || Object.keys(program.files).some((f) => f.includes('/') && missing.startsWith(f.slice(0, f.indexOf('/') + 1))));
   const header = own ? undefined : missing;
-  if (!m) return { log, header, ...(header ? null : troubleIn(log, step)) ?? { says: explain(/^.*error: .*$/m.exec(log)?.[0] ?? log, log) } };
+  if (!m) return { log, header, ...(header ? null : troubleIn({ log, step, full })) ?? { says: explain(/^.*error: .*$/m.exec(log)?.[0] ?? log, log) } };
   const [message, file] = m;
   const lines = program.files[file].split('\n');
   const plain = bare(program.files[file]).split('\n');
@@ -379,7 +385,7 @@ function mistakeIn({ log, code, step }) {
   return {
     file, line, header, log,
     known: Boolean(says),
-    says: says || say(`ここが読み取れません（${m[4]}）`, m[4]),
+    says: says || say('explain.unknown', { message: m[4] }),
     place: [start + from, start + Math.min(from + word, text.length)],
     mend: mend && { label: mend.label, from: start + mend.from, to: start + mend.to, text: mend.text },
   };
@@ -434,7 +440,7 @@ function showMistake() {
   const element = document.createElement('div');
   element.className = 'mistake';
   element.setAttribute('role', 'status');
-  element.append(inWords(says));
+  element.append(says);
   const wrong = mistake;
   if (mend) element.append(button(mend.label, () => mendNow(wrong)));
   else if (header) element.append(button(findLibrary(), () => libraries.open(header)));
@@ -452,18 +458,20 @@ if ('usb' in navigator && !navigator.connection?.saveData)
 let running = false;
 let boardHere = false;
 let failed = null; // why the last try to run came to nothing
-let advice = null; // from a lesson, after it has run
-let look = ''; // what there is to see on the board now, as far as the lesson knows
-let onBoard = null; // { id, key } of the program that this page has written last
+/** @param {() => object} tell called again when other words are in use */
+function fail(tell) { failed = { ...tell(), tell }; }
+let advice = null; // from a lesson, after it has run: its key in lang/
+let look = null; // what there is to see on the board now, as far as the lesson knows: its key
+let onBoard = null; // { id, key, usage } of the program that this page has written last
 let ranBefore = localStorage.getItem('mcx-web-ide.ran'); // the id of the last program, or null
 let report = null; // of the last build that was asked for: { result, more }, more being what came after it
-let verified = null; // { key, sizes } of a build that went well and was only that
+let verified = null; // { key, usage } of a build that went well and was only that
 
 function guide(kind, text, detail = '', ways = []) {
   $('guide').dataset.kind = kind;
-  if ($('guide-text').textContent !== inWords(text)) $('guide-text').textContent = inWords(text); // or a screen reader says it again
-  $('guide-detail').textContent = inWords(detail);
-  $('ways').replaceChildren(...ways.map(([label, does]) => button(inWords(label), does)));
+  if ($('guide-text').textContent !== text) $('guide-text').textContent = text; // or a screen reader says it again
+  $('guide-detail').textContent = detail;
+  $('ways').replaceChildren(...ways.map(([label, does]) => button(label, does)));
   const mark = $('mark'); // of what has come of it; while it goes on, progress() shows how far it is
   mark.hidden = kind !== 'ok' && kind !== 'bad';
   mark.ariaHidden = String(kind !== 'busy'); // the text says it
@@ -471,7 +479,7 @@ function guide(kind, text, detail = '', ways = []) {
   $('part').hidden = true;
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
-  $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: 'やってみよう' }), advice ?? '');
+  $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: say('guide.try') }), advice ? say(advice) : '');
   $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && 'usb' in navigator); // 1, 2, 3
 }
 
@@ -504,25 +512,25 @@ function showLog(text) {
   }
 }
 
-const sizesOf = ({ usage }) => (usage ? Object.entries({ flash: 'フラッシュ', ram: 'RAM' }).map(([kind, name]) => {
+const sizesOf = ({ usage }) => (usage ? list(Object.entries({ flash: say('output.flash'), ram: 'RAM' }).map(([kind, place]) => {
   const { used, size } = usage[kind];
-  return `${name} ${Math.round(100 * used / size)}%（${used.toLocaleString()} / ${size.toLocaleString()}バイト）`;
-}).join('、') : '');
+  return say('output.size', { place, percent: Math.round(100 * used / size), used: amount(used), size: amount(size) });
+})) : '');
 
 /** Not where the output has them too */
-const sizesHere = ({ sizes }) => (view.words === 'usual' && !view.output ? sizes : '');
+const sizesHere = (of) => (knows() && !view.output ? sizesOf(of) : '');
+const seconds = (ms, digits = 1) => say('output.seconds', { n: (ms / 1000).toFixed(digits) });
 
 /** For the output: what the tools say but for the table of sizes, the libraries, and the sizes in short. Or all that was done */
 function reportOf({ result, more }) {
-  const { log = '', said, libraries: used = [], hidden = [], says, times = {} } = result ?? {};
-  const seconds = (ms) => `${(ms / 1000).toFixed(1)}秒`;
-  const parts = view.verbose ? Object.entries({ compile: 'スケッチ', library: 'ライブラリ', link: 'リンク' }).filter(([k]) => times[k]).map(([k, name]) => `${name}${(times[k] / 1000).toFixed(2)}秒`) : [];
+  const { step, log = '', said, libraries: used = [], hidden = [], says, times = {} } = result ?? {};
+  const parts = view.verbose ? Object.entries({ compile: 'sketch', library: 'library', link: 'link' }).filter(([k]) => times[k]).map(([k, name]) => say('output.partSeconds', { part: say(`output.${name}`), n: (times[k] / 1000).toFixed(2) })) : [];
   return [
-    ...hidden.map((n) => `${n}は、${say('足した', '追加した')}ものでなく、コアに同梱のものを使います。`),
+    ...hidden.map((name) => say('output.hidden', { name })),
     view.verbose && said ? `${said.trim()}\n` : log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
-    says ?? '',
-    used.length ? `使ったライブラリ: ${used.join('、')}` : '',
-    result?.code === 0 ? `${sizesOf(result)}${times.total ? `\nコンパイルとリンク: ${seconds(times.total)}${parts.length ? `（${parts.join('、')}）` : ''}` : ''}` : '',
+    step === 'prepare' ? says : '', // else it is in the log
+    used.length ? say('output.libraries', { names: list(used) }) : '',
+    result?.code === 0 ? `${sizesOf(result)}${times.total ? `\n${say(parts.length ? 'output.builtParts' : 'output.built', { time: seconds(times.total), parts: list(parts) })}` : ''}` : '',
     more,
   ].filter(Boolean).join('\n');
 }
@@ -546,53 +554,55 @@ function progress(done, total) {
 function showGuide() {
   if (running) return;
   if (failed) { guide('bad', failed.text, failed.detail, failed.ways); return; }
-  if (!newest) { guide('bad', 'ビルドの部品がありません', 'tools/make_sdk.py で作ってください。'); return; }
+  if (!newest) { guide('bad', say('guide.noParts'), say('guide.noPartsDetail')); return; }
   if (!versions.includes(program.core)) {
-    guide('bad', say(`コア${program.core}用のプログラムです`, `コア${program.core}用のスケッチ`), `このページには、${say('その版の部品', 'その版のコア')}がありません。${newest}でも、たいていは動きます。`, [[`${newest}に変える`, () => change({ core: newest })]]);
+    guide('bad', say('guide.otherCore', { core: program.core }), say('guide.otherCoreDetail', { newest }), [[say('guide.otherCoreChange', { newest }), () => change({ core: newest })]]);
     return;
   }
-  if (!('usb' in navigator)) { guide('bad', say('このブラウザーからは動かせません', 'このブラウザでは書き込み不可'), `パソコンのChromeかEdgeで開いてください。${say('コードを書いて確かめること', '編集と検証')}はできます。`); return; }
+  if (!('usb' in navigator)) { guide('bad', say('guide.noUsb'), say('guide.noUsbDetail')); return; }
   if (onBoard?.id === program.id && boardHere) {
-    if (onBoard.key === keyOf(program)) { guide('ok', say('動いています', '書き込み完了'), view.tries && look || sizesHere(onBoard), nextWays()); return; }
-    if (verified?.key !== keyOf(program)) { guide('changed', say('変えた所は、まだボードに入っていません', '未書き込みの変更あり')); return; }
+    if (onBoard.key === keyOf(program)) { guide('ok', say('guide.written'), view.tries && look ? say(look) : sizesHere(onBoard), nextWays()); return; }
+    if (verified?.key !== keyOf(program)) { guide('changed', say('guide.changed')); return; }
   }
-  if (verified?.key === keyOf(program)) { guide('ok', say('変換できます。まだボードには入れていません', '検証完了'), sizesHere(verified)); return; }
-  const button = say('ボードで動かす', '書き込む');
-  if (boardHere) guide('rest', say('ボードがつながっています', 'ボード接続済み'), say('動かすと、ボードに入っているプログラムが、これに置きかわります。', '書き込むと、ボードのスケッチがこれに置き換わります。'));
-  else if (ranBefore) guide('rest', say('ボードがつながっていません', 'ボード未接続'), view.board ? '図の光っている所に、USBケーブルを挿してください。' : usbPlace());
-  else if (showsOrder()) guide('rest', '出てきた一覧で「MCU-LINK…」を選び、「接続」を押す', '一覧が出るのは、はじめてのときだけです。ボードに入っているプログラムは、これに置きかわります。');
-  else guide('rest', say('ボードをまだ選んでいません', 'ボード未選択'), `${usbPlace()}「${button}」を押すと一覧が出るので、「MCU-LINK…」を${say('選びます', '選択します')}。一覧が出るのは、${say('はじめてのとき', '初回')}だけです。`);
+  if (verified?.key === keyOf(program)) { guide('ok', say('guide.verified'), sizesHere(verified)); return; }
+  if (boardHere) guide('rest', say('guide.here'), say('guide.hereDetail'));
+  else if (ranBefore) guide('rest', say('guide.away'), say(view.board ? 'guide.awayPicture' : 'guide.usb'));
+  else if (showsOrder()) guide('rest', say('guide.first'), say('guide.firstDetail'));
+  else guide('rest', say('guide.none'), together(say('guide.usb'), say('guide.noneDetail')));
 }
-const usbPlace = () => `USB端子を上にして右側の、「MCU-Link」とある端子に${say('つないで', '接続して')}ください。`;
 
 /** The next change to try in a lesson, or the next lesson */
 function takeAdvice() {
   const lesson = LESSONS[program.from];
   const text = codeFiles().map((f) => program.files[f]).join('\n');
-  const done = (t) => t.done(bareCode(), text);
-  advice = lesson?.tries.find((t) => !done(t))?.say ?? null;
+  const at = `lessons.${program.from}`;
+  const tries = Object.keys(lesson?.tries ?? {});
+  const done = (name) => lesson.tries[name](bareCode(), text);
+  const next = tries.find((name) => !done(name));
+  advice = next ? `${at}.${next}` : null;
   // Changed in some other way, it does what only its author knows
-  look = lesson?.tries.findLast(done)?.look ?? (program.kept ? '' : lesson?.look ?? '');
+  const last = tries.findLast(done);
+  look = last ? `${at}.${last}Look` : lesson && !program.kept ? `${at}.look` : null;
 }
 function nextWays() {
   const lesson = LESSONS[program.from];
   if (!lesson || advice || !view.tries) return [];
-  return lesson.next ? [[`次のお手本「${titleOf(lesson.next)}」へ`, () => openLesson(lesson.next)]] : [['自分のプログラムを新しく作る', newProgram]];
+  return lesson.next ? [[say('guide.nextLesson', { title: titleOf(lesson.next) }), () => openLesson(lesson.next)]] : [[say('guide.nextOwn'), newProgram]];
 }
 
 function showBoard() {
   const first = showsOrder() && !boardHere && !ranBefore && 'usb' in navigator;
-  board.show({ files: program.files, first, plug: boardHere ? null : first ? 'ここにケーブルを挿す' : 'ここにつなぎます' });
+  board.show({ files: program.files, first, plug: boardHere ? null : say(first ? 'board.plugFirst' : 'board.plug') });
   const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
-  $('bar-state').replaceChildren(words('span', BOARD_NAME), ' ', words('small', boardHere ? '接続中' : '未接続'));
+  $('bar-state').replaceChildren(words('span', BOARD_NAME), ' ', words('small', say(boardHere ? 'bar.connected' : 'bar.unconnected')));
   $('bar-state').classList.toggle('connected', boardHere);
 }
 
 function showAll() {
   showBoard();
   const { core, options } = program;
-  const [opt, eeprom] = Object.keys(MENUS).map((menu) => options[menu] ?? Object.keys(MENUS[menu].values)[0]);
-  $('made-with').textContent = `コア${core}・-${opt === 'os' ? 'Os' : 'O2'}・EEPROM${eeprom === 'off' ? 'なし' : 'あり'}`;
+  const [opt, eeprom] = Object.keys(MENUS).map((menu) => options[menu] ?? MENUS[menu][0]);
+  $('made-with').textContent = say('bar.madeWith', { core, opt: opt === 'os' ? 'Os' : 'O2', eeprom: say(eeprom === 'off' ? 'bar.eepromOff' : 'bar.eepromOn') });
   showGuide();
   showTalk();
   if (!mistake) showMistake();
@@ -607,7 +617,7 @@ for (const event of ['connect', 'disconnect']) navigator.usb?.addEventListener(e
 // ---- running it on the board
 
 /** Of the writing: where each starts in the pie, its share of it, and what it is called */
-const PARTS = { Erase: [0, 0.2, '消去'], Program: [0.2, 0.6, '書き込み'], Verify: [0.8, 0.2, '照合'] };
+const PARTS = { Erase: [0, 0.2, 'erase'], Program: [0.2, 0.6, 'write'], Verify: [0.8, 0.2, 'check'] };
 
 /** One pie and one heading for all of it, as it is short; what goes on is in small letters */
 function showWriting(operation, done, total) {
@@ -615,11 +625,11 @@ function showWriting(operation, done, total) {
   if (!name || !total) return;
   const all = from + share * Math.min(1, done / total);
   progress(all, 1);
-  showPart(`${name} ${Math.floor(100 * all + 1e-6)}%`);
+  showPart(`${say(`guide.${name}`)} ${Math.floor(100 * all + 1e-6)}%`);
 }
 
 function showPart(text) {
-  $('part').hidden = view.words !== 'usual';
+  $('part').hidden = !knows();
   $('part').textContent = text;
 }
 
@@ -627,14 +637,15 @@ function showStep(data) {
   const mega = (n) => Math.round(n / 1e6);
   const now = data?.type === 'download' ? [data.done, data.total] : fetched;
   if (now && data?.type !== 'step') {
-    guide('busy', say('はじめてなので、道具を取りよせています', 'コンパイラ読み込み中'), `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}MB。${say('次からは待ちません。', '読み込みは初回だけです。')}`);
+    guide('busy', say('guide.tools'), say('guide.toolsDetail', { size: `${mega(now[0])}${now[1] ? ` / ${mega(now[1])}` : ''}` }));
     progress(...now);
-  } else if (data?.label === 'library') { guide('busy', say('ライブラリを準備しています', 'ライブラリ準備中'), data.detail || say('はじめて使うものは、少しかかります。', '初回は、コンパイルに時間がかかります。')); progress(0, null); }
-  else { guide('busy', say('ボード用に変換しています', 'コンパイル中')); progress(0, null); }
+  } else if (data?.label === 'library') { guide('busy', say('guide.library'), data.detail || say('guide.libraryDetail')); progress(0, null); }
+  else { guide('busy', say('guide.compiling')); progress(0, null); }
 }
 
 function setRunning(on) {
   running = on;
+  if (!on && untranslated) translate();
   for (const id of ['run', 'bar-verify', 'menu-verify']) $(id).disabled = on;
 }
 
@@ -654,7 +665,7 @@ async function verify() {
   onStep = null;
   setRunning(false);
   report = { result, more: '' };
-  verified = result.code === 0 ? { key, sizes: sizesOf(result) } : null;
+  verified = result.code === 0 ? { key, usage: result.usage } : null;
   if (result.code !== 0) cannotBuild(result, verify);
   showAll();
 }
@@ -669,7 +680,7 @@ async function run() {
   const { id } = program;
   try {
     // Before the build: the browser lets a click open its list only for a few seconds
-    if (!boardHere) guide('busy', say('一覧で「MCU-LINK…」を選び、「接続」を押してください', '一覧で「MCU-LINK…」を選んで「接続」'));
+    if (!boardHere) guide('busy', say('guide.choosing'));
     const { serialNumber: serial } = await chooseBoard();
     boardHere = true;
     showBoard();
@@ -681,9 +692,9 @@ async function run() {
     onStep = null;
     report = { result, more: '' };
     if (result.code !== 0) { cannotBuild(result, run); return; }
-    guide('busy', say('ボードに送っています', '書き込み中'), say('ケーブルを抜かないでください。', '')); // a line that comes and goes would move the output
+    guide('busy', say('guide.writing'), say('guide.writingDetail')); // a line that comes and goes would move the output
     progress(0, null);
-    showPart('接続');
+    showPart(say('guide.connect'));
     await listenAhead();
     let first = true;
     const since = performance.now();
@@ -695,18 +706,17 @@ async function run() {
         showWriting(operation, done, total);
       },
     });
-    const parts = Object.entries({ 接続: took.connect, 消去: took.erase, 書き込み: took.program, 照合: took.verify });
-    report.more = `書き込みと照合: ${((performance.now() - since) / 1000).toFixed(1)}秒（${parts.map(([what, s]) => `${what} ${s.toFixed(1)}`).join('、')}）`;
-    onBoard = { id, key, sizes: sizesOf(result) };
+    const parts = Object.entries({ connect: took.connect, erase: took.erase, write: took.program, check: took.verify });
+    report.more = say('output.written', { time: seconds(performance.now() - since), parts: list(parts.map(([what, s]) => say('output.partTime', { part: say(`guide.${what}`), n: s.toFixed(1) }))) });
+    onBoard = { id, key, usage: result.usage };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
     takeAdvice();
   } catch (error) {
-    failed = cancelled(error) ? {
-      text: say('ボードが選ばれませんでした', 'ボード未選択'),
-      detail: '一覧に「MCU-LINK…」が出ないときは、基板に「MCU-Link」とある端子に挿しているか、充電だけのケーブルでないかを確かめてください。',
-    } : { // What the page itself says is in Japanese; the rest is for the output
-      text: say('動かせませんでした', '書き込み失敗'), detail: /[ぁ-ん]/.test(error.message ?? '') ? error.message : 'ケーブルを挿し直し、ボードを使うほかのアプリを閉じてから、もう一度押してください。', ways: [[say('ボードを選び直す', 'ボードの選択'), chooseAgain]], log: inWords(`${error.kind ?? ''} ${error.stack ?? error}`) };
+    fail(() => cancelled(error) ? {
+      text: say('guide.notChosen'), detail: say('guide.notChosenDetail'),
+    } : { // What the page has no words for is only for the output
+      text: say('guide.notWritten'), detail: error instanceof Told ? error.message : say('guide.notWrittenDetail'), ways: [[say('bar.chooseBoard'), chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` });
     if (failed.log) report = { result: report?.result ?? null, more: failed.log };
   } finally {
     setRunning(false);
@@ -717,28 +727,30 @@ async function run() {
 
 /** @param {() => void} again what to do once a setting has been changed */
 function cannotBuild(result, again) {
-  if (result.step === 'prepare') { failed = { text: say('ライブラリを準備できませんでした', 'ライブラリ準備失敗'), detail: result.says, ways: [[say('ライブラリを見る', 'ライブラリの管理'), () => libraries.open()]] }; return; }
+  if (result.step === 'prepare') { fail(() => ({ text: say('guide.noLibrary'), detail: result.says, ways: [[say('guide.seeLibraries'), () => libraries.open()]] })); return; }
   if (result.step === 'crash') {
-    const says = /^Error: (.*[ぁ-んァ-ヶ].*)$/m.exec(result.log)?.[1]; // what the page itself says is in Japanese
-    failed = { text: say('道具を準備できませんでした', 'コンパイラ読み込み失敗'), detail: says ?? 'インターネットにつながっているか確かめて、もう一度押してください。', log: inWords(result.log) };
+    fail(() => ({ text: say('guide.noTools'), detail: result.says ?? say('guide.noToolsDetail'), log: result.log }));
     return;
   }
   mistake = mistakeIn(result);
   showMistake();
-  const wrong = mistake;
-  const look = () => { showFile(wrong.file); editors[wrong.file].select(wrong.place[1], wrong.place[1]); editors[wrong.file].reveal(...wrong.place); };
-  failed = {
-    text: wrong.file ? `${wrong.file === mainFile() ? '' : `${wrong.file}の`}${wrong.line}行目に${say('、直す所があります', 'エラー')}` : say('このままでは動かせません', 'ビルド失敗'),
-    detail: wrong.says || say('くわしい出力を見てください。', '出力を確認してください。'),
+  fail(() => told(result, again));
+  if (mistake.file) lookAt(mistake);
+}
+function lookAt({ file, place }) { showFile(file); editors[file].select(place[1], place[1]); editors[file].reveal(...place); }
+function told(result, again) {
+  const wrong = mistakeIn(result);
+  return {
+    text: wrong.file ? say(wrong.file === mainFile() ? 'guide.mistake' : 'guide.mistakeIn', wrong) : say('guide.notBuilt'),
+    detail: wrong.says || say('guide.notBuiltDetail'),
     ways: [
       ...(wrong.mend ? [[wrong.mend.label, () => mendNow(wrong)]] : []),
       ...(wrong.header ? [[findLibrary(), () => libraries.open(wrong.header)]] : []),
       ...(wrong.setting ? [[wrong.setting[2], () => { setOption(...wrong.setting); again(); }]] : []),
-      ...(wrong.file ? [[say('そこを見る', 'その行へ移動'), look]] : []),
+      ...(wrong.file ? [[say('guide.goThere'), () => lookAt(wrong)]] : []),
     ],
     log: wrong.known ? null : result.log,
   };
-  if (wrong.file) look();
 }
 
 async function chooseAgain() {
@@ -747,7 +759,7 @@ async function chooseAgain() {
     await chooseBoard({ again: true });
     failed = null;
   } catch (error) {
-    if (!cancelled(error)) failed = { text: say('このボードは使えません', '未対応のボード'), detail: error.message };
+    if (!cancelled(error)) fail(() => ({ text: say('guide.wrongBoard'), detail: error.message }));
   }
   lookForBoard();
 }
@@ -788,7 +800,7 @@ function showSpeeds() {
   speedShown = speedInCode();
   for (const select of [$('baud'), $('speed'), $('talk-speed')]) {
     const all = [...new Set([...SPEEDS, now ?? SPEEDS[0]])].sort((a, b) => a - b);
-    select.replaceChildren(new Option(select.id === 'talk-speed' ? `${speedInCode()}（自動）` : inWords(`プログラムに合わせる（${speedInCode()}）`), ''), ...all.map((n) => new Option(n, n)));
+    select.replaceChildren(new Option(say(select.id === 'talk-speed' ? 'talk.auto' : 'talk.asInCode', { speed: speedInCode() }), ''), ...all.map((n) => new Option(n, n)));
     select.value = now ?? '';
     select.onchange = async () => {
       chosen = select.value ? { speed: Number(select.value), instead: speedInCode() } : null;
@@ -798,7 +810,7 @@ function showSpeeds() {
     };
   }
   for (const id of ['listening', 'port']) {
-    $(id).textContent = listening !== null ? say('受け取りをやめる', '受信を止める') : say('文字を受け取る', '受信する');
+    $(id).textContent = say(listening !== null ? 'talk.stop' : 'talk.start');
     $(id).disabled = !('serial' in navigator);
   }
   $('port').dataset.icon = listening !== null ? 'unplug' : 'plug';
@@ -898,19 +910,15 @@ function showTalk() {
   const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
   $('graph').hidden = numbers < 3 && !graph;
-  $('graph').textContent = graph ? say('文字だけ', 'グラフを隠す') : say('グラフで見る', 'グラフを表示');
+  $('graph').textContent = say(graph ? 'talk.text' : 'talk.graph');
   $('graph').dataset.icon = graph ? 'text' : 'graph';
-  $('plot-pause').textContent = plotter.paused ? say('続ける', '再開') : say('止める', '一時停止');
+  $('plot-pause').textContent = say(plotter.paused ? 'talk.resume' : 'talk.pause');
   $('plot-pause').dataset.icon = plotter.paused ? 'resume' : 'pause';
   $('listen').hidden = !canListen;
   $('port').hidden = !view.serial || canListen; // one of the two is enough
   $('talk-note').hidden = text && !canListen;
-  $('talk-note').firstElementChild.textContent = inWords(listening !== null ? say('待っています…', '受信待ち')
-    : !('serial' in navigator) ? say('このブラウザーでは受け取れません。', 'このブラウザでは受信できません。')
-      : resting ? say('受け取りをやめています。', '受信停止中')
-        : wanted ? say('ケーブルが抜けたようです。つなぎ直すと、また届きます。', 'ボードとの接続が切れました。接続し直すと、受信を再開します。')
-          : ran && !portKnown ? say('ボードが文字を送っています。はじめてのときだけ、もう一度「MCU-LINK…」を選びます。次からは自動で届きます。', '初回だけ、シリアルポートとして「MCU-LINK…」を選択します。次回からは、自動で受信します。')
-            : say('プログラムがSerial.printで送った文字が、ここに出ます。', 'Serial.printの出力が、ここに表示されます。'));
+  $('talk-note').firstElementChild.textContent = say(listening !== null ? 'talk.waiting'
+    : !('serial' in navigator) ? 'talk.notHere' : resting ? 'talk.resting' : wanted ? 'talk.lost' : ran && !portKnown ? 'talk.choosePort' : 'talk.nothing');
   $('send').hidden = !(listening !== null ? view.serial || hears() : view.serial && !view.inside);
   $('monitor').hidden = !text && !(view.inside && !$('send').hidden);
   for (const e of $('send').elements) e.disabled = listening === null;
@@ -918,7 +926,7 @@ function showTalk() {
   const garbled = strange > 20 || (listening !== null && chosenSpeed() !== null);
   if (garbled && $('garbled').hidden) showSpeeds();
   $('garbled').hidden = !garbled || (view.serial && strange <= 20);
-  $('garbled').firstElementChild.textContent = strange > 20 ? say('文字が化けています。送る速さが違うのかもしれません。', '文字化けしています。通信速度が違う可能性があります。') : say('受け取る速さを、手で選んでいます。', '通信速度を手動で指定しています。');
+  $('garbled').firstElementChild.textContent = say(strange > 20 ? 'talk.garbled' : 'talk.byHand');
 }
 
 async function lookForPort() {
@@ -949,7 +957,7 @@ async function listenNow() {
     await listen();
     plotter.begin();
   } catch (error) {
-    if (!cancelled(error)) note(`${say('文字を受け取れません。ほかのアプリがボードを使っていないか', '受信できません。ほかのアプリがポートを使っていないか')}確かめてください（${error.message}）`, 20);
+    if (!cancelled(error)) note(say('note.notReceived', { error: error.message }), 20);
   }
   showTalk();
 }
@@ -988,7 +996,7 @@ $('send').onsubmit = async (event) => {
     showTalk();
     toEnd();
   }
-  await monitor.send(`${line}${view.serial ? $('ending').value : '\n'}`).catch((error) => note(`${say('送れませんでした', '送信できませんでした')}（${error.message}）`, 20));
+  await monitor.send(`${line}${view.serial ? $('ending').value : '\n'}`).catch((error) => note(say('note.notSent', { error: error.message }), 20));
 };
 // In the monitor itself: a click anywhere, or just typing, goes to its last line
 $('monitor').onclick = () => { if (view.inside && getSelection().isCollapsed) $('input').focus({ preventScroll: true }); };
@@ -998,7 +1006,7 @@ $('monitor').onkeydown = (e) => {
 
 // ---- the shelf: what somebody has made, and the examples
 
-const titleOf = (name) => say(LESSONS[name]?.title ?? name, name);
+const titleOf = (name) => (knows() || !(name in LESSONS) ? name : say(`lessons.${name}.title`));
 const openLesson = async (name) => {
   try {
     openProgram(programs.make({ title: titleOf(name), name, files: await lessonFiles(name), from: name }));
@@ -1008,12 +1016,12 @@ const openLesson = async (name) => {
 };
 function newProgram() {
   $('menu').hidePopover();
-  if (say(false, true)) {
+  if (knows()) {
     const name = programs.freeName();
-    openProgram(programs.make({ title: name, name, files: { [`${name}.ino`]: EMPTY } }));
+    openProgram(programs.make({ title: name, name, files: { [`${name}.ino`]: empty() } }));
     return;
   }
-  openProgram(programs.make({ title: programs.freeTitle('新しいプログラム'), name: 'program', files: { 'program.ino': EMPTY } }));
+  openProgram(programs.make({ title: programs.freeTitle(say('shelf.newTitle')), name: 'program', files: { 'program.ino': empty() } }));
 }
 
 function card(files, title, about, onclick) {
@@ -1029,28 +1037,29 @@ function card(files, title, about, onclick) {
 
 async function showShelf() {
   $('open-wrong').textContent = '';
-  const mine = programs.list();
+  $('github-sketches').hidden = true;
+  const mine = await Promise.all(programs.list().map(inThisLanguage));
   $('mine').hidden = !mine.length;
   $('none').hidden = mine.length > 0 || !$('first-examples').hidden;
   $('mine').querySelector('.cards').replaceChildren(...mine.map((p) => {
-    const one = card(p.files, p.title, p.id === program.id ? '開いています' : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
+    const one = card(p.files, p.title, p.id === program.id ? say('shelf.now') : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
     if (p.id === program.id) return one;
-    const remove = button(say('消す', '削除'), () => {
+    const remove = button(say('shelf.remove'), () => {
       programs.remove(p.id);
       const gone = document.createElement('div');
       gone.className = 'card gone';
-      gone.append(`「${p.title}」を${say('消し', '削除し')}ました`, button('元に戻す', () => { programs.restore(p); gone.replaceWith(one); }));
+      gone.append(say('shelf.removed', { title: p.title }), button(say('shelf.back'), () => { programs.restore(p); gone.replaceWith(one); }));
       one.replaceWith(gone);
     });
     remove.className = 'remove';
-    remove.setAttribute('aria-label', `「${p.title}」を${say('消す', '削除')}`);
+    remove.setAttribute('aria-label', say('shelf.removeOne', { title: p.title }));
     one.append(remove);
     return one;
   }));
   $('shelf').showModal();
   if ($('first-examples').hidden) return;
-  $('lessons').replaceChildren(...await Promise.all(Object.entries(LESSONS).map(async ([name, { title, about }]) =>
-    card(await lessonFiles(name).catch(() => ({})), title, about, () => openLesson(name)))));
+  $('lessons').replaceChildren(...await Promise.all(Object.keys(LESSONS).map(async (name) =>
+    card(await lessonFiles(name).catch(() => ({})), say(`lessons.${name}.title`), say(`lessons.${name}.about`), () => openLesson(name)))));
 }
 $('rail-toggle').onclick = toggleRail;
 $('verbose').onclick = toggleVerbose;
@@ -1075,7 +1084,7 @@ async function showExamples(text = '') {
   try {
     exampleList.set({ core: (await coreInfo(newest)).examples, added });
   } catch (error) {
-    $('example-status').textContent = inWords(`お手本を読み込めません。${error.message}`);
+    $('example-status').textContent = say('examples.notLoaded', { error: error.message });
   }
 }
 $('more-examples').onclick = () => showExamples();
@@ -1083,7 +1092,7 @@ $('bar-examples').onclick = $('menu-examples').onclick = () => { $('menu').hideP
 
 // ---- libraries, and what hardly anybody needs
 
-const findLibrary = () => (LIBRARY_LIST ? say('ライブラリをさがす', 'ライブラリを検索') : say('ライブラリを足す', 'ライブラリを追加'));
+const findLibrary = () => say(LIBRARY_LIST ? 'guide.findLibrary' : 'guide.addLibrary');
 const libraries = new LibraryDialog({
   current: () => program.libraries,
   change: (added) => change({ libraries: added }),
@@ -1097,7 +1106,7 @@ function change(parts) {
 }
 function setOption(menu, value) {
   const { [menu]: old, ...rest } = program.options;
-  change({ options: value === Object.keys(MENUS[menu].values)[0] ? rest : { ...rest, [menu]: value } });
+  change({ options: value === MENUS[menu][0] ? rest : { ...rest, [menu]: value } });
 }
 
 const settings = new SettingsDialog({
@@ -1114,49 +1123,114 @@ $('open-view').onclick = () => { $('menu').hidePopover(); openView(); };
 $('open-settings').onclick = $('made-with').onclick = () => { $('menu').hidePopover(); showSpeeds(); settings.open(); };
 $('menu').onbeforetoggle = () => {
   const names = program.libraries.filter((l) => !l.dependency).map((l) => l.name);
-  $('add-library').querySelector('small').textContent = names.length ? `${names[0]}${names.length > 1 ? `ほか${names.length - 1}` : ''}` : say('センサーや画面など', '');
+  $('add-library').querySelector('small').textContent = names.length > 1 ? say('menu.andMore', { name: names[0], n: names.length - 1 }) : names[0] ?? say('menu.librariesFor');
   $('open-settings').querySelector('small').textContent = unusual(program);
   $('open-view').querySelector('small').textContent = modeTitle();
 };
 
-// ---- to and from the computer, and links
+// ---- to and from the computer, GitHub and links
+
+/** @param {object} opened of readSketch() @returns {Promise<programs.Program>} */
+const programOf = async ({ name, files, project, projectFile, folder }) => programs.make({
+  title: programs.freeTitle(name), name, files, project, projectFile, kept: true, core: coreOf(project, BOARD_ID),
+  options: Object.fromEntries(Object.entries(optionsOf(project, BOARD_ID)).filter(([menu]) => menu in MENUS)),
+  libraries: await readLibraries({ project, folder }),
+});
+/** What has not been read of a folder, or '' */
+function notRead(left) {
+  if (!left.length) return '';
+  const names = list(left.slice(0, 5).map((name) => say('note.fileName', { name })));
+  return say('note.notRead', { files: left.length > 5 ? say('note.notReadMore', { files: names, n: left.length - 5 }) : names });
+}
 
 $('open-folder').onclick = async () => {
   $('open-wrong').textContent = '';
   try {
     const opened = await openSketch();
-    const { name, files, project, projectFile, folder, left } = opened;
-    openProgram(programs.make({
-      title: programs.freeTitle(name), name, files, project, projectFile, folder, kept: true, core: coreOf(project, BOARD_ID),
-      options: Object.fromEntries(Object.entries(optionsOf(project, BOARD_ID)).filter(([menu]) => menu in MENUS)),
-      libraries: await readLibraries(opened),
-    }));
-    if (left.length) note(`読まなかったファイル: ${left.slice(0, 5).map((f) => `「${f}」`).join('、')}${left.length > 5 ? `、ほか${left.length - 5}個` : ''}（大きすぎるか、使えない文字が名前にあるか、文字コードがUTF-8ではありません。フォルダーには、そのまま残ります）`, 30);
+    openProgram({ ...await programOf(opened), folder: opened.folder });
+    if (opened.left.length) note(notRead(opened.left), 30);
   } catch (error) {
-    if (!cancelled(error)) $('open-wrong').textContent = inWords(error.message);
+    if (!cancelled(error)) $('open-wrong').textContent = error.message;
   }
 };
+
+/** Opens what an address on GitHub leads to; of several sketches, the one that is chosen in the shelf */
+async function openFromGitHub(address) {
+  const { mains, open } = await sketchesAt(address);
+  const take = async (main) => {
+    const { folder, alone, library, gist } = open(main);
+    const opened = await readSketch(folder);
+    if (alone) for (const [f, text] of Object.entries(opened.files)) if (f.endsWith('.ino') && f !== `${opened.name}.ino` && hasSetup(text)) delete opened.files[f];
+    const next = await programOf(opened);
+    next.gist = gist;
+    let without = '';
+    // As with those in the list of examples: it is there with its library. A gist says where those from GitHub are
+    const places = gist ? placesIn(next.project).filter(isPlace).slice(0, 20).map((place) => {
+      const [, repo, path, at] = /^([^/]+\/[^/@]+)\/?(.*)@([0-9a-f]{40})$/.exec(place);
+      return { repo, path, at };
+    }) : [];
+    if (gist) next.project = withPlaces(next.project, []);
+    for (const place of [library, ...places].filter(Boolean)) {
+      await ask('addRepository', place).then((l) => next.libraries.push(l), (error) => { without = say('library.notAdded', { error: error.message }); });
+    }
+    openProgram(next);
+    note(together(say('github.opened', { name: opened.name }), without, notRead(opened.left)), 30);
+  };
+  if (mains.length === 1) { await take(mains[0]); return; }
+  if (!$('shelf').open) await showShelf();
+  $('github-sketches').hidden = false;
+  $('github-sketches').querySelector('h3').textContent = say('github.choose', { n: mains.length });
+  $('github-sketches').querySelector('.list').replaceChildren(...mains.map((main) =>
+    button(main.replace(/^(.*\/)?([^/]+)\/\2\.ino$/, '$1$2'), () => reading(() => take(main)))));
+}
+/** Does it, and says in the shelf that it is going on, and what goes wrong */
+async function reading(what) {
+  const all = $('shelf').querySelectorAll('#github button, #github-sketches button');
+  for (const b of all) b.disabled = true;
+  $('open-wrong').textContent = '';
+  $('github').querySelector('button').textContent = say('github.reading');
+  try {
+    await what();
+  } catch (error) {
+    $('open-wrong').textContent = error.message;
+  } finally {
+    for (const b of all) b.disabled = false;
+    $('github').querySelector('button').textContent = say('shelf.githubOpen');
+  }
+}
+$('github').onsubmit = (e) => {
+  e.preventDefault();
+  $('github-sketches').hidden = true;
+  const address = addressOf($('github-address').value);
+  if (!address) { $('open-wrong').textContent = $('github-address').value.trim() && say('github.notAddress'); return; }
+  reading(() => openFromGitHub(address));
+};
+
+/** The text of its sketch.yaml, with what has been chosen here */
+function projectOf({ project, core, options, libraries }) {
+  if (coreOf(project, BOARD_ID) !== core) project = withCore(project, BOARD_ID, core);
+  return withLibraries(withOptions(project, BOARD_ID, Object.keys(MENUS), options), BOARD_ID, libraries);
+}
 
 $('save').onclick = $('bar-save').onclick = async () => {
   $('menu').hidePopover();
   let saving = program;
   if (!saving.folder) {
     const name = NAME.test(program.title) ? program.title : await askName({
-      title: say('パソコンに保存', 'フォルダに保存'), label: say('作るフォルダーの名前', 'フォルダ名'), does: say('置き場所を選ぶ', '保存先を選ぶ'), hint: `使える文字: ${LETTERS}`, name: program.name, wrong: wrongName,
+      title: say('menu.save'), label: say('name.folder'), does: say('name.folderChoose'), hint: say('name.folderHint', { letters: say('name.letters') }), name: program.name, wrong: wrongName,
     });
     if (!name) return;
     if (name !== program.name) { saving = renamed(program, name); openProgram(saving); saving = program; }
   }
-  const { core, options, libraries: added, projectFile } = saving;
+  const { libraries: added, projectFile } = saving;
   const files = { ...saving.files }; // typing may go on meanwhile
   let { project } = saving;
   let left = '';
   try {
-    if (coreOf(project, BOARD_ID) !== core) project = withCore(project, BOARD_ID, core);
-    project = withLibraries(withOptions(project, BOARD_ID, Object.keys(MENUS), options), BOARD_ID, added);
+    project = projectOf(saving);
   } catch (error) {
     ({ project } = saving);
-    left = `コアの版やライブラリは、${projectFile}に書けませんでした: ${error.message}`;
+    left = say('note.notInProject', { file: projectFile, error: error.message });
   }
   try {
     if (project !== null) files[projectFile] = project;
@@ -1164,12 +1238,12 @@ $('save').onclick = $('bar-save').onclick = async () => {
       const copy = dir && await ask('files', key);
       for (const [f, data] of Object.entries(copy || {})) files[`${dir}/${f}`] = data;
     }
-    const folder = await saveSketch({ ...saving, files }, (name) => confirm(inWords(`「${name}」というフォルダーがあります。中の同じ名前のファイルを置き換えますか？`)));
+    const folder = await saveSketch({ ...saving, files }, (name) => confirm(say('folder.replace', { name })));
     if (!folder) return;
     Object.assign(saving, { folder, project });
-    note(`フォルダー「${folder.name}」に保存しました。${left}`, left ? 30 : 8);
+    note(together(say('note.saved', { name: folder.name }), left), left ? 30 : 8);
   } catch (error) {
-    if (!cancelled(error)) note(`保存できません: ${error.message}`, 20);
+    if (!cancelled(error)) note(say('note.notSaved', { error: error.message }), 20);
   }
 };
 
@@ -1179,30 +1253,56 @@ $('share').onclick = async () => {
     const link = await linkTo(program);
     await navigator.clipboard.writeText(link);
     const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-    const left = program.libraries.filter((l) => l.dir).map((l) => l.name);
-    note([
-      `リンクをコピーしました。${here ? 'いまの画面はこのパソコンの中だけのものなので、ほかの人は開けません。' : say('開いた人は、このプログラムの写しを使えます。', '開くと、このスケッチのコピーが作られます。')}`,
-      left.length ? `.zipから${say('足した', '追加した')}ライブラリ（${left.join('、')}）は入っていません。` : '',
-      link.length > 8000 ? '長いので、送り方によっては途中で切れます。' : '',
-    ].join(''), 12);
+    const left = program.libraries.filter((l) => l.dir && !l.github).map((l) => l.name);
+    note(together(
+      say('note.linkCopied'),
+      say(here ? 'note.linkHere' : 'note.linkCopy'),
+      left.length ? say('note.linkWithout', { names: list(left) }) : '',
+      link.length > 8000 ? say('note.linkLong') : '',
+    ), 12);
   } catch (error) {
-    note(`リンクをコピーできません: ${error.message}`);
+    note(say('note.linkFailed', { error: error.message }));
   }
 };
+
+new PublishDialog({
+  program: () => program, projectOf,
+  changed: ({ id, gist }) => {
+    if (program.id === id) { program.gist = gist; keep(); return; }
+    const other = programs.list().find((p) => p.id === id); // another one has been opened meanwhile
+    if (other) programs.restore({ ...other, gist });
+  },
+});
 
 async function openLink() {
   try {
     const shared = await sketchInLink();
     if (!shared) return false;
     openProgram(programs.make({ ...shared, title: programs.freeTitle(shared.name), kept: true }));
-    note('リンクのプログラムを開きました。知らない人のものは、動かす前に中身を確かめてください。', 20);
+    note(say('note.linkOpened'), 20);
     return true;
   } catch (error) {
     note(error.message, 20);
     return false;
   }
 }
-window.addEventListener('hashchange', openLink);
+
+/** #github=<owner>/<repository>/tree/<branch>/<folder> and #gist=<number>, for a link in somebody's README */
+async function openLinkToGitHub() {
+  const [, where, rest] = /^#(github|gist)=(.+)$/.exec(location.hash) ?? [];
+  if (!where) return;
+  history.replaceState(null, '', location.pathname + location.search); // else a reload would bring it back
+  const address = addressOf(`https://${where === 'gist' ? 'gist.' : ''}github.com/${rest}`);
+  note(say('github.reading'), 60);
+  try {
+    if (!address) throw new Error(say('github.notFound'));
+    await openFromGitHub(address);
+    if ($('github-sketches').offsetParent) showKept(); // they are to be chosen from
+  } catch (error) {
+    note(error.message, 30);
+  }
+}
+window.addEventListener('hashchange', async () => { if (!await openLink()) openLinkToGitHub(); });
 
 // ---- the page as it was until the end of 2026 (classic.html) keeps its one sketch in the same browser
 
@@ -1246,7 +1346,6 @@ let offer = null;
 const showOffer = () => { $('own-window').hidden = !offer || !view.keys || inOwnWindow(); };
 addEventListener('beforeinstallprompt', (e) => { offer = e; showOffer(); });
 addEventListener('appinstalled', () => { offer = null; showOffer(); });
-$('own-window').lastElementChild.textContent = `${key('T')}と${key('N')}も使える`;
 $('own-window').onclick = async () => {
   $('menu').hidePopover();
   const asked = offer;
@@ -1276,7 +1375,7 @@ function grip(id, name, { of, least, most, across = false, after = across }) {
   const at = (e) => (across ? e.pageX : e.pageY) * (after ? -1 : 1);
   const [less, more] = across ? ['ArrowRight', 'ArrowLeft'] : after ? ['ArrowDown', 'ArrowUp'] : ['ArrowUp', 'ArrowDown'];
   const handle = $(id);
-  handle.title = `ドラッグで${across ? '幅' : '高さ'}を変える（ダブルクリックで元に戻す）`;
+  handle.dataset.across = across;
   handle.onpointerdown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault(); // no text gets selected on the way
@@ -1302,8 +1401,45 @@ grip('editor-grip', 'editor', { of: 'editor', least: 160, most: () => window.inn
 
 // ---- start
 
+/** What the view does not say by itself, as it stays there all the time */
+function showFixed() {
+  for (const handle of document.querySelectorAll('.grip')) handle.title = say(handle.dataset.across === 'true' ? 'grip.width' : 'grip.height');
+  for (const option of $('plot-points').options) option.textContent = say('plot.lines', { count: option.value });
+  $('own-window').lastElementChild.textContent = say('menu.windowKeys', { a: key('T'), b: key('N') });
+}
+
+let untranslated = false;
+/** A lesson is there in every language. What somebody has changed in it stays */
+async function translate() {
+  untranslated = running; // it is being written to the board
+  if (running) return;
+  const now = await inThisLanguage(program);
+  if (now === program || now.id !== program.id) return;
+  program = now;
+  showTitle();
+  editFiles(shown);
+  keep();
+  showAll();
+  if (started) checkSoon(0);
+}
+
+let spoken = language();
+/** What has been said in the other language is not kept: it is found out once more */
+function inAnotherLanguage() {
+  if (spoken === language()) return;
+  spoken = language();
+  built = building = report = failed = mistake = null;
+  for (const editor of Object.values(editors)) { editor.mark([]); editor.showNotes([]); }
+  plotter.repaint();
+  translate();
+}
+
 startView(() => {
+  showFixed();
+  showRelease();
   if (!program) return;
+  inAnotherLanguage();
+  if (failed) fail(failed.tell);
   showTitle();
   showFile(shown);
   editors[shown].resized();
@@ -1315,12 +1451,15 @@ startView(() => {
   showOffer();
   toEnd();
   if (running && view.output) showLog(output());
-});
+}, () => plotter.repaint());
+showFixed();
 takeDraft();
+startRelease(() => running);
 await lookForPort();
 if (!await openLink()) {
   const last = programs.current();
-  if (last) openProgram(last);
+  if (last) openProgram(await inThisLanguage(last));
   else await openLesson('BlinkSerial');
+  openLinkToGitHub(); // over that, as it may take a while
 }
 lookForBoard();

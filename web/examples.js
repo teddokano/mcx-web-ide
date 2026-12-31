@@ -1,32 +1,16 @@
 // The list of examples to open: those for a first try, then those of the libraries and the core
 
-import { say } from './view.js';
+import { say } from './lang.js';
+import { LESSONS, lessonFiles } from './lessons.js';
 
 const $ = (id) => document.getElementById(id);
 
-/** In web/examples/. They need nothing but the board */
-const FIRST = {
-  BlinkSerial: 'LEDを点滅させ、回数をパソコンに送る',
-  ButtonLed: 'ボタンを押している間だけ、LEDを光らせる',
-  TemperatureGraph: 'ボードの温度センサーの値を、グラフで見る',
-  ColorBySerial: 'パソコンから文字を送って、LEDの色を変える',
-};
-
 /** The folders of the core's examples. The rest of its groups are its libraries */
-const CORE = {
-  Arduino_incompatible_API: 'このボード独自の機能',
-  Arduino_compatible_API: 'コアの機能の確認用',
-  release_check: 'コアの公開前の確認用',
-};
+const CORE = ['Arduino_incompatible_API', 'Arduino_compatible_API', 'release_check'];
 
 export const FIRST_SKETCH = 'BlinkSerial';
 
-export async function firstSketch(name) {
-  const file = `${name}.ino`;
-  const response = await fetch(`./examples/${name}/${file}`);
-  if (!response.ok) throw new Error(`例を読み込めません（${response.status}）`);
-  return { name, files: { [file]: await response.text() } };
-}
+export const firstSketch = async (name) => ({ name, files: await lessonFiles(name) });
 
 /** What a sketch says of itself at its start: the first paragraph of its first comment, or ''. Its file's name and a line for Emacs say nothing */
 export function about(code) {
@@ -53,12 +37,12 @@ export class ExampleList {
   set({ core, added }) {
     const items = (sketches, { libraries = [], of = '' } = {}) => Object.entries(sketches).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([name, files]) =>
       ({ name, of, about: about(files[`${name}.ino`] ?? ''), open: async () => ({ name, files, libraries }) }));
-    const bundled = Object.keys(core).filter((name) => !(name in CORE));
+    const bundled = Object.keys(core).filter((name) => !CORE.includes(name));
     this.#groups = [
-      { label: 'はじめてのお手本（配線なしで試せます）', usual: '基本の例（配線なしで動きます）', first: true, items: Object.entries(FIRST).map(([name, text]) => ({ name, about: text, open: () => firstSketch(name) })) },
-      ...added.map(({ name, sketches, libraries }) => ({ label: `足したライブラリ: ${name}`, usual: `追加したライブラリ: ${name}`, first: true, items: items(sketches, { libraries }) })),
-      { label: '同梱のライブラリ', items: bundled.flatMap((name) => items(core[name], { of: name })) },
-      ...Object.keys(CORE).filter((name) => name in core).map((name) => ({ label: CORE[name], items: items(core[name]) })),
+      { label: () => say('examples.firstGroup'), first: true, items: Object.keys(LESSONS).map((name) => ({ name, get about() { return say(`examples.first.${name}`); }, open: () => firstSketch(name) })) },
+      ...added.map(({ name, sketches, libraries }) => ({ label: () => say('examples.added', { name }), first: true, items: items(sketches, { libraries }) })),
+      { label: () => say('examples.bundled'), items: bundled.flatMap((name) => items(core[name], { of: name })) },
+      ...CORE.filter((name) => name in core).map((name) => ({ label: () => say(`examples.core.${name}`), items: items(core[name]) })),
     ];
     if ($('example-dialog').open) this.#show();
   }
@@ -74,19 +58,19 @@ export class ExampleList {
   #show() {
     const words = $('example-query').value.toLowerCase().split(/\s+/).filter(Boolean);
     let count = 0;
-    $('example-list').replaceChildren(...this.#groups.flatMap(({ label: plain, usual = plain, first, items }) => {
-      const label = say(plain, usual);
+    $('example-list').replaceChildren(...this.#groups.flatMap(({ label: called, first, items }) => {
+      const label = called();
       const found = items.filter((i) => words.every((w) => `${label} ${i.of ?? ''} ${i.name} ${i.about}`.toLowerCase().includes(w)));
       if (!found.length) return [];
       count += found.length;
       const group = document.createElement('details');
       group.open = Boolean(first || words.length);
       const summary = document.createElement('summary');
-      summary.append(label, Object.assign(document.createElement('span'), { className: 'quiet', textContent: `　${found.length}件` }));
+      summary.append(label, Object.assign(document.createElement('span'), { className: 'quiet', textContent: `　${say('examples.count', { n: found.length })}` }));
       group.append(summary, ...found.map((i) => this.#item(i)));
       return [group];
     }));
-    $('example-status').textContent = !words.length ? '' : count ? `${count}件` : '見つかりません。別の言葉か、英語の名前で試してください。';
+    $('example-status').textContent = !words.length ? '' : count ? say('examples.count', { n: count }) : say('examples.none');
   }
 
   #item({ name, of, about, open }) {

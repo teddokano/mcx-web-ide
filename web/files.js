@@ -1,18 +1,18 @@
 import { KINDS, READABLE, SOURCE, isCode } from './kinds.js';
+import { say } from './lang.js';
 import { PROJECT, foldersIn } from './project.js';
 
 // Sketches in folders on the computer, as Arduino IDE keeps them: <name>/<name>.ino and the
 // files beside it and in its folders. Uses the File System Access API (Chrome and Edge).
 
 export const NAME = /^[A-Za-z0-9_][\w.-]{0,62}$/;
-export const LETTERS = '半角の英字と数字、「_」「-」「.」';
 
 /** What is wrong with the name for a folder, to be told; '' when nothing is */
 export function wrongName(name) {
-  if (!name) return '名前を入れてください。';
-  if (/[^\w.-]/.test(name)) return `名前に使えるのは、${LETTERS}だけです。`;
-  if (/^[.-]/.test(name)) return '名前のはじめは、英字、数字、「_」のどれかにしてください。';
-  return NAME.test(name) ? '' : '名前が長すぎます。63文字までにしてください。';
+  if (!name) return say('name.empty');
+  if (/[^\w.-]/.test(name)) return say('name.wrongLetters', { letters: say('name.letters') });
+  if (/^[.-]/.test(name)) return say('name.wrongStart');
+  return NAME.test(name) ? '' : say('name.long');
 }
 
 /** Without a kind it is an .ino, as in the Arduino IDE */
@@ -24,18 +24,18 @@ export function wrongFile(name, others) {
   const wrong = parts.map(wrongName).find(Boolean);
   if (wrong) return wrong;
   const [kind] = /\.[^.]*$/.exec(parts.at(-1)) ?? [''];
-  if (parts.length > 1 && parts[0] === 'build') return '「build」というフォルダーは、Arduino IDEが別のことに使います。ほかの名前にしてください。';
-  if (parts.length > 1 && ['', '.', '.ino'].includes(kind)) return 'フォルダーの中のファイルには、「.cpp」や「.h」などの種類を付けてください。「.ino」は使えません。';
-  if (!SOURCE.test(name)) return `「${kind}」のファイルは作れません。使える種類: ${KINDS.map((k) => `.${k}`).join(' ')}`;
+  if (parts.length > 1 && parts[0] === 'build') return say('name.build');
+  if (parts.length > 1 && ['', '.', '.ino'].includes(kind)) return say('name.inFolder');
+  if (!SOURCE.test(name)) return say('name.kind', { kind, kinds: KINDS.map((k) => `.${k}`).join(' ') });
   const [low, ...all] = [name, ...others].map((f) => f.toLowerCase());
-  return all.some((f) => f === low || f.startsWith(`${low}/`) || low.startsWith(`${f}/`)) ? `「${name}」は、もうあります。別の名前にしてください。` : '';
+  return all.some((f) => f === low || f.startsWith(`${low}/`) || low.startsWith(`${f}/`)) ? say('name.taken', { name }) : '';
 }
 
 const MUCH = 300_000; // bytes of a file that is no code
 const TOO_MUCH = 1_000_000; // and of all of them
 
 const supported = () => {
-  if (!('showDirectoryPicker' in window)) throw new Error('このブラウザーではフォルダーを開けません。PCのChromeかEdgeで開いてください。');
+  if (!('showDirectoryPicker' in window)) throw new Error(say('folder.notHere'));
 };
 
 /**
@@ -45,8 +45,8 @@ const supported = () => {
  */
 export async function readSketch(folder) {
   const main = `${folder.name}.ino`;
-  if (!READABLE.test(main)) throw new Error(`「${folder.name}」には、フォルダーの名前に使えない文字があります。`);
-  const missing = () => new Error(`「${folder.name}」に${main}がありません。フォルダーと同じ名前の.inoが入ったフォルダーを選んでください。`);
+  if (!READABLE.test(main)) throw new Error(say('folder.wrongName', { name: folder.name }));
+  const missing = () => new Error(say('folder.noMain', { name: folder.name, file: main }));
   // Before all that may be in it is read
   await folder.getFileHandle(main).catch((e) => { throw e.name === 'NotFoundError' ? missing() : e; });
   const left = [];
@@ -80,7 +80,7 @@ export async function readSketch(folder) {
   }
   await read(folder, '');
   const needed = [main, ...PROJECT].find((f) => left.includes(f));
-  if (needed) throw new Error(`${needed}の文字コードがUTF-8ではないので、開けません。UTF-8で保存し直してください。`);
+  if (needed) throw new Error(say('folder.notUtf8', { file: needed }));
   if (!(main in files)) throw missing();
   // The main file, the other code, that in folders, and then the words
   const order = (f) => (f === main ? 0 : !isCode(f) ? 3 : f.includes('/') ? 2 : 1);
@@ -90,12 +90,12 @@ export async function readSketch(folder) {
 
 /** All files of a folder inside another, as path -> contents; null when it is not there */
 export async function readFolder(parent, path) {
-  const files = new Map();
+  const found = [];
   const walk = async (folder, prefix) => {
     for await (const [name, handle] of folder.entries()) {
       if (name.startsWith('.')) continue;
       if (handle.kind === 'directory') await walk(handle, `${prefix}${name}/`);
-      else files.set(prefix + name, new Uint8Array(await (await handle.getFile()).arrayBuffer()));
+      else found.push([prefix + name, handle]);
     }
   };
   try {
@@ -106,7 +106,7 @@ export async function readFolder(parent, path) {
     if (['NotFoundError', 'TypeMismatchError', 'TypeError'].includes(error.name)) return null; // TypeError: ".."
     throw error;
   }
-  return files;
+  return new Map(await Promise.all(found.map(async ([name, handle]) => [name, new Uint8Array(await (await handle.getFile()).arrayBuffer())])));
 }
 
 export async function openSketch() {

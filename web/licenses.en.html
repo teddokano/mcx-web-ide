@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>What this page is made of, and the licenses — mcx-web-ide</title>
+<script src="./early.js"></script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="page">
+<p><a href="./licenses.html" lang="ja" hreflang="ja">日本語</a></p>
+<h1>What this page is made of, and the licenses</h1>
+<p>mcx-web-ide itself is under the MIT License (<a href="https://github.com/teddokano/mcx-web-ide/blob/main/LICENSE">text</a>, <a href="https://github.com/teddokano/mcx-web-ide">source</a>).</p>
+<p>This page sends the following software to the browser and runs it there. The rights to each are with its authors.</p>
+<table>
+<tr><th>Part</th><th>License</th><th>Source</th></tr>
+<tr>
+  <td>Clang, LLD and LLVM binutils (as WebAssembly, <code>microbit-clang-wasm</code> 21.11.0-alpha.1), and the headers that come with Clang</td>
+  <td>Apache License 2.0 with LLVM Exceptions (<a href="./toolchain/LICENSE.txt">text</a>, <a href="./sdk/licenses/clang-headers.txt">that of the headers</a>, <a href="./toolchain/LICENSES">what is in it</a>)</td>
+  <td><a href="https://www.npmjs.com/package/microbit-clang-wasm/v/21.11.0-alpha.1">npm</a>, <a href="https://github.com/arm/arm-toolchain">arm/arm-toolchain</a></td>
+</tr>
+<tr>
+  <td>YoWASP (the JavaScript that runs the compiler above, <code>bundle.js</code>). One of its functions, which writes files, has been replaced by a faster one</td>
+  <td>ISC (text below)</td>
+  <td><a href="https://codeberg.org/YoWASP/clang">YoWASP/clang</a></td>
+</tr>
+<tr>
+  <td>mcx-arduino-core (the core and its libraries, compiled; headers; examples). It contains NXP's MCUXpresso SDK and more</td>
+  <td>MIT (<a href="./sdk/licenses/mcx-arduino-core.txt">text</a>), and BSD-3-Clause and others (<a href="./sdk/licenses/mcx-arduino-core-notices.txt">list</a>)</td>
+  <td><a href="https://github.com/teddokano/mcx-arduino-core">mcx-arduino-core</a></td>
+</tr>
+<tr>
+  <td><code>libgcc</code> and the headers of <code>libstdc++</code> of GCC 14.2.1 (from xPack GNU Arm Embedded GCC 14.2.1-1.1; only the debug information has been taken out of <code>libgcc.a</code>)</td>
+  <td>GPL version 3 (<a href="./sdk/licenses/COPYING3.txt">text</a>) with the GCC Runtime Library Exception 3.1 (<a href="./sdk/licenses/COPYING.RUNTIME.txt">text</a>)</td>
+  <td>Corresponding source: <a href="https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/srcrel/arm-gnu-toolchain-src-snapshot-14.2.rel1.tar.xz">that of the Arm GNU Toolchain 14.2.Rel1</a> (about 311 MB), <a href="https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/tree/v14.2.1-1.1">how xPack builds it</a></td>
+</tr>
+<tr>
+  <td>The library and the headers of newlib (nano), from xPack too</td>
+  <td>BSD and others (<a href="./sdk/licenses/COPYING.NEWLIB.txt">text</a>)</td>
+  <td><a href="https://sourceware.org/newlib/">newlib</a>; it is in Arm's source above too</td>
+</tr>
+<tr>
+  <td>probe-web (<code>@probe-web/client</code> 0.7.0) and the probe-rs in it, for writing to the board</td>
+  <td>MIT or Apache License 2.0 (<a href="./probe/LICENSE-MIT">text of the MIT License</a>)</td>
+  <td><a href="https://github.com/beriberikix/probe-web/tree/v0.7.0">probe-web</a>, <a href="https://github.com/probe-rs/probe-rs">probe-rs</a></td>
+</tr>
+<tr>
+  <td>clang-format (as WebAssembly, <code>@wasm-fmt/clang-format</code> 23.1.8 and <code>@wasm-fmt/runtime</code> 0.2.2), for formatting code</td>
+  <td>MIT; the LLVM in it is under the Apache License 2.0 with LLVM Exceptions, and wasi-libc under MIT and others (<a href="./format/LICENSES.txt">text</a>)</td>
+  <td><a href="https://github.com/wasm-fmt/clang-format">wasm-fmt/clang-format</a>, <a href="https://github.com/llvm/llvm-project">LLVM</a></td>
+</tr>
+</table>
+
+<h2>What writes to the board</h2>
+<p>About 220 Rust libraries are in probe-web, among them a changed version of probe-rs. Their licenses, where their sources are, and their copyright notices are in <a href="./probe-licenses.txt">this list (255 KB)</a>. Most are under MIT or Apache-2.0; <code>alterable_logger</code>, <code>colored</code> and <code>serialport</code> are under MPL-2.0.</p>
+<p>probe-rs also contains the small programs that write to the flash of many makers' chips. Most are made from the CMSIS-Packs that the makers distribute. The one for the MCXA153 is used here with an entry added, so that it writes more at a time (<a href="./mcxa153.yaml">mcxa153.yaml</a>).</p>
+
+<h2>The sketches that you make</h2>
+<p>Parts of the core, newlib and libgcc go into the <code>.elf</code> and the <code>.bin</code> of a build. The GCC Runtime Library Exception allows libgcc and libstdc++ to be built into a sketch under any license. The libraries that you use have licenses of their own.</p>
+
+<h2>Trademarks</h2>
+<p>Arduino is a trademark of Arduino S.r.l., and NXP and MCX are trademarks of NXP B.V. This page is not an official one of either.</p>
+
+<h2>ISC License (YoWASP)</h2>
+<p>Copyright (C) Catherine</p>
+<p>Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.</p>
+<p>THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.</p>
+<p><a href="./">Back</a></p>
+<script>
+// Back to the release that somebody has come from
+const from = document.referrer.split(/[?#]/)[0];
+if (from.startsWith(location.origin) && from.endsWith('/')) document.querySelector('main > p:last-of-type a').href = from;
+</script>
+</main>
+</body>
+</html>

@@ -2,9 +2,11 @@
 import { LIBRARY_LIST } from './config.js';
 import { BOARD_ID, coreInfo, newest } from './cores.js';
 import { readFolder } from './files.js';
-import { compareVersions, folderOf } from './library.js';
+import { addressOf, follow, readFile, tagsOf } from './github.js';
+import { list, say, together, tongue } from './lang.js';
+import { compareVersions, folderOf, properties } from './library.js';
 import { librariesOf } from './project.js';
-import { inWords, say } from './view.js';
+import { offersMore } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const element = (tag, properties, ...children) => {
@@ -27,7 +29,7 @@ worker.onmessage = ({ data: { id, result, error } }) => {
 /** Has library-worker.js do something: see its operations */
 export const ask = (op, ...args) => new Promise((resolve, reject) => {
   asked.set(++lastQuestion, [resolve, reject]);
-  worker.postMessage({ id: lastQuestion, op, args });
+  worker.postMessage({ id: lastQuestion, op, args, tongue: tongue() });
 });
 
 /** Those that the sketch.yaml of an opened folder names */
@@ -40,6 +42,11 @@ export function readLibraries({ project, folder }) {
     return { ...await ask('addFiles', files, { name, version: '0.0.0' }), dir: l.dir };
   }));
 }
+
+/** v1.2 is 1.2, as is release-1.2 */
+const number = (tag) => tag.replace(/^\D+(?=\d)/, '');
+/** Where on GitHub, in short: <owner>/<repository> and the beginning of the commit */
+const sourceOf = (github) => github.replace(/@(.{7}).*$/, ' ($1)');
 
 export class LibraryDialog {
   #current;
@@ -54,7 +61,7 @@ export class LibraryDialog {
 
   /**
    * A library: { name, version, key in the browser's storage, dependency: another needs it, dir: where the
-   * program's folder has a copy, for one that came from a .zip }
+   * program's folder has a copy, for one that is not from the list, github: <owner>/<repository>/<path>@<commit> }
    * @param {object} page
    * @param {() => object[]} page.current the program's libraries
    * @param {(libraries: object[]) => void} page.change
@@ -64,20 +71,29 @@ export class LibraryDialog {
     this.#current = current;
     this.#change = change;
     this.#openExamples = openExamples;
-    $('library-query').oninput = () => { clearTimeout(this.#typing); this.#typing = setTimeout(() => this.#search(), 250); };
+    $('library-query').oninput = (e) => {
+      clearTimeout(this.#typing);
+      if (!addressOf($('library-query').value)) this.#typing = setTimeout(() => this.#search(), 250);
+      else if (e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') this.#lookUp(); // an address that is typed is not whole yet
+      else this.#tell(say('library.enter'));
+    };
+    $('library-query').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing && addressOf($('library-query').value)) this.#lookUp(); };
     $('library-zip').onchange = () => this.#addZip();
-    $('library-find').hidden = !LIBRARY_LIST;
   }
 
   /** @param {string} [text] to search for: a missing header */
   open(text = null) {
-    this.#say(LIBRARY_LIST ? '' : 'ライブラリの.zipを、下のボタンで選んでください。GitHubなら「Code → Download ZIP」や「Releases」にあります。');
-    if (text !== null) $('library-query').value = text;
+    // An address on GitHub is for those who know what that is
+    $('library-find').hidden = !LIBRARY_LIST && !offersMore();
+    $('library-query').dataset.sayPlaceholder = LIBRARY_LIST ? 'library.query' : 'library.queryAddress';
+    $('library-query').placeholder = say(LIBRARY_LIST ? 'library.query' : 'library.queryAddress');
+    this.#tell(LIBRARY_LIST ? '' : say('library.zipOnly'));
+    if (text !== null) $('library-query').value = LIBRARY_LIST ? text : '';
     $('library-dialog').showModal();
     this.#show();
     this.#showFound(); // the view may have other words now
     coreInfo(newest).then(({ libraries }) => { this.#bundled = libraries; }).catch(() => {}).then(() => LIBRARY_LIST && this.#search());
-    if (LIBRARY_LIST) $('library-query').select();
+    if (!$('library-find').hidden) $('library-query').select();
   }
 
   /** @returns {Promise<{ name: string, sketches: object, libraries: object[] }[]>} for the list of examples */
@@ -87,8 +103,8 @@ export class LibraryDialog {
     return libraries.map((l, i) => ({ name: l.name, sketches: found[i]?.examples ?? {}, libraries })).filter(({ sketches }) => Object.keys(sketches).length);
   }
 
-  #say(text) { $('library-status').textContent = inWords(text); }
-  #fetching(name, version) { this.#say(`${name} ${version} を${say('取りよせています', 'ダウンロード中')}…`); }
+  #tell(text) { $('library-status').textContent = text; }
+  #fetching(name, version) { this.#tell(say('library.fetching', { name, version })); }
 
   /** The program's own, at the top */
   async #show({ lookForUpdates = true } = {}) {
@@ -101,10 +117,11 @@ export class LibraryDialog {
       const newer = this.#updates[l.name];
       return element('li', {},
         element('div', { className: 'about' }, element('strong', { textContent: l.name }), ` ${l.version}`,
-          ...(l.dependency ? [element('small', { textContent: say('　ほかのライブラリに必要なもの', '　依存ライブラリ') })] : [])),
-        ...(Object.keys(this.#described[l.key]?.examples ?? {}).length ? [button(inWords('お手本'), inWords(`${l.name}のお手本`), () => this.#openExamples(l.name))] : []),
-        ...(newer && compareVersions(newer, l.version) > 0 ? [button(`${newer}に更新`, `${l.name}を${newer}に更新`, () => this.#update(l))] : []),
-        ...(l.dependency ? [] : [button(say('外す', '削除'), `${l.name}を${say('外す', '削除')}`, () => this.#remove(l.name))]));
+          ...(l.github ? [element('small', { textContent: `　${sourceOf(l.github)}` })] : []),
+          ...(l.dependency ? [element('small', { textContent: `　${say('library.dependency')}` })] : [])),
+        ...(Object.keys(this.#described[l.key]?.examples ?? {}).length ? [button(say('library.examples'), say('library.examplesOf', { name: l.name }), () => this.#openExamples(l.name))] : []),
+        ...(newer && compareVersions(newer, l.version) > 0 ? [button(say('library.update', { version: newer }), say('library.updateOf', { name: l.name, version: newer }), () => this.#update(l))] : []),
+        ...(l.dependency ? [] : [button(say('library.remove'), say('library.removeOne', { name: l.name }), () => this.#remove(l.name))]));
     }));
     if (!lookForUpdates || !LIBRARY_LIST || !libraries.length) return;
     const newer = await ask('updates', libraries).catch(() => ({})); // no connection: nothing to say
@@ -116,7 +133,7 @@ export class LibraryDialog {
   #changed(libraries, message) {
     this.#change(libraries);
     navigator.storage?.persist?.(); // so that the browser does not clear them by itself when room is short
-    this.#say(message);
+    this.#tell(message);
     this.#show();
     this.#showFound();
   }
@@ -130,13 +147,13 @@ export class LibraryDialog {
       if (libraries !== this.#current()) return;
       const more = now.filter((l) => l.name !== name && !libraries.some((o) => o.key === l.key)).map((l) => l.name);
       const [{ examples }] = await ask('describe', [now.find((l) => l.name === name).key]);
-      this.#changed(now, [
-        `${name} ${version} を${say('足し', '追加し')}ました。`,
-        more.length ? say(`必要な${more.join('、')}も入れました。`, `依存する${more.join('、')}も追加しました。`) : '',
-        Object.keys(examples).length ? say('使い方は、上の「お手本」で見られます。', '使い方は、上の「例」にあります。') : '',
-      ].join(''));
+      this.#changed(now, together(
+        say('library.added', { name, version }),
+        more.length ? say('library.addedToo', { names: list(more) }) : '',
+        Object.keys(examples).length ? say('library.addedExamples') : '',
+      ));
     } catch (error) {
-      this.#say(`${say('足せません', '追加できません')}: ${error.message}`);
+      this.#tell(say('library.notAdded', { error: error.message }));
     } finally {
       pressed.disabled = false;
     }
@@ -150,9 +167,9 @@ export class LibraryDialog {
       const now = await ask('add', name, version, libraries);
       if (libraries !== this.#current()) return;
       if (dependency) now.find((l) => l.name === name).dependency = true;
-      this.#changed(now, `${name}を${version}に更新しました。${say('動かないときは、下で前の版をさがして足すと戻せます。', '前の版に戻すときは、下で検索して版を選びます。')}`);
+      this.#changed(now, say('library.updated', { name, version }));
     } catch (error) {
-      this.#say(`${name}を更新できません: ${error.message}`);
+      this.#tell(say('library.notUpdated', { name, error: error.message }));
     }
   }
 
@@ -172,50 +189,115 @@ export class LibraryDialog {
     rest.filter((l) => !l.dependency).forEach(need);
     const removed = all.find((l) => l.name === name);
     this.#changed([...rest.filter((l) => !l.dependency || needed.has(l.name)), ...(needed.has(name) ? [{ ...removed, dependency: true }] : [])],
-      needed.has(name) ? `${name}は、${say('ほかのライブラリに必要なので残します', 'ほかのライブラリが依存しているため、残しました')}。` : `${name}を${say('外し', '削除し')}ました。`);
+      say(needed.has(name) ? 'library.stays' : 'library.removed', { name }));
+  }
+
+  /** What the address leads to, in the place of what a search finds */
+  async #lookUp() {
+    const text = $('library-query').value.trim();
+    this.#query = text;
+    this.#found = [];
+    this.#showFound();
+    this.#tell(say('github.reading'));
+    try {
+      const address = addressOf(text);
+      if (address.gist) throw new Error(say('library.notOne'));
+      const tags = await tagsOf(address.repo);
+      const tagged = tags.map(({ name, commit }) => ({ version: name, at: commit })).sort((a, b) => compareVersions(number(b.version), number(a.version)));
+      // Of a branch, or in a folder: only the list of the files tells where one ends and the other begins
+      const tag = tagged.find((t) => t.version === address.rest);
+      const place = address.rest && !tag ? await follow(address) : null;
+      const path = place?.path.replace(/(^|\/)[^/]*\.\w+$/, '') ?? ''; // of a file: its folder
+      const there = place && (tagged.find((t) => t.version === place.at) ?? { version: place.at.replace(/^([0-9a-f]{7})[0-9a-f]{33}$/, '$1'), at: place.commit });
+      const versions = [...(there && !tagged.includes(there) ? [there] : []), ...tagged, ...(there ? [] : [{ version: say('library.head'), at: 'HEAD' }])];
+      const chosen = tag ?? there ?? tagged.find((t) => /^\d[\d.]*$/.test(number(t.version))) ?? versions[0];
+      const says = await readFile(address.repo, chosen.at, `${path && `${path}/`}library.properties`)
+        .then((data) => properties(new TextDecoder().decode(data)), (error) => { if (error.status === 404) return {}; throw error; });
+      if (text !== this.#query) return;
+      const name = says.name || (path || address.repo).split('/').at(-1);
+      const architectures = (says.architectures || '*').split(',').map((a) => a.trim());
+      this.#found = [{
+        name, author: (says.author ?? '').replace(/\s*<[^>]*>/g, ''), sentence: says.sentence ?? '', versions, chosen, architectures,
+        fits: architectures.includes('*') || architectures.includes('mcx'), repo: address.repo, path,
+      }];
+      this.#tell('');
+      this.#showFound();
+    } catch (error) {
+      if (text === this.#query) { this.#tell(error.message); this.#query = null; }
+    }
+  }
+
+  async #addFromGitHub({ repo, path }, { version, at }, pressed) {
+    const libraries = this.#current();
+    pressed.disabled = true;
+    this.#fetching(repo, version);
+    try {
+      const l = await ask('addRepository', { repo, path, at });
+      if (libraries !== this.#current()) return;
+      await this.#take(l, 'library.added');
+    } catch (error) {
+      this.#tell(say('library.notAdded', { error: error.message }));
+    } finally {
+      pressed.disabled = false;
+    }
+  }
+
+  /** One that is not from the list, whose needs are known only by name */
+  async #take(l, how) {
+    const libraries = this.#current();
+    const [{ depends, examples }] = await ask('describe', [l.key]);
+    const missing = depends.filter((d) => !this.#bundled.includes(d) && !libraries.some((o) => o.name === d));
+    this.#changed([...libraries.filter((o) => o.name !== l.name), l], together(
+      say(how, { name: l.name, version: l.version }),
+      missing.length ? say('library.zipNeeds', { names: list(missing) }) : '',
+      Object.keys(examples).length ? say('library.addedExamples') : '',
+    ));
   }
 
   async #search() {
     const text = $('library-query').value.trim();
-    if (text === this.#query) return;
+    if (addressOf(text) || text === this.#query) return;
     this.#query = text;
     this.#found = [];
     this.#showFound();
-    this.#say('');
-    if (!text) return;
-    this.#say(`${say('さがしています', '検索中')}…（1日の最初だけ、約6MBの一覧を読み込みます）`);
+    this.#tell(text && say(LIBRARY_LIST ? 'library.searching' : 'github.notAddress'));
+    if (!text || !LIBRARY_LIST) return;
     let answer;
     try {
       answer = await ask('search', text);
     } catch (error) {
-      if (text === this.#query) { this.#say(error.message); this.#query = null; }
+      if (text === this.#query) { this.#tell(error.message); this.#query = null; }
       return;
     }
     if (text !== this.#query) return; // more has been typed
     const { total, found } = answer;
     this.#found = found;
-    this.#say(!total ? `見つかりません。センサーなどの型番か、英語の名前で${say('さがして', '検索して')}ください。` : total > found.length ? `${total}件のうち${found.length}件` : `${total}件`);
+    this.#tell(!total ? say('library.none') : say(total > found.length ? 'library.countOf' : 'library.count', { total, n: found.length }));
     this.#showFound();
   }
 
   #showFound() { $('library-results').replaceChildren(...this.#found.map((l) => this.#result(l))); }
 
-  #result({ name, author, sentence, versions, fits, architectures }) {
-    const choice = element('select', { ariaLabel: `${name}の版` }, ...versions.map((v) => new Option(v.version, v.version)));
-    const stable = versions.find((v) => !v.version.includes('-'));
-    if (stable) choice.value = stable.version;
+  #result(found) {
+    const { name, author, sentence, versions, chosen, fits, architectures, repo } = found;
+    const choice = element('select', { ariaLabel: say('library.versionOf', { name }) }, ...versions.map((v) => new Option(v.version, v.version)));
+    const best = chosen ?? versions.find((v) => !v.version.includes('-'));
+    if (best) choice.value = best.version;
     const here = this.#current().find((l) => l.name === name && !l.dependency);
-    if (versions.some((v) => v.version === here?.version)) choice.value = here.version;
-    const add = button(say('足す', '追加'), `${name}を${say('足す', '追加')}`, () => this.#add(name, choice.value, add));
+    const isHere = (v) => (repo ? here?.github?.endsWith(`@${v.at}`) : !here?.github && v.version === here?.version);
+    const one = versions.find(isHere);
+    if (one) choice.value = one.version;
+    const now = () => versions[choice.selectedIndex];
+    const add = button(say('library.add'), say('library.addOne', { name }), () => (repo ? this.#addFromGitHub(found, now(), add) : this.#add(name, now().version, add)));
     if (here) (choice.onchange = () => {
-      add.disabled = choice.value === here.version;
-      add.textContent = add.disabled ? say('足してあります', '追加済み') : say('この版にする', 'この版に変更');
+      add.disabled = Boolean(isHere(now()));
+      add.textContent = say(add.disabled ? 'library.here' : 'library.change');
     })();
-    const warning = this.#bundled.includes(name) ? say('はじめから入っています。足さなくても使えます。', 'コアに同梱されています。追加しなくても使えます。')
-      : fits ? null : say(`このボード用とは書かれていません（${architectures.join('、')}用）。`, `対応アーキテクチャ: ${architectures.join('、')}（このボードは含まれていません）`);
+    const warning = this.#bundled.includes(name) ? say('library.bundled')
+      : fits ? null : say('library.otherBoards', { names: list(architectures) });
     return element('li', {},
       element('div', { className: 'about' },
-        element('strong', { textContent: name }), ' ', element('small', { textContent: author }),
+        element('strong', { textContent: name }), ' ', element('small', { textContent: [author, repo].filter(Boolean).join(' · ') }),
         element('p', { textContent: sentence }),
         ...(warning ? [element('p', { className: 'warning', textContent: warning })] : [])),
       choice, add);
@@ -229,12 +311,9 @@ export class LibraryDialog {
     try {
       const l = await ask('addFiles', new Uint8Array(await file.arrayBuffer()), { name: file.name.replace(/\.zip$/i, ''), version: '0.0.0' });
       if (libraries !== this.#current()) return;
-      const [{ depends }] = await ask('describe', [l.key]);
-      const missing = depends.filter((d) => !this.#bundled.includes(d) && !libraries.some((o) => o.name === d));
-      this.#changed([...libraries.filter((o) => o.name !== l.name), { ...l, dir: `libraries/${folderOf(l.name)}` }],
-        `${l.name} ${l.version} を${say('足しました。「パソコンに保存」をすると、フォルダーに写しも入ります。', '追加しました。「フォルダに保存」で、コピーも保存されます。')}${missing.length ? `${say('次も要ります', '依存するライブラリの追加も必要です')}: ${missing.join('、')}` : ''}`);
+      await this.#take({ ...l, dir: `libraries/${folderOf(l.name)}` }, 'library.zipAdded');
     } catch (error) {
-      this.#say(`「${file.name}」を${say('足せません', '追加できません')}: ${error.message}`);
+      this.#tell(say('library.zipNotAdded', { file: file.name, error: error.message }));
     }
   }
 }

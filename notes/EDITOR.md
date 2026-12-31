@@ -127,7 +127,7 @@ Arduino IDEの意匠に触れない範囲で、UXの面からも見直す。
 ### 例
 
 - 選択肢（101件が1列）をやめ、絞り込みのできる一覧にした（`web/examples.js`）。説明は、スケッチの最初のコメントから取る
-- コアの「基本」の66件は、ほとんどが`test_…`という確認用だった。先頭に「はじめての例」を4つ置いた（`web/examples/`）。配線は要らない:
+- コアの「基本」の66件は、ほとんどが`test_…`という確認用だった。先頭に「はじめての例」を4つ置いた（`web/examples/<言語>/`）。配線は要らない:
   `BlinkSerial`、`ButtonLed`（SW2）、`TemperatureGraph`（ボードのP3T1755）、`ColorBySerial`
 - `BlinkSerial`の誤りを直した。このボードのLEDはLOWで光るのに、HIGHのときに「on」と出していた
 

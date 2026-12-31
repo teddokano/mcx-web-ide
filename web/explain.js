@@ -1,30 +1,30 @@
 // What the compiler's most common errors mean, for those who are new to them. The wording is
 // clang's and lld's (tools/fetch_toolchain.py has the version)
 import { bare } from './board.js';
-import { say } from './view.js';
+import { say } from './lang.js';
 import { KNOWN } from './words.js';
 
 const EXPLAIN = [
-  [/unexpected character <U\+(\w+)>|character <U\+(\w+)> not allowed/, (a, b) => `全角の「${String.fromCodePoint(parseInt(a ?? b, 16))}」が入っています。半角で書きます。`],
-  [/expected ';'/, () => '「;」が抜けているようです。'],
-  [/extraneous closing brace|expected '}'|expected unqualified-id|function definition is not allowed here/, () => '「{」と「}」の数が合っていないようです。この行の前も確かめてください。'],
-  [/expected '\)'/, () => '「)」が抜けているようです。'],
-  [/undeclared identifier '([^']+)'; did you mean '([^']+)'/, (name, other) => `「${name}」が見つかりません。「${other}」のことかもしれません。`],
-  [/use of undeclared identifier '([^']+)'/, (name, names) => (near(name, names) ? `「${name}」が見つかりません。「${near(name, names)}」のことかもしれません。` : `「${name}」が見つかりません。つづりと、大文字・小文字を確かめてください。`)],
-  [/unknown type name '([^']+)'/, (name) => `「${name}」という型が見つかりません。つづりか、必要な#includeを確かめてください。`],
-  [/redefinition of '([^']+)'/, (name) => `「${name}」が2回書かれています。`],
-  [/no member named '([^']+)' in '[^']+'; did you mean '([^']+)'/, (name, other) => `「${name}」はありません。「${other}」のことかもしれません。`],
-  [/no member named '([^']+)' in '([^']+)'/, (name, type) => (near(name) ? `「${name}」はありません。「${near(name)}」のことかもしれません。` : `「${type}」に「${name}」はありません。つづりを確かめてください。`)],
-  [/no matching (?:member )?function for call to '([^']+)'|too (?:few|many) arguments to function call/, (name) => `${name ? `「${name}」に` : '関数に'}渡している値の数か種類が合いません。`],
+  [/unexpected character <U\+(\w+)>|character <U\+(\w+)> not allowed/, (a, b) => say('explain.fullWidth', { text: String.fromCodePoint(parseInt(a ?? b, 16)) })],
+  [/expected ';'/, () => say('explain.semicolon')],
+  [/extraneous closing brace|expected '}'|expected unqualified-id|function definition is not allowed here/, () => say('explain.braces')],
+  [/expected '\)'/, () => say('explain.parenthesis')],
+  [/undeclared identifier '([^']+)'; did you mean '([^']+)'/, (name, other) => say('explain.maybe', { name, other })],
+  [/use of undeclared identifier '([^']+)'/, (name, names) => (near(name, names) ? say('explain.maybe', { name, other: near(name, names) }) : say('explain.undeclared', { name }))],
+  [/unknown type name '([^']+)'/, (name) => say('explain.type', { name })],
+  [/redefinition of '([^']+)'/, (name) => say('explain.twice', { name })],
+  [/no member named '([^']+)' in '[^']+'; did you mean '([^']+)'/, (name, other) => say('explain.memberMaybe', { name, other })],
+  [/no member named '([^']+)' in '([^']+)'/, (name, type) => (near(name) ? say('explain.memberMaybe', { name, other: near(name) }) : say('explain.member', { name, type }))],
+  [/no matching (?:member )?function for call to '([^']+)'|too (?:few|many) arguments to function call/, (name) => (name ? say('explain.arguments', { name }) : say('explain.argumentsOfOne'))],
   [/'((?:\.|src\/)[^']*)' file not found/, (name) => misplaced(name)],
-  [/'([^']+)' file not found/, (name) => `「${name}」が見つかりません。ライブラリの追加が必要かもしれません。`],
-  [/expected expression/, () => 'ここの書き方が正しくないようです。前後の記号を確かめてください。'],
-  [/undefined symbol: (setup|loop)\b/, (name) => `「void ${name}() { }」がありません。中が空でも必要です。`],
-  [/undefined symbol: (.+)/, (name) => `「${name}」の中身がありません。`],
+  [/'([^']+)' file not found/, (name) => say('explain.header', { name })],
+  [/expected expression/, () => say('explain.expression')],
+  [/undefined symbol: (setup|loop)\b/, (name) => say('explain.noSetup', { name })],
+  [/undefined symbol: (.+)/, (name) => say('explain.noBody', { name })],
 ];
 
 /** For a file of the sketch itself */
-export const misplaced = (name) => `「${name}」が見つかりません。名前と、置いてあるフォルダーを確かめてください。`;
+export const misplaced = (name) => say('explain.misplaced', { name });
 
 /**
  * @param {string} message of the error
@@ -35,12 +35,12 @@ export const misplaced = (name) => `「${name}」が見つかりません。名�
 export function explain(message, log, names = []) {
   // clang only warns of this, and then has an error for what follows from it in the same line
   const line = /^[^:]+:\d+:/.exec(message)?.[0];
-  if (line && log.split('\n').some((l) => l.startsWith(line) && l.includes(`missing terminating '"' character`))) return '文字列の終わりの「"」が抜けているようです。';
+  if (line && log.split('\n').some((l) => l.startsWith(line) && l.includes(`missing terminating '"' character`))) return say('explain.quote');
   const open = /expected '\}'/.test(message) && /^[^:\n]+:(\d+):\d+: note: to match this '\{'/m.exec(log)?.[1];
-  if (open) return `${open}行目の「{」に対応する「}」がありません。`;
-  for (const [pattern, say] of EXPLAIN) {
+  if (open) return say('explain.open', { line: open });
+  for (const [pattern, means] of EXPLAIN) {
     const m = pattern.exec(message);
-    if (m) return say(...m.slice(1), names);
+    if (m) return means(...m.slice(1), names);
   }
   return '';
 }
@@ -84,12 +84,12 @@ const half = (c) => HALF[c] ?? (c >= '！' && c <= '～' ? String.fromCharCode(c
  */
 export function repair(message, line, at, names = []) {
   const open = /^[^"]*"[^"]*?(\)\s*;?)\s*$/.exec(line); // one " only, and then the end of the call
-  if (open) return { from: line.lastIndexOf(open[1]), to: line.lastIndexOf(open[1]), text: '"', label: `「"」を${say('入れる', '挿入')}` };
-  const put = (text, length = 0) => ({ from: at, to: at + length, text, label: length ? say(`${text}にする`, `${text}に変更`) : `「${text}」を${say('入れる', '挿入')}` });
+  if (open) return { from: line.lastIndexOf(open[1]), to: line.lastIndexOf(open[1]), text: '"', label: say('explain.put', { text: '"' }) };
+  const put = (text, length = 0) => ({ from: at, to: at + length, text, label: say(length ? 'explain.change' : 'explain.put', { text }) });
   if (/character <U\+/.test(message)) {
     const plain = bare(line);
     const text = line.split('').map((c, i) => (plain[i] === ' ' && c !== '\u3000' ? c : half(c))).join('');
-    return text === line ? null : { from: 0, to: line.length, text, label: say('半角にする', '半角に変換') };
+    return text === line ? null : { from: 0, to: line.length, text, label: say('explain.half') };
   }
   if (/expected ';'/.test(message)) return put(';');
   // At the end of the line the ; is missing too, but not after if (...

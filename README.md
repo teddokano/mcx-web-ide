@@ -10,7 +10,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 <p align="center"><img src="img/screen.jpg" alt="The page: the code on the left; on the right a drawing of the board with the LED that the code uses, the button that runs it, what to try next, and the text from the board" width="720"></p>
 
 > **This is a prototype.** It is not on the web yet: for now you run it on your own computer, as
-> described [below](#running-it). The page itself is in Japanese only.
+> described [below](#running-it).
 
 ## What it does
 
@@ -22,18 +22,23 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Examples with something to try next**: four that need no wiring, and the core's own
 - **Serial monitor and plotter** over WebSerial, connected by themselves. The plotter draws lines
   such as `23.5,40` or `temp:23.5,hum:40`
-- **Libraries**: those that come with the core; others from Arduino's Library Manager or from a .zip
+- **Libraries**: those that come with the core; others from Arduino's Library Manager, a .zip, or an address on GitHub
 - **Three views**, chosen in the menu: for beginners (the drawing, and what to do next), for
   those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
   monitor side by side), and one that you put together yourself
 - **Auto format**, from the menu or with a key, puts the indents and spaces in order
 - **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
   its tabs: they work when the page is installed in a window of its own. In a tab, auto format is ⌃T on a Mac and Shift+Alt+F elsewhere
-- **Fonts and sizes** can be chosen for the code, the compiler's output and the serial monitor
+- **Colours, fonts and sizes**: light, dark, paper and high contrast, or as the computer is set. Each colour of
+  the page, the code, the output and the serial monitor can be changed, and so can their fonts
+- **English and Japanese**, switched on the spot. The texts are in a file for each language: [how to add one](notes/LANGUAGES.md) (in Japanese)
 - **Settings** such as the core's version, optimisation and EEPROM stay out of sight, and are offered when a sketch needs them
 - **Sketches are kept in the browser** as you type, and can be saved in folders, as the Arduino IDE
   keeps them. The core's version, the options and the libraries are written to `sketch.yaml`, in the form that arduino-cli uses
 - **Links that carry a sketch**: it is in the part after the `#`, which is not sent to the server
+- **Sketches on GitHub**: paste the address of a public repository, a folder or file in it, or a gist. For a link in your
+  README, use `…/#github=<owner>/<repository>/tree/<branch>/<folder>` or `…/#gist=<number>`. The field for the address
+  is in the view for those who know the Arduino IDE, and in the custom one
 
 ## What you need
 
@@ -71,13 +76,13 @@ python3 tools/serve.py             # then open http://localhost:8153/
 
 What has been tested, and how it works, is in [notes/](notes/) (in Japanese):
 [building](notes/BROWSER_BUILD.md), [writing to the board](notes/FLASHING.md),
-[the page](notes/BEGINNER_UI.md), [its views](notes/VIEWS.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
-[versions of the core](notes/CORE_VERSIONS.md), [publishing](notes/PUBLISHING.md).
+[the page](notes/BEGINNER_UI.md), [its views](notes/VIEWS.md), [colours](notes/THEMES.md), [languages](notes/LANGUAGES.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
+[GitHub](notes/GITHUB.md), [versions of the core](notes/CORE_VERSIONS.md), [publishing](notes/PUBLISHING.md).
 
 ## License
 
 [MIT](LICENSE). The parts that the scripts fetch or make have licenses of their own, listed in
-[web/licenses.html](web/licenses.html): among them LLVM (Apache-2.0 with LLVM exceptions), libgcc and
+[web/licenses.en.html](web/licenses.en.html): among them LLVM (Apache-2.0 with LLVM exceptions), libgcc and
 libstdc++ (GPLv3 with the GCC Runtime Library Exception), newlib, and
 [probe-web](https://github.com/beriberikix/probe-web) with probe-rs (MIT or Apache-2.0).
 

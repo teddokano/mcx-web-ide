@@ -3,11 +3,12 @@
 
 Sends the large files compressed (brotli if tools/serve.py has made it, else gzip), as a static
 host would, so that the browser reports realistic transfer sizes. PUT /out/<name> saves a build
-result to build/out/, for tools/compare.py.
+result to build/out/, for tools/compare.py. /signin is for signing in to GitHub: tools/signin.py.
 
     tools/serve.py [port] [folder]        another folder (build/site) is sent as it is
 """
 import gzip
+import json
 import re
 import shutil
 import subprocess
@@ -15,6 +16,8 @@ import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+import signin
 
 root = Path(__file__).resolve().parent.parent
 cache = root / 'build/compressed'
@@ -38,7 +41,33 @@ def compressed(path):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def answer(self, status, what):
+        body = json.dumps(what).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', TYPES['.json'])
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        size = int(self.headers.get('Content-Length', 0))
+        # Only for the page itself, and not for others that are open in the browser
+        if self.path != '/signin' or self.headers.get('Origin') != origin or not 0 < size < 2000:
+            return self.send_error(403)
+        try:
+            asked = json.loads(self.rfile.read(size))
+            code, verifier = asked['code'], asked['verifier']
+        except (ValueError, KeyError, TypeError):
+            return self.send_error(400)
+        self.answer(*signin.exchange(origin, code, verifier))
+
+    def log_request(self, code='-', size='-'):
+        self.log_message('"%s %s" %s', self.command, self.path.split('?')[0], code)  # without the code of signing in
+
     def do_GET(self):
+        if self.path == '/signin':
+            found = signin.start(origin)
+            return self.answer(200 if found else 404, found or {})
         path = Path(self.translate_path(self.path))
         if folder != root / 'web' or path.suffix not in ('.wasm', '.js') or not path.is_file():
             return super().do_GET()
@@ -68,6 +97,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 8153
+origin = f'http://localhost:{port}'
 folder = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else root / 'web'
 print(f'http://localhost:{port}/', flush=True)
 ThreadingHTTPServer(('127.0.0.1', port), partial(Handler, directory=folder)).serve_forever()

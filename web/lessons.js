@@ -1,64 +1,75 @@
 // The examples for a first try, in their order: what to look at on the board, and what to change next.
-// They need nothing but the board. Each sketch is in examples/<name>/
+// They need nothing but the board. Each sketch is in examples/<language>/<name>/, and what is said of it in
+// lang/<language>.json: lessons.<name>.title, .about and .look, which is what there is to see
+import { LANGUAGES, language, say, sayIn } from './lang.js';
 
-/**
- * look: what there is to see. tries: done(code) tells whether the change has been made, and look is then this
- * one's; code is without comments and strings
- */
+/** tries: by name, what tells whether the change has been made; code is without comments and strings, text is all of it */
 export const LESSONS = {
-  BlinkSerial: {
-    title: 'LEDを点滅させる',
-    about: 'まずはここから。光って消えてをくり返す',
-    look: 'ボードの左下で、緑のLEDが点滅しています。',
-    tries: [
-      { say: 'コードの500を2つとも100に変えて、もう一度動かす', done: (code) => !/delay\(500\)/.test(code), look: '点滅の速さが変わりましたか？' },
-      { say: 'LED_BUILTINを3つともLEDRに変えて動かす。何色になる？', done: (code) => !/LED_BUILTIN/.test(code), look: '点滅する色が変わりましたか？' },
-    ],
-    next: 'ButtonLed',
-  },
-  ButtonLed: {
-    title: 'ボタンで光らせる',
-    about: '押している間だけ、LEDが光る',
-    look: 'ボードの左下のボタン（SW2）を押している間だけ、緑のLEDが光ります。',
-    tries: [
-      { say: 'SW2を2つともSW3に変えて動かす。押すのは右下のボタン', done: (code) => !/\bSW2\b/.test(code), look: 'ボードの右下のボタン（SW3）を押している間だけ、光ります。' },
-    ],
-    next: 'TemperatureGraph',
-  },
-  TemperatureGraph: {
-    title: '温度をグラフで見る',
-    about: 'ボードのセンサーで測り、パソコンに線で出す',
-    look: '図のセンサーの所に指を当てると、グラフの線が動きます。',
-    tries: [
-      { say: 'delayの200を50に変えて動かす。何が変わる？', done: (code) => !/delay\(200\)/.test(code), look: '測る回数が変わったので、線の流れる速さが変わります。' },
-    ],
-    next: 'ColorBySerial',
-  },
-  ColorBySerial: {
-    title: '文字でLEDの色を変える',
-    about: 'パソコンから1文字送ると、その色に光る',
-    look: '下の欄に「r」と書いて送ると、赤く光ります。「g」と「b」も送れます。',
-    tries: [
-      { say: '「y」で黄色にする。「if (c == \'y\') show(LOW, LOW, HIGH);」の1行を足して動かす', done: (code, text) => /'y'/.test(text), look: '下の欄に「y」と書いて送ると、黄色に光ります。' },
-    ],
-    next: null,
-  },
+  BlinkSerial: { tries: { faster: (code) => !/delay\(500\)/.test(code), red: (code) => !/LED_BUILTIN/.test(code) }, next: 'ButtonLed' },
+  ButtonLed: { tries: { other: (code) => !/\bSW2\b/.test(code) }, next: 'TemperatureGraph' },
+  TemperatureGraph: { tries: { often: (code) => !/delay\(200\)/.test(code) }, next: 'ColorBySerial' },
+  ColorBySerial: { tries: { yellow: (code, text) => /'y'/.test(text) }, next: null },
 };
 
-export async function lessonFiles(name) {
-  const file = `${name}.ino`;
-  const response = await fetch(`./examples/${name}/${file}`);
-  if (!response.ok) throw new Error(`お手本を読み込めません（${response.status}）`);
-  return { [file]: await response.text() };
+async function lessonIn(language, name) {
+  const response = await fetch(`./examples/${language}/${name}/${name}.ino`);
+  if (!response.ok) throw new Error(say('lessons.notLoaded', { status: response.status }));
+  return response.text();
 }
+export const lessonFiles = async (name) => ({ [`${name}.ino`]: await lessonIn(language(), name) });
 
-export const EMPTY = `void setup() {
-  // ここは、はじめに1回だけ動く
+/** What a new program begins with */
+export const empty = () => `void setup() {
+  // ${say('lessons.emptySetup')}
 
 }
 
 void loop() {
-  // ここは、ずっとくり返す
+  // ${say('lessons.emptyLoop')}
 
 }
 `;
+
+const plain = (text) => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
+const comment = (line) => /\/\/ .*$/.exec(line)?.[0];
+
+/** What a lesson says in one language and in another: the lines that differ, those next to each other in one; then the comments alone */
+function differences(old, now) {
+  const [was, is] = [old, now].map((text) => text.split('\n'));
+  const lines = [];
+  const comments = [];
+  was.forEach((line, i) => {
+    if (line === is[i]) return;
+    if (i && was[i - 1] !== is[i - 1]) lines.push(lines.pop().map((text, n) => `${text}\n${[line, is[i]][n]}`));
+    else lines.push([line, is[i]]);
+    if (comment(line) && comment(is[i])) comments.push([comment(line), comment(is[i])]);
+  });
+  return [...lines.map(([a, b]) => [`^${plain(a)}$`, b]), ...comments.map(([a, b]) => [`${plain(a)}$`, b])];
+}
+
+/**
+ * A program that began as a lesson, or as empty(), in the language of the page: what is still as it was
+ * there, line by line. All that somebody has written stays
+ * @template {import('./programs.js').Program} P @param {P} program @returns {Promise<P>} the same one when there is nothing to do
+ */
+export async function inThisLanguage(program) {
+  const main = `${program.name}.ino`;
+  const { [main]: code } = program.files;
+  const lesson = program.from in LESSONS ? program.from : null;
+  if (!lesson && (program.folder || program.project !== null)) return program; // it is from somebody's folder
+  let text = code;
+  let { title } = program;
+  try {
+    for (const other of Object.keys(LANGUAGES).filter((l) => l !== language())) {
+      const swaps = lesson ? differences(await lessonIn(other, lesson), await lessonIn(language(), lesson)) : [];
+      for (const key of ['lessons.emptySetup', 'lessons.emptyLoop']) swaps.push([`// ${plain(await sayIn(other, key))}$`, `// ${await sayIn(language(), key)}`]);
+      for (const [old, now] of swaps) text = text.replace(new RegExp(old, 'gm'), () => now);
+      const called = lesson ? `lessons.${lesson}.title` : 'shelf.newTitle';
+      const now = await sayIn(language(), called);
+      title = title.replace(new RegExp(`^${plain(await sayIn(other, called))}(?= \\d+$|$)`), () => now);
+    }
+  } catch {
+    return program; // without a connection
+  }
+  return text === code && title === program.title ? program : { ...program, title, files: { ...program.files, [main]: text } };
+}
