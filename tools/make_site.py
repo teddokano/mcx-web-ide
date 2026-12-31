@@ -46,15 +46,17 @@ if opt.onto:
 subprocess.run([sys.executable, root / 'tools/check_lang.py'], check=True)  # nothing that a language cannot say
 
 LEAVE = {'toolchain/llvm-resources.tar', 'config.js', 'index.html', 'releases.json', 'signed-in.html',  # the first: for another CPU, and 35 MB
+         'trial.html',  # for trying a new board: notes/BOARDS.md
          'classic.html', 'classic.css', 'classic.js', 'classic-layout.js'}  # the page as it was: notes/BEGINNER_UI.md
 files = {}
 for p in sorted(web.rglob('*')):
     name = p.relative_to(web).as_posix()
     if p.is_file() and name not in LEAVE and not p.name.startswith('.'):
         files[name] = p.read_bytes()
-versions = json.loads(files['sdk/frdm_mcxa153/versions.json'])
+boards = re.findall(r'^  (frdm_\w+): ', files['boards.js'].decode(), re.M)
+versions = {b: json.loads(files.get(f'sdk/{b}/versions.json', b'["-"]')) for b in boards}
 missing = [n for n in ('toolchain/llvm.core.wasm', 'probe/wasm/index.js', 'format/clang-format.wasm', 'sdk/licenses/COPYING3.txt', 'probe-licenses.txt',
-                       *(f'sdk/frdm_mcxa153/{v}.pack.gz' for v in versions)) if n not in files]
+                       *(f'sdk/{b}/{v}.pack.gz' for b in boards for v in versions[b])) if n not in files]
 if missing:
     raise SystemExit(f'not there yet: {missing}. See notes/BROWSER_BUILD.md')
 
@@ -130,7 +132,7 @@ there = [r for r in releases if (site / r['number'] / 'index.html').is_file()]
 (site / '.nojekyll').write_text('')  # for GitHub Pages: serve the files as they are
 
 sizes = {p: p.stat().st_size for p in site.rglob('*') if p.is_file()}
-first = sum(a['size'] for n, a in assets.items() if n.startswith('toolchain/') or n.endswith(f'/{versions[-1]}.pack.gz'))
+first = sum(a['size'] for n, a in assets.items() if n.startswith('toolchain/') or n == f'sdk/{boards[0]}/{versions[boards[0]][-1]}.pack.gz')
 own = sum(size for p, size in sizes.items() if p.is_relative_to(site / 'v' / version))
 print(f"{site.relative_to(root)}: release {number} ({own / 1e6:.1f} MB of its own) of {', '.join(r['number'] for r in there)}; {len(sizes)} files, {sum(sizes.values()) / 1e6:.1f} MB, "
       f'the largest {max(sizes.values()) / 1e6:.1f} MB; library list {"on" if opt.library_list else "off"}')

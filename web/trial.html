@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>ほかのボードを試す — mcx-web-ide</title>
+<meta name="viewport" content="width=device-width">
+<!-- For development only: writes a blinking sketch to a board that the page is not for yet. notes/BOARDS.md -->
+<style>
+  body { font: 16px/1.7 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1d2330; background: #fff; }
+  h1 { font-size: 1.4rem; }
+  button, select { font: inherit; padding: .4rem 1rem; margin: 0 .5rem .5rem 0; }
+  .warn { background: #fff3d6; padding: .5rem .8rem; border-radius: 6px; }
+  pre { background: #f2f4f8; padding: .8rem; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0 1rem; }
+  #log { min-height: 8rem; } #talk { height: 9rem; overflow: auto; }
+</style>
+<h1>点滅のスケッチを書き込む（試し用）</h1>
+<p><label>ボード <select id="board"></select></label>
+  <label>光る回数 <select id="flashes"><option>2</option><option>3</option><option>4</option></select></label></p>
+<p class="warn">ボードに今入っているスケッチは上書きされます。</p>
+<ol>
+  <li>「書き込む」を押し、ブラウザーの一覧で<strong id="called"></strong>を選ぶ</li>
+  <li>終わったら、ボードのLEDを見る（短く、選んだ回数だけ光って休む、を繰り返せば成功）</li>
+  <li>「受信する」を押すと、ポートの一覧が出る。同じ名前のものを選んで、数が増えていくかを見る</li>
+</ol>
+<p><button id="write">書き込む</button><button id="listen">受信する</button></p>
+<div>進み具合</div><pre id="log"></pre>
+<div>ボードから</div><pre id="talk"></pre>
+<script type="module">
+import { BOARDS } from './boards.js';
+import { chooseBoard, writeSketch } from './flash.js';
+import { speak, tongue } from './lang.js';
+import { SerialMonitor } from './serial.js';
+
+// Two short flashes and a pause: not like the blinking that comes with a board. The half is for the FPU
+const sketch = (short, flashes) => `int count = 0;
+
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(115200);
+}
+
+void loop() {
+  for (int i = 0; i < ${flashes}; i++) {
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(100);
+    digitalWrite(LED_BUILTIN, HIGH);
+    delay(150);
+  }
+  delay(500);
+  count++;
+  Serial.print("${short} count: ");
+  Serial.print(count);
+  Serial.print("  half: ");
+  Serial.println(count * 0.5f);
+}
+`;
+const $ = (name) => document.getElementById(name);
+const PROBES = { frdm_mcxa156: 'MCU-LINK on-board' }; // the one here; the others give their board's name
+for (const [id, { name }] of Object.entries(BOARDS)) if (id !== 'frdm_mcxa153') $('board').add(new Option(name, id));
+$('board').value = new URLSearchParams(location.search).get('board') ?? 'frdm_mcxn947';
+if (!$('board').value) $('board').value = 'frdm_mcxn947';
+const show = () => { $('called').textContent = `「${PROBES[$('board').value] ?? `MCU-LINK ${BOARDS[$('board').value].name}`}」`; };
+$('board').onchange = show;
+show();
+const log = (text) => { $('log').textContent += `${text}\n`; };
+await speak({ language: 'ja', usual: false });
+
+const builder = new Worker(new URL('./builder.js', import.meta.url), { type: 'module' });
+const build = (id, flashes = 2) => new Promise((resolve) => {
+  builder.onmessage = ({ data }) => { if (data.type === 'done') resolve(data); };
+  builder.onerror = (e) => resolve({ code: -1, log: e.message, files: {} });
+  builder.postMessage({ board: id, core: '1.0.2', options: {}, name: 'Trial', files: { 'Trial.ino': sketch(BOARDS[id].name.replace('FRDM-MCX', ''), flashes) }, libraries: [], tongue: tongue() });
+});
+window.build = build;
+
+const monitor = new SerialMonitor({
+  onText(text) { $('talk').textContent = ($('talk').textContent + text).slice(-4000); $('talk').scrollTop = 1e6; },
+  onClose(error) { $('listen').textContent = '受信する'; if (error) log(`受信が止まりました: ${error.message}`); },
+});
+$('listen').onclick = async () => {
+  try {
+    if (monitor.connected) await monitor.close();
+    else { $('talk').textContent = ''; await monitor.open(115200, { ask: true }); $('listen').textContent = '受信をやめる'; }
+  } catch (error) { log(`受信できません: ${error.message}`); }
+};
+
+$('write').onclick = async () => {
+  const id = $('board').value;
+  const board = BOARDS[id];
+  $('write').disabled = $('board').disabled = true;
+  log(`―― ${new Date().toLocaleTimeString('ja-JP')} ${board.name} ――`); // the earlier ones stay, to be read afterwards
+  try {
+    const device = await chooseBoard({ board }); // before the build: the click counts only for a few seconds
+    log(`選んだもの: ${device.productName}`);
+    log('ビルドしています…');
+    const result = await build(id, Number($('flashes').value));
+    if (result.code !== 0) { log(`ビルドに失敗しました\n${result.says ?? ''}\n${result.log}`); return; }
+    log(`ビルドできました（${result.files['Trial.ino.bin'].length}バイト）。書き込んでいます…`);
+    let last = '';
+    const took = await writeSketch({ elf: result.files['Trial.ino.elf'], serial: device.serialNumber, board,
+      onProgress(operation) { if (operation !== last) { last = operation; log(`  ${operation}`); } },
+      onRetry(error) { last = ''; log(`  うまくいかなかったので、やり直します: ${error.kind ?? ''} ${error.message ?? error} ${error.detail ?? ''}`); } });
+    log(`書き込みと照合が終わりました: ${Object.entries(took).map(([what, s]) => `${what} ${s.toFixed(1)}秒`).join('、')}`);
+  } catch (error) {
+    log(`失敗しました: ${error.kind ?? ''} ${error.message ?? error} ${error.detail ?? ''}\nもう一度「書き込む」を押してください（A156は、遅いが確実な方法に変わります）。`);
+    console.error(error);
+  } finally { $('write').disabled = $('board').disabled = false; }
+};
+</script>
+</html>

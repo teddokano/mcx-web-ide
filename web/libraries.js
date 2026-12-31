@@ -1,6 +1,7 @@
 // The libraries that are added to a program: the dialog to find, add and remove them
 import { LIBRARY_LIST } from './config.js';
-import { BOARD_ID, coreInfo, newest } from './cores.js';
+import { USUAL_BOARD } from './boards.js';
+import { coreInfo, newestOf } from './cores.js';
 import { readFolder } from './files.js';
 import { addressOf, follow, readFile, tagsOf } from './github.js';
 import { list, say, together, tongue } from './lang.js';
@@ -33,8 +34,8 @@ export const ask = (op, ...args) => new Promise((resolve, reject) => {
 });
 
 /** Those that the sketch.yaml of an opened folder names */
-export function readLibraries({ project, folder }) {
-  return Promise.all(librariesOf(project, BOARD_ID).map(async (l) => {
+export function readLibraries({ project, folder, board }) {
+  return Promise.all(librariesOf(project, board).map(async (l) => {
     if (!l.dir) return { ...l, key: `${l.name}@${l.version}` };
     const name = l.dir.split('/').at(-1);
     const files = await readFolder(folder, l.dir);
@@ -92,7 +93,7 @@ export class LibraryDialog {
     $('library-dialog').showModal();
     this.#show();
     this.#showFound(); // the view may have other words now
-    coreInfo(newest).then(({ libraries }) => { this.#bundled = libraries; }).catch(() => {}).then(() => LIBRARY_LIST && this.#search());
+    coreInfo(newestOf(USUAL_BOARD)).then(({ libraries }) => { this.#bundled = libraries; }).catch(() => {}).then(() => LIBRARY_LIST && this.#search());
     if (!$('library-find').hidden) $('library-query').select();
   }
 

@@ -1,28 +1,29 @@
 // The page: the code, the board, and one button for those who have never programmed a board. The rest is
 // done without being asked (saving, checking, connecting), or shown when it is needed. view.js has it
 // look another way for those who know more; lang.js has all that it says
-import { BoardView, bare, givenNames, smallBoard } from './board.js';
+import { BOARDS, USUAL_BOARD } from './boards.js';
+import { BoardView, bare, givenNames, placesOn, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
-import { BOARD_ID, BOARD_NAME, MENUS, coreInfo, newest, versions } from './cores.js';
+import { MENUS, boards, coreInfo, newestOf, optionsFor, versionsOf } from './cores.js';
 import { Editor } from './editor.js';
 import { ExampleList } from './examples.js';
 import { characterAt, explain, misplaced, repair } from './explain.js';
 import { NAME, openSketch, readSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
 import { FindBar } from './find.js';
-import { boardIsHere, chooseBoard, writeSketch } from './flash.js';
+import { boardIn, boardOfDevice, boardsHere, chooseBoard, nudge, writeSketch } from './flash.js';
 import { format } from './format.js';
 import { addressOf, hasSetup, sketchesAt } from './github.js';
 import { inOwnWindow, key, mac, pressed } from './keys.js';
 import { isC, isCode, isLeftOut } from './kinds.js';
 import { Told, amount, language, list, say, together, tongue } from './lang.js';
-import { LESSONS, empty, inThisLanguage, lessonFiles } from './lessons.js';
+import { LESSONS, empty, filesFor, inThisLanguage, lessonFiles } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
 import * as programs from './programs.js';
-import { coreOf, optionsOf, placesIn, withCore, withLibraries, withOptions, withPlaces } from './project.js';
+import { boardOf, coreOf, optionsOf, placesIn, withBoard, withCore, withLibraries, withOptions, withPlaces } from './project.js';
 import { PublishDialog } from './publish.js';
 import { showRelease, startRelease } from './release.js';
-import { SerialMonitor } from './serial.js';
+import { SerialMonitor, forgetPort, keepPort, portFor, someLeft } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
 import { isPlace, linkTo, sketchInLink } from './share.js';
 import { knows, modeTitle, openView, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view } from './view.js';
@@ -70,7 +71,7 @@ const keyOf = (p) => {
   const all = Object.entries(p.files);
   const code = all.filter(([f]) => isCode(f));
   const files = Object.fromEntries(all.filter(([f]) => isCode(f) || code.some(([, text]) => text.includes(f.split('/').at(-1))))); // #include "table.txt"
-  return JSON.stringify([p.core, p.options, p.name, files, p.libraries.map((l) => l.key)]);
+  return JSON.stringify([p.board, p.core, p.options, p.name, files, p.libraries.map((l) => l.key)]);
 };
 
 function edited() {
@@ -89,7 +90,9 @@ function edited() {
 }
 
 function openProgram(next) {
-  program = { ...next, core: next.core ?? newest };
+  const before = program?.board;
+  const board = next.board ?? USUAL_BOARD;
+  program = { ...next, board, core: next.core ?? newestOf(board) };
   showTitle();
   editFiles(mainFile());
   mistake = null;
@@ -102,6 +105,7 @@ function openProgram(next) {
   clearTalk();
   keep();
   showKept();
+  if (before && before !== board) otherBoard();
   showAll();
   for (const dialog of document.querySelectorAll('dialog[open]:not(#view)')) dialog.close(); // from there it is only in another language
   if (started) checkSoon(0);
@@ -307,13 +311,13 @@ function build() {
   const key = keyOf(program);
   if (built?.key === key) return Promise.resolve(built);
   if (building?.key === key) return building.result;
-  const { name, core, options, libraries } = program;
+  const { board, name, core, options, libraries } = program;
   const files = { ...program.files }; // typing may go on meanwhile
   const result = (async () => {
     const usable = {};
     try {
       if (Object.keys(options).length) {
-        const { options: menus } = await coreInfo(core); // another version may not have them
+        const { options: menus } = await coreInfo(core, board); // another version may not have them
         for (const [menu, value] of Object.entries(options)) if (value in (menus[menu] ?? {})) usable[menu] = value;
       }
       if (libraries.length) {
@@ -325,7 +329,7 @@ function build() {
     }
     const r = await new Promise((resolve) => {
       waiting.push({ resolve, key });
-      builder.postMessage({ board: BOARD_ID, core, options: usable, name, files, libraries: libraries.map((l) => l.key), tongue: tongue() });
+      builder.postMessage({ board, core, options: usable, name, files, libraries: libraries.map((l) => l.key), tongue: tongue() });
     });
     // One that failed for the lack of the tools may go well the next time
     if (r.step !== 'crash') built = { ...r, key };
@@ -342,7 +346,7 @@ const MESSAGE = /^([^:\n]+):(\d+):(\d+): (?:fatal )?error: (.*)$/gm;
 function troubleIn({ log, step, full }) {
   if (full === 'ram') return { says: say('trouble.ram'), known: true };
   if (full) {
-    const { opt, eeprom } = program.options;
+    const { opt, eeprom = BOARDS[program.board].menus.includes('eeprom') ? 'on' : 'off' } = program.options;
     const setting = opt !== 'os' ? ['opt', 'os', say('trouble.useOs')]
       : eeprom !== 'off' && !/\bEEPROM\b/.test(bareCode()) ? ['eeprom', 'off', say('trouble.useEeprom')] : null;
     return { says: together(say('trouble.flash'), setting ? '' : say('trouble.flashLess')), known: true, setting };
@@ -403,7 +407,7 @@ function checkSoon(wait = 900) {
 }
 
 async function check() {
-  if (!versions.includes(program.core)) return;
+  if (!hasCore()) return;
   started = true;
   const key = keyOf(program);
   const result = await build();
@@ -457,17 +461,42 @@ if ('usb' in navigator && !navigator.connection?.saveData)
 
 let running = false;
 let boardHere = false;
+let units = []; // { board, serial } of all that are plugged in, as far as the browser tells
+let unit = null; // the serial number of the one that is used: there may be two of the same board
+const UNITS = 'mcx-web-ide.units';
+let usedUnits = {}; // board -> the one of them that was used last
+try { usedUnits = { ...JSON.parse(localStorage.getItem(UNITS)) }; } catch { /* then the first one */ }
+function useUnit(board, serial) {
+  usedUnits[board] = serial;
+  try { localStorage.setItem(UNITS, JSON.stringify(usedUnits)); } catch { /* only for the next time */ }
+}
+/** What serial.js knows it by */
+const placeNow = () => (unit === null ? program.board : `${program.board}/${unit}`);
+/** With the end of its serial number, when there are several of this board */
+function nameOf(board, serial) {
+  const { name } = BOARDS[board];
+  const all = units.filter((u) => u.board === board).map((u) => u.serial);
+  if (all.length < 2 || !all.includes(serial)) return name;
+  let n = 4;
+  while (n < serial.length && new Set(all.map((s) => s.slice(-n))).size < all.length) n++;
+  return `${name} #${serial.slice(-n)}`;
+}
+let otherHere = null; // the one that is, when it is not the program's: then the program goes there
+let picked = null; // the board that has been set by hand, for which that does not hold
 let failed = null; // why the last try to run came to nothing
 /** @param {() => object} tell called again when other words are in use */
 function fail(tell) { failed = { ...tell(), tell }; }
 let advice = null; // from a lesson, after it has run: its key in lang/
 let look = null; // what there is to see on the board now, as far as the lesson knows: its key
-let onBoard = null; // { id, key, usage } of the program that this page has written last
+let onBoard = null; // { id, board, serial, key, usage } of the program that this page has written last
 let ranBefore = localStorage.getItem('mcx-web-ide.ran'); // the id of the last program, or null
 let report = null; // of the last build that was asked for: { result, more }, more being what came after it
 let verified = null; // { key, usage } of a build that went well and was only that
 
-function guide(kind, text, detail = '', ways = []) {
+/** @param {string} [where] the board that it has been written to */
+function guide(kind, text, detail = '', ways = [], where = '') {
+  $('guide-board').textContent = where;
+  $('guide-board').hidden = !where;
   $('guide').dataset.kind = kind;
   if ($('guide-text').textContent !== text) $('guide-text').textContent = text; // or a screen reader says it again
   $('guide-detail').textContent = detail;
@@ -479,8 +508,8 @@ function guide(kind, text, detail = '', ways = []) {
   $('part').hidden = true;
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
-  $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: say('guide.try') }), advice ? say(advice) : '');
-  $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && 'usb' in navigator); // 1, 2, 3
+  $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: say('guide.try') }), advice ? say(advice, placesOn(program.board)) : '');
+  $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && !otherHere && 'usb' in navigator); // 1, 2, 3
 }
 
 /** The tools' output; a message about a line of the program leads to it */
@@ -554,18 +583,20 @@ function progress(done, total) {
 function showGuide() {
   if (running) return;
   if (failed) { guide('bad', failed.text, failed.detail, failed.ways); return; }
+  const newest = newestOf(program.board);
   if (!newest) { guide('bad', say('guide.noParts'), say('guide.noPartsDetail')); return; }
-  if (!versions.includes(program.core)) {
+  if (!hasCore()) {
     guide('bad', say('guide.otherCore', { core: program.core }), say('guide.otherCoreDetail', { newest }), [[say('guide.otherCoreChange', { newest }), () => change({ core: newest })]]);
     return;
   }
   if (!('usb' in navigator)) { guide('bad', say('guide.noUsb'), say('guide.noUsbDetail')); return; }
-  if (onBoard?.id === program.id && boardHere) {
-    if (onBoard.key === keyOf(program)) { guide('ok', say('guide.written'), view.tries && look ? say(look) : sizesHere(onBoard), nextWays()); return; }
+  if (onBoard?.id === program.id && boardHere && onBoard.serial === unit) {
+    if (onBoard.key === keyOf(program)) { guide('ok', say('guide.written'), view.tries && look ? say(look, placesOn(program.board)) : sizesHere(onBoard), nextWays(), nameOf(onBoard.board, onBoard.serial)); return; }
     if (verified?.key !== keyOf(program)) { guide('changed', say('guide.changed')); return; }
   }
-  if (verified?.key === keyOf(program)) { guide('ok', say('guide.verified'), sizesHere(verified)); return; }
-  if (boardHere) guide('rest', say('guide.here'), say('guide.hereDetail'));
+  if (verified?.key === keyOf(program)) { guide('ok', say('guide.verified'), sizesHere(verified), [], BOARDS[program.board].name); return; }
+  if (boardHere) guide('rest', say('guide.here'), say('guide.hereDetail'), [], units.filter((u) => u.board === program.board).length > 1 ? nameOf(program.board, unit) : '');
+  else if (otherHere) guide('rest', say('guide.otherHere', { board: BOARDS[otherHere].name }), say('guide.otherHereDetail', { board: BOARDS[otherHere].name }));
   else if (ranBefore) guide('rest', say('guide.away'), say(view.board ? 'guide.awayPicture' : 'guide.usb'));
   else if (showsOrder()) guide('rest', say('guide.first'), say('guide.firstDetail'));
   else guide('rest', say('guide.none'), together(say('guide.usb'), say('guide.noneDetail')));
@@ -587,32 +618,97 @@ function takeAdvice() {
 function nextWays() {
   const lesson = LESSONS[program.from];
   if (!lesson || advice || !view.tries) return [];
-  return lesson.next ? [[say('guide.nextLesson', { title: titleOf(lesson.next) }), () => openLesson(lesson.next)]] : [[say('guide.nextOwn'), newProgram]];
+  const { lessons } = BOARDS[program.board];
+  const next = lessons[lessons.indexOf(program.from) + 1];
+  return next ? [[say('guide.nextLesson', { title: titleOf(next) }), () => openLesson(next)]] : [[say('guide.nextOwn'), newProgram]];
 }
 
 function showBoard() {
   const first = showsOrder() && !boardHere && !ranBefore && 'usb' in navigator;
-  board.show({ files: program.files, first, plug: boardHere ? null : say(first ? 'board.plugFirst' : 'board.plug') });
+  board.show({ board: program.board, files: program.files, first, plug: boardHere ? null : say(first ? 'board.plugFirst' : 'board.plug') });
+  document.title = say('page.title', { board: BOARDS[program.board].name });
   const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
-  $('bar-state').replaceChildren(words('span', BOARD_NAME), ' ', words('small', say(boardHere ? 'bar.connected' : 'bar.unconnected')));
+  $('bar-state').replaceChildren(words('span', nameOf(program.board, unit)), ' ', words('small', say(boardHere ? 'bar.connected' : 'bar.unconnected')));
   $('bar-state').classList.toggle('connected', boardHere);
 }
 
 function showAll() {
   showBoard();
   const { core, options } = program;
-  const [opt, eeprom] = Object.keys(MENUS).map((menu) => options[menu] ?? MENUS[menu][0]);
-  $('made-with').textContent = say('bar.madeWith', { core, opt: opt === 'os' ? 'Os' : 'O2', eeprom: say(eeprom === 'off' ? 'bar.eepromOff' : 'bar.eepromOn') });
+  const [opt, eeprom] = BOARDS[program.board].menus.map((menu) => options[menu] ?? MENUS[menu][0]);
+  $('made-with').textContent = say('bar.madeWith', { board: BOARDS[program.board].name, core, opt: opt === 'os' ? 'Os' : 'O2', eeprom: eeprom ? say(eeprom === 'off' ? 'bar.eepromOff' : 'bar.eepromOn') : '' });
   showGuide();
   showTalk();
   if (!mistake) showMistake();
 }
 
-async function lookForBoard() {
-  boardHere = await boardIsHere().catch(() => false);
+const hasCore = () => versionsOf(program.board).includes(program.core);
+
+/** @param {string | null} [plugged] the board that has just been plugged in */
+async function lookForBoard(plugged = null) {
+  const { board } = program;
+  const all = (await boardsHere().catch(() => [])).filter((u) => versionsOf(u.board).length);
+  if (board !== program.board) return; // it is being looked for already
+  units = all;
+  const here = [...new Set(units.map((u) => u.board))];
+  const mine = units.filter((u) => u.board === board).map((u) => u.serial);
+  const next = [usedUnits[board], unit].find((serial) => mine.includes(serial)) ?? mine[0] ?? null;
+  if (next !== null && unit !== null && next !== unit) leavePort();
+  unit = next;
+  boardHere = unit !== null;
+  if (!boardHere) tuned = false;
+  otherHere = boardHere || board === picked ? null : here.includes(plugged) ? plugged : here.length === 1 ? here[0] : null;
+  if (otherHere && !running && (otherHere === plugged || (!knows() && !program.kept)) && await follow(otherHere)) return;
   showAll();
 }
-for (const event of ['connect', 'disconnect']) navigator.usb?.addEventListener(event, lookForBoard);
+
+/** Has the program be for the board that is plugged in or chosen @returns {Promise<boolean>} whether it has: not if something else has been opened meanwhile */
+async function follow(board, { asked = false } = {}) {
+  const { id, from } = program;
+  const { lessons } = BOARDS[board];
+  if (!program.kept && from in LESSONS && !lessons.includes(from)) await openLesson(lessons.find((name) => name.endsWith('Graph')), board); // of the sensor that it has
+  else if (id === program.id) setBoard(board, { asked: asked && (knows() || program.kept) });
+  if (asked && program.board === board) picked = board; // so it stays, though another one may be plugged in
+  return program.board === board;
+}
+
+/** The program is for another one than what was here until now */
+function otherBoard() {
+  boardHere = false;
+  otherHere = null;
+  unit = null;
+  leavePort();
+  lookForBoard(); // and then showTalk() goes on with the port of this one
+}
+
+function leavePort() {
+  portKnown = false;
+  wanted = false;
+  tuned = false;
+  trouble = null;
+  stopSearch().then(() => monitor.close());
+  clearTalk();
+}
+
+/** Has the program be for another board, with the version of the core that it had if there is that */
+function setBoard(board, { asked = true } = {}) {
+  if (board === program.board) return;
+  const { core, options } = program;
+  const files = filesFor(program, board);
+  const changed = files !== program.files && JSON.stringify(files) !== JSON.stringify(program.files);
+  Object.assign(program, { board, files, core: versionsOf(board).includes(core) ? core : newestOf(board), options: optionsFor(board, options) });
+  verified = null;
+  failed = null;
+  picked = asked ? board : null;
+  if (changed) editFiles(shown);
+  otherBoard();
+  if (asked) { edited(); return; }
+  keep();
+  showAll();
+  if (started) checkSoon(0);
+}
+navigator.usb?.addEventListener('connect', ({ device }) => lookForBoard(boardOfDevice(device)));
+navigator.usb?.addEventListener('disconnect', () => lookForBoard());
 
 // ---- running it on the board
 
@@ -652,7 +748,7 @@ function setRunning(on) {
 /** Only builds it, and says how that went */
 async function verify() {
   $('menu').hidePopover();
-  if (running || !versions.includes(program.core)) return;
+  if (running || !hasCore()) return;
   clearTimeout(checkTimer);
   setRunning(true);
   failed = null;
@@ -671,17 +767,22 @@ async function verify() {
 }
 $('bar-verify').onclick = $('menu-verify').onclick = verify;
 
-async function run() {
-  if (running || !versions.includes(program.core)) return;
+async function run({ again = false } = {}) {
+  if (running || !hasCore()) return;
   clearTimeout(checkTimer);
   setRunning(true);
   failed = null;
   report = null;
-  const { id } = program;
+  tuned = false;
+  const { id, board } = program;
+  let instead = null;
   try {
+    if (!again && otherHere) { instead = otherHere; return; }
     // Before the build: the browser lets a click open its list only for a few seconds
     if (!boardHere) guide('busy', say('guide.choosing'));
-    const { serialNumber: serial } = await chooseBoard();
+    const { serialNumber: serial } = await chooseBoard({ board: BOARDS[board], serial: unit });
+    useUnit(board, serial);
+    await lookForBoard(); // it may have been allowed just now
     boardHere = true;
     showBoard();
     started = true;
@@ -691,37 +792,53 @@ async function run() {
     const result = await build();
     onStep = null;
     report = { result, more: '' };
-    if (result.code !== 0) { cannotBuild(result, run); return; }
+    if (result.code !== 0) { cannotBuild(result, () => run()); return; }
     guide('busy', say('guide.writing'), say('guide.writingDetail')); // a line that comes and goes would move the output
     progress(0, null);
     showPart(say('guide.connect'));
-    await listenAhead();
+    await tuning; // it uses the board too
+    const place = placeNow();
+    const search = await listenAhead();
     let first = true;
+    let quietFrom = Infinity; // from when on the board, being stopped, says nothing
+    let wrongPort = false;
     const since = performance.now();
     const took = await writeSketch({
       elf: result.files[`${program.name}.ino.elf`],
       serial,
+      board: BOARDS[board],
       onProgress(operation, done, total) {
-        if (first) { first = false; clearTalk(); } // the old program has stopped
+        if (first) { first = false; quietFrom = performance.now() + 300; clearTalk(); search?.stopped(); } // the old program has stopped
+        search?.still();
+        if (heardAt > quietFrom) wrongPort = listening !== null; // it cannot be this board's
         showWriting(operation, done, total);
       },
+      onRetry() { first = true; quietFrom = Infinity; wrongPort = false; search?.again(); },
     });
     const parts = Object.entries({ connect: took.connect, erase: took.erase, write: took.program, check: took.verify });
     report.more = say('output.written', { time: seconds(performance.now() - since), parts: list(parts.map(([what, s]) => say('output.partTime', { part: say(`guide.${what}`), n: s.toFixed(1) }))) });
-    onBoard = { id, key, usage: result.usage };
+    onBoard = { id, board, serial, key, usage: result.usage };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
     takeAdvice();
+    if (wrongPort) { forgetPort(place); portKnown = false; wanted = false; await monitor.close(); clearTalk(); } // the next time it is looked for
+    if (search) findPort(search, place);
   } catch (error) {
-    fail(() => cancelled(error) ? {
+    stopSearch();
+    if (!again && versionsOf(boardIn(error)).length) {
+      instead = boardIn(error);
+      if (error.serial) useUnit(instead, error.serial);
+    }
+    else fail(() => cancelled(error) ? {
       text: say('guide.notChosen'), detail: say('guide.notChosenDetail'),
     } : { // What the page has no words for is only for the output
-      text: say('guide.notWritten'), detail: error instanceof Told ? error.message : say('guide.notWrittenDetail'), ways: [[say('bar.chooseBoard'), chooseAgain]], log: `${error.kind ?? ''} ${error.stack ?? error}` });
-    if (failed.log) report = { result: report?.result ?? null, more: failed.log };
+      text: say('guide.notWritten'), detail: error instanceof Told ? error.message : say('guide.notWrittenDetail'), ways: [[say('bar.chooseBoard'), () => showBoards($('ways').querySelector('button') ?? $('run'))]], log: `${error.kind ?? ''} ${error.stack ?? error}` });
+    if (failed?.log) report = { result: report?.result ?? null, more: failed.log };
   } finally {
     setRunning(false);
     onStep = null;
-    await lookForBoard();
+    if (instead) follow(instead).then((done) => { if (done) run({ again: true }); }); // what has been chosen counts
+    else await lookForBoard();
   }
 }
 
@@ -753,23 +870,74 @@ function told(result, again) {
   };
 }
 
+/** What is chosen in the browser's list is the board from then on, for all of the page */
 async function chooseAgain() {
   $('menu').hidePopover();
   try {
-    await chooseBoard({ again: true });
+    const { serialNumber } = await chooseBoard({ again: true, board: BOARDS[program.board] });
+    useUnit(program.board, serialNumber);
     failed = null;
   } catch (error) {
+    const board = boardIn(error);
+    if (board && error.serial) useUnit(board, error.serial);
+    if (versionsOf(board).length && await follow(board)) return;
     if (!cancelled(error)) fail(() => ({ text: say('guide.wrongBoard'), detail: error.message }));
   }
   lookForBoard();
 }
-$('run').onclick = run;
-$('choose').onclick = $('bar-state').onclick = chooseAgain;
+$('run').onclick = () => run();
+
+// The boards are in a menu of the page. The browser's own list is only for one that it has not been allowed yet
+
+$('bar-state').onclick = () => boardsFrom($('bar-state')); // and then the menu opens by itself
+$('choose').onclick = () => { $('menu').hidePopover(); showBoards($('menu-button')); };
+function boardsFrom(button) {
+  for (const e of document.querySelectorAll('.boards-from')) e.classList.remove('boards-from');
+  button.classList.add('boards-from');
+}
+function showBoards(button) {
+  boardsFrom(button);
+  $('boards').showPopover();
+}
+$('boards').onbeforetoggle = ({ newState }) => {
+  if (newState !== 'open') return;
+  const entry = (role, onclick, ...parts) => {
+    const button = document.createElement('button');
+    button.setAttribute('role', role);
+    button.append(...parts);
+    button.disabled = running;
+    button.onclick = () => { $('boards').hidePopover(); onclick(); };
+    return button;
+  };
+  const text = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
+  const all = boards.flatMap((id) => {
+    const here = units.filter((u) => u.board === id).map((u) => u.serial).sort();
+    return (here.length ? here : [null]).map((serial) => {
+      const now = id === program.board && serial === unit;
+      const button = entry('menuitemradio', () => {
+        if (now) return;
+        if (serial !== null) useUnit(id, serial);
+        if (id !== program.board) follow(id, { asked: true });
+        else lookForBoard();
+      }, text('span', nameOf(id, serial)), text('small', serial === null ? '' : say('bar.connected')));
+      button.setAttribute('aria-checked', now);
+      button.autofocus = now;
+      return button;
+    });
+  });
+  $('boards').replaceChildren(...all, document.createElement('hr'), entry('menuitem', chooseAgain, text('span', say('bar.newBoard'))));
+};
+$('boards').onkeydown = (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const all = [...$('boards').querySelectorAll('button:enabled')];
+  all.at((all.indexOf(document.activeElement) + step) % all.length)?.focus();
+};
 
 // ---- what the board says: it comes by itself once the browser has been told of the port
 
 const LIMIT = 100_000; // characters kept
-const NXP = 0x1fc9;
 const plotter = new Plotter({ canvas: $('plot-canvas'), legend: $('plot-legend'), tip: $('plot-tip') });
 let portKnown = false;
 let listening = null; // the speed that the port is open with
@@ -778,7 +946,12 @@ let lineStart = '';
 let numbers = 0; // lines in a row that are numbers
 let graphWanted = null; // null: whenever there are numbers
 let chosen = null; // { speed, instead } of the port, by hand, until the program has another
-let resting = false; // whether the port is left to other apps, as asked for
+let searching = null; // for the port of the board that has just been written to: see serial.js
+let tuned = false; // whether the port has been looked for since something has changed
+let tuning = Promise.resolve();
+let seeking = false; // while that goes on
+let trouble = null; // why there is none: its key in lang/
+let allowedNow = null; // the port that has just been chosen in the browser's list
 
 const talks = () => /\bSerial\b/.test(bareCode());
 const hears = () => /\bSerial\s*\.\s*(?:read|available|parse|find|peek)/.test(bareCode());
@@ -805,28 +978,15 @@ function showSpeeds() {
     select.onchange = async () => {
       chosen = select.value ? { speed: Number(select.value), instead: speedInCode() } : null;
       showSpeeds();
-      if (listening !== null) { clearTalk(); await listen().catch(() => {}); }
+      if (listening !== null) { clearTalk(); tuned = false; await monitor.close(); }
       showTalk();
     };
   }
-  for (const id of ['listening', 'port']) {
-    $(id).textContent = say(listening !== null ? 'talk.stop' : 'talk.start');
-    $(id).disabled = !('serial' in navigator);
-  }
-  $('port').dataset.icon = listening !== null ? 'unplug' : 'plug';
 }
-$('listening').onclick = $('port').onclick = async () => {
-  if (listening === null) await listenNow();
-  else {
-    resting = true;
-    wanted = false;
-    await monitor.close();
-  }
-  showSpeeds();
-};
 
 const monitor = new SerialMonitor({
   onText(text) {
+    heardAt = performance.now();
     plotter.feed(text);
     put(stamped(text.replaceAll('\r', '')));
     lately = (lately + text).slice(-400);
@@ -839,6 +999,7 @@ const monitor = new SerialMonitor({
   onClose() { listening = null; showSpeeds(); showTalk(); },
 });
 
+let heardAt = 0;
 let kept = 0; // characters in the monitor
 let lately = ''; // the last ones from the board
 /** Adds to what is there, so that a selection in it stays; the oldest goes when there is too much */
@@ -896,9 +1057,8 @@ function showTalk() {
   if (!program) return;
   const text = kept > 0;
   const ran = onBoard?.id === program.id;
-  const canListen = 'serial' in navigator && listening === null && boardHere && (ran || portKnown);
   // Before the first run there is nothing to see in it
-  const needed = text || listening !== null || (talks() && (ran || running || (canListen && ranBefore === program.id)));
+  const needed = text || listening !== null || (talks() && (ran || running || (boardHere && ranBefore === program.id)));
   $('talk').hidden = !(view.talk ?? (view.monitor || needed));
   $('board-grip').hidden = $('talk').hidden || view.below || !view.board;
   $('talk-grip').hidden = $('talk').hidden;
@@ -914,11 +1074,11 @@ function showTalk() {
   $('graph').dataset.icon = graph ? 'text' : 'graph';
   $('plot-pause').textContent = say(plotter.paused ? 'talk.resume' : 'talk.pause');
   $('plot-pause').dataset.icon = plotter.paused ? 'resume' : 'pause';
-  $('listen').hidden = !canListen;
-  $('port').hidden = !view.serial || canListen; // one of the two is enough
-  $('talk-note').hidden = text && !canListen;
-  $('talk-note').firstElementChild.textContent = say(listening !== null ? 'talk.waiting'
-    : !('serial' in navigator) ? 'talk.notHere' : resting ? 'talk.resting' : wanted ? 'talk.lost' : ran && !portKnown ? 'talk.choosePort' : 'talk.nothing');
+  const waiting = listening !== null || searching || seeking;
+  $('listen').hidden = waiting || !boardHere || !['choosePort', 'notItsPort', 'busy'].includes(trouble) || portKnown;
+  $('talk-note').hidden = text && $('listen').hidden && (waiting || trouble !== 'busy');
+  $('talk-note').firstElementChild.textContent = say(!('serial' in navigator) ? 'talk.notHere' : waiting ? 'talk.waiting'
+    : boardHere && trouble ? `talk.${trouble}` : wanted && !boardHere ? 'talk.lost' : 'talk.nothing');
   $('send').hidden = !(listening !== null ? view.serial || hears() : view.serial && !view.inside);
   $('monitor').hidden = !text && !(view.inside && !$('send').hidden);
   for (const e of $('send').elements) e.disabled = listening === null;
@@ -927,56 +1087,143 @@ function showTalk() {
   if (garbled && $('garbled').hidden) showSpeeds();
   $('garbled').hidden = !garbled || (view.serial && strange <= 20);
   $('garbled').firstElementChild.textContent = say(strange > 20 ? 'talk.garbled' : 'talk.byHand');
+  tune();
 }
 
 async function lookForPort() {
-  const ports = await navigator.serial?.getPorts().catch(() => []) ?? [];
-  portKnown = ports.filter((p) => p.getInfo().usbVendorId === NXP).length === 1;
+  const place = placeNow();
+  const port = await portFor(place).catch(() => null);
+  if (place === placeNow()) portKnown = port !== null;
 }
 
 async function listen() {
   const now = chosenSpeed() ?? speedInCode();
   if (listening === now) return;
   if (listening !== null) await monitor.close();
-  await monitor.open(now);
-  listening = now;
+  const place = placeNow();
+  await monitor.open(now, { board: place });
+  if (place !== placeNow()) { await monitor.close(); return; } // another one has been opened meanwhile
+  listensAt(now);
+}
+function listensAt(speed) {
+  listening = speed;
   wanted = true;
-  resting = false;
   portKnown = true;
+  trouble = null;
   showSpeeds();
 }
 
-/** Before the program starts, so that its first words are not missed */
+/** Before the program starts, so that its first words are not missed. @returns what is to find the port, when it is not known */
 async function listenAhead() {
+  await stopSearch();
   await lookForPort();
-  if (talks() && portKnown && !resting) await listen().catch(() => {}); // another program may have it: there is the button
+  if (!('serial' in navigator) || !(view.talk ?? (view.monitor || talks()))) return null;
+  if (!portKnown) searching = await monitor.search(chosenSpeed() ?? speedInCode()).catch(() => null);
+  else await listen().catch(() => {}); // another program may have it: tune() says so
+  return searching;
 }
 
-async function listenNow() {
+// While the monitor is open, it has the port of the board that the program is for. Nobody has to ask for it
+
+const wantsPort = () => 'serial' in navigator && boardHere && !running && listening === null && !searching && !$('talk').hidden;
+
+function tune() {
+  if (tuned || !wantsPort()) return;
+  tuned = true;
+  seeking = true;
+  tuning = tuning.then(tuneNow).catch((error) => console.warn('no port:', error)).then(() => { seeking = false; showTalk(); });
+}
+
+async function tuneNow() {
+  const { board } = program;
+  const serial = unit;
+  const place = placeNow();
+  const picked = allowedNow;
+  allowedNow = null;
+  trouble = null;
+  showTalk();
+  const useless = () => place !== placeNow() || !wantsPort();
+  if (useless()) { tuned = false; return; }
+  await lookForPort();
+  if (!portKnown) {
+    if (!picked && !await someLeft()) { trouble = 'choosePort'; return; }
+    const speed = chosenSpeed() ?? speedInCode();
+    const { found, rate, sent, busy } = await monitor.find((ready) => nudge({ board: BOARDS[board], serial, listen: ready }))
+      .catch((error) => { console.warn('the board has not been asked:', error); return { found: null, sent: null, busy: false }; });
+    if (useless()) { await found?.line.close(); tuned = false; return; }
+    if (found && rate === speed) {
+      listensAt(speed);
+      plotter.begin();
+      monitor.take(found, place);
+      return;
+    }
+    if (found) {
+      await found.line.close();
+      keepPort(place, found.line.port);
+    } else if (picked && !sent) keepPort(place, picked); // it cannot be checked
+    else {
+      trouble = busy ? 'busy' : picked ? 'notItsPort' : sent === false ? null : 'choosePort'; // false: the sketch sends nothing at all
+      return;
+    }
+  }
   try {
     await listen();
     plotter.begin();
   } catch (error) {
-    if (!cancelled(error)) note(say('note.notReceived', { error: error.message }), 20);
+    console.warn('the port cannot be opened:', error);
+    trouble = 'busy';
+  }
+}
+// Another app may have left the port meanwhile
+addEventListener('focus', () => { if (trouble === 'busy' && !seeking) { tuned = false; showTalk(); } });
+
+async function stopSearch() {
+  const search = searching;
+  searching = null;
+  await search?.stop();
+}
+
+/** The program has started: now its port can be told from the others */
+async function findPort(search, place) {
+  const speed = chosenSpeed() ?? speedInCode();
+  const found = await search.result(4000); // for one that says nothing for longer there is tune()
+  if (searching !== search) { await found?.line.close(); return; } // something else is going on already
+  searching = null;
+  if (found) {
+    listensAt(speed);
+    monitor.take(found, place);
+    plotter.begin();
   }
   showTalk();
 }
-$('listen').onclick = listenNow;
+
+$('listen').onclick = async () => {
+  try {
+    allowedNow = await monitor.allow();
+  } catch (error) {
+    if (!cancelled(error)) note(say('note.notReceived', { error: error.message }), 20);
+    return;
+  }
+  tuned = false;
+  showTalk();
+};
 
 /** As others have it: opening the monitor takes the port, and closing it leaves the port to other apps */
 async function toggleTalk() {
   $('menu').hidePopover();
   const open = $('talk').hidden;
+  tuned = false;
   setTalk(open);
-  resting = !open;
-  if (!open) wanted = false;
-  if (open && listening === null && boardHere && 'serial' in navigator) await listenNow();
-  if (!open) await monitor.close();
+  showTalk();
+  if (open) return;
+  wanted = false;
+  await stopSearch();
+  await monitor.close();
 }
 $('bar-monitor').onclick = $('menu-monitor').onclick = toggleTalk;
-navigator.serial?.addEventListener('connect', async () => {
-  await lookForPort();
-  if (wanted && listening === null && portKnown) await listen().catch(() => {});
+navigator.serial?.addEventListener('connect', () => {
+  if (listening !== null) return;
+  tuned = false;
   showTalk();
 });
 $('clear').onclick = clearTalk;
@@ -1007,9 +1254,11 @@ $('monitor').onkeydown = (e) => {
 // ---- the shelf: what somebody has made, and the examples
 
 const titleOf = (name) => (knows() || !(name in LESSONS) ? name : say(`lessons.${name}.title`));
-const openLesson = async (name) => {
+/** A new program is for the board of the one before */
+const forBoard = () => (program ? { board: program.board } : {});
+const openLesson = async (name, board = forBoard().board) => {
   try {
-    openProgram(programs.make({ title: titleOf(name), name, files: await lessonFiles(name), from: name }));
+    openProgram(programs.make({ board, title: titleOf(name), name, files: await lessonFiles(name, board), from: name }));
   } catch (error) {
     note(error.message);
   }
@@ -1018,19 +1267,19 @@ function newProgram() {
   $('menu').hidePopover();
   if (knows()) {
     const name = programs.freeName();
-    openProgram(programs.make({ title: name, name, files: { [`${name}.ino`]: empty() } }));
+    openProgram(programs.make({ ...forBoard(), title: name, name, files: { [`${name}.ino`]: empty() } }));
     return;
   }
-  openProgram(programs.make({ title: programs.freeTitle(say('shelf.newTitle')), name: 'program', files: { 'program.ino': empty() } }));
+  openProgram(programs.make({ ...forBoard(), title: programs.freeTitle(say('shelf.newTitle')), name: 'program', files: { 'program.ino': empty() } }));
 }
 
-function card(files, title, about, onclick) {
+function card(files, board, title, about, onclick) {
   const element = document.createElement('div');
   element.className = 'card';
   const open = button('', onclick);
   const text = document.createElement('span');
   text.append(Object.assign(document.createElement('strong'), { textContent: title }), Object.assign(document.createElement('small'), { textContent: about }));
-  open.append(smallBoard(files), text);
+  open.append(smallBoard(files, board), text);
   element.append(open);
   return element;
 }
@@ -1042,7 +1291,7 @@ async function showShelf() {
   $('mine').hidden = !mine.length;
   $('none').hidden = mine.length > 0 || !$('first-examples').hidden;
   $('mine').querySelector('.cards').replaceChildren(...mine.map((p) => {
-    const one = card(p.files, p.title, p.id === program.id ? say('shelf.now') : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
+    const one = card(p.files, p.board ?? USUAL_BOARD, p.title, p.id === program.id ? say('shelf.now') : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
     if (p.id === program.id) return one;
     const remove = button(say('shelf.remove'), () => {
       programs.remove(p.id);
@@ -1058,8 +1307,8 @@ async function showShelf() {
   }));
   $('shelf').showModal();
   if ($('first-examples').hidden) return;
-  $('lessons').replaceChildren(...await Promise.all(Object.keys(LESSONS).map(async (name) =>
-    card(await lessonFiles(name).catch(() => ({})), say(`lessons.${name}.title`), say(`lessons.${name}.about`), () => openLesson(name)))));
+  $('lessons').replaceChildren(...await Promise.all(BOARDS[program.board].lessons.map(async (name) =>
+    card(await lessonFiles(name, program.board).catch(() => ({})), program.board, say(`lessons.${name}.title`), say(`lessons.${name}.about`), () => openLesson(name)))));
 }
 $('rail-toggle').onclick = toggleRail;
 $('verbose').onclick = toggleVerbose;
@@ -1073,16 +1322,17 @@ for (const dialog of document.querySelectorAll('dialog')) {
 
 const exampleList = new ExampleList(async (open) => {
   const { name, files, libraries = [] } = await open();
-  openProgram(programs.make({ title: titleOf(name), name, files, libraries, from: name in LESSONS ? name : null }));
+  openProgram(programs.make({ ...forBoard(), title: titleOf(name), name, files, libraries, from: name in LESSONS ? name : null }));
   return true;
 });
 /** @param {string} [text] to begin with */
 async function showExamples(text = '') {
   const added = await libraries.examples();
-  exampleList.set({ core: {}, added });
+  const { board } = program;
+  exampleList.set({ core: {}, added, board });
   exampleList.show(text);
   try {
-    exampleList.set({ core: (await coreInfo(newest)).examples, added });
+    exampleList.set({ core: (await coreInfo(newestOf(board), board)).examples, added, board });
   } catch (error) {
     $('example-status').textContent = say('examples.notLoaded', { error: error.message });
   }
@@ -1131,11 +1381,14 @@ $('menu').onbeforetoggle = () => {
 // ---- to and from the computer, GitHub and links
 
 /** @param {object} opened of readSketch() @returns {Promise<programs.Program>} */
-const programOf = async ({ name, files, project, projectFile, folder }) => programs.make({
-  title: programs.freeTitle(name), name, files, project, projectFile, kept: true, core: coreOf(project, BOARD_ID),
-  options: Object.fromEntries(Object.entries(optionsOf(project, BOARD_ID)).filter(([menu]) => menu in MENUS)),
-  libraries: await readLibraries({ project, folder }),
-});
+const programOf = async ({ name, files, project, projectFile, folder }) => {
+  const board = boardOf(project, Object.keys(BOARDS)) ?? program?.board ?? USUAL_BOARD;
+  return programs.make({
+    title: programs.freeTitle(name), name, files, project, projectFile, kept: true, board, core: coreOf(project, board),
+    options: optionsFor(board, optionsOf(project, board)),
+    libraries: await readLibraries({ project, folder, board }),
+  });
+};
 /** What has not been read of a folder, or '' */
 function notRead(left) {
   if (!left.length) return '';
@@ -1207,9 +1460,9 @@ $('github').onsubmit = (e) => {
 };
 
 /** The text of its sketch.yaml, with what has been chosen here */
-function projectOf({ project, core, options, libraries }) {
-  if (coreOf(project, BOARD_ID) !== core) project = withCore(project, BOARD_ID, core);
-  return withLibraries(withOptions(project, BOARD_ID, Object.keys(MENUS), options), BOARD_ID, libraries);
+function projectOf({ project, board, core, options, libraries }) {
+  if (coreOf(project, board) !== core) project = withCore(project, board, core);
+  return withLibraries(withOptions(withBoard(project, board, Object.keys(BOARDS)), board, Object.keys(MENUS), options), board, libraries);
 }
 
 $('save').onclick = $('bar-save').onclick = async () => {
@@ -1455,11 +1708,11 @@ startView(() => {
 showFixed();
 takeDraft();
 startRelease(() => running);
-await lookForPort();
 if (!await openLink()) {
   const last = programs.current();
   if (last) openProgram(await inThisLanguage(last));
   else await openLesson('BlinkSerial');
   openLinkToGitHub(); // over that, as it may take a while
 }
+await lookForPort(); // of the board that it is for
 lookForBoard();

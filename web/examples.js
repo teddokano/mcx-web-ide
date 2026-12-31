@@ -1,7 +1,8 @@
 // The list of examples to open: those for a first try, then those of the libraries and the core
 
+import { BOARDS, USUAL_BOARD } from './boards.js';
 import { say } from './lang.js';
-import { LESSONS, lessonFiles } from './lessons.js';
+import { lessonFiles } from './lessons.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,7 +11,7 @@ const CORE = ['Arduino_incompatible_API', 'Arduino_compatible_API', 'release_che
 
 export const FIRST_SKETCH = 'BlinkSerial';
 
-export const firstSketch = async (name) => ({ name, files: await lessonFiles(name) });
+export const firstSketch = async (name, board) => ({ name, files: await lessonFiles(name, board) });
 
 /** What a sketch says of itself at its start: the first paragraph of its first comment, or ''. Its file's name and a line for Emacs say nothing */
 export function about(code) {
@@ -33,13 +34,13 @@ export class ExampleList {
     $('example-close').onclick = () => $('example-dialog').close();
   }
 
-  /** @param {{ core: Record<string, object>, added: { name: string, sketches: object, libraries: object[] }[] }} examples by name of the group, then of the sketch: its files */
-  set({ core, added }) {
+  /** @param {{ core: Record<string, object>, added: { name: string, sketches: object, libraries: object[] }[], board?: string }} examples by name of the group, then of the sketch: its files */
+  set({ core, added, board = USUAL_BOARD }) {
     const items = (sketches, { libraries = [], of = '' } = {}) => Object.entries(sketches).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([name, files]) =>
       ({ name, of, about: about(files[`${name}.ino`] ?? ''), open: async () => ({ name, files, libraries }) }));
     const bundled = Object.keys(core).filter((name) => !CORE.includes(name));
     this.#groups = [
-      { label: () => say('examples.firstGroup'), first: true, items: Object.keys(LESSONS).map((name) => ({ name, get about() { return say(`examples.first.${name}`); }, open: () => firstSketch(name) })) },
+      { label: () => say('examples.firstGroup'), first: true, items: BOARDS[board].lessons.map((name) => ({ name, get about() { return say(`examples.first.${name}`); }, open: () => firstSketch(name, board) })) },
       ...added.map(({ name, sketches, libraries }) => ({ label: () => say('examples.added', { name }), first: true, items: items(sketches, { libraries }) })),
       { label: () => say('examples.bundled'), items: bundled.flatMap((name) => items(core[name], { of: name })) },
       ...CORE.filter((name) => name in core).map((name) => ({ label: () => say(`examples.core.${name}`), items: items(core[name]) })),

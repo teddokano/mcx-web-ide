@@ -68,14 +68,22 @@ input, select { background: var(--paper); border-color: var(--edge); padding: .3
 #note.news { color: var(--ink); white-space: normal; }
 #last { display: flex; flex: none; gap: .3rem; margin-left: auto; }
 #menu-button { anchor-name: --menu; }
-#menu { background: var(--paper); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; box-shadow: 0 10px 30px #0003; inset: auto; margin: .3rem 0; max-height: calc(100% - .6rem); overflow: auto; padding: .4rem; position-anchor: --menu; position-area: bottom span-left; width: 21rem; }
-#menu :is(button, a) { align-items: center; border-radius: 8px; color: inherit; display: flex; gap: .6rem; justify-content: space-between; padding: .45rem .7rem; text-align: left; text-decoration: none; width: 100%; }
-#menu a:hover { background: var(--hover); }
-#menu button { white-space: nowrap; }
-#menu small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-#menu kbd { color: var(--quiet); font-size: .85em; }
-#menu hr { border: 0; border-top: 1px solid var(--line); margin: .4rem 0; }
-#menu p { color: var(--quiet); font-size: .75em; padding: .3rem .7rem; }
+.menu { background: var(--paper); border: 1px solid var(--line); color: var(--ink); border-radius: 12px; box-shadow: 0 10px 30px #0003; inset: auto; margin: .3rem 0; max-height: calc(100% - .6rem); overflow: auto; padding: .4rem; width: 21rem; }
+#menu { position-anchor: --menu; position-area: bottom span-left; }
+.boards-from { anchor-name: --boards; }
+#menu-button.boards-from { anchor-name: --menu, --boards; }
+#boards { position-anchor: --boards; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; width: 17rem; }
+#boards button::before { content: ''; flex: none; width: 1em; }
+#boards [aria-checked=true]::before { content: '✓'; }
+#boards span { flex: 1; }
+#boards small { color: var(--good); flex: none; }
+.menu :is(button, a) { align-items: center; border-radius: 8px; color: inherit; display: flex; gap: .6rem; justify-content: space-between; padding: .45rem .7rem; text-align: left; text-decoration: none; width: 100%; }
+.menu a:hover { background: var(--hover); }
+.menu button { white-space: nowrap; }
+.menu small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.menu kbd { color: var(--quiet); font-size: .85em; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: .4rem 0; }
+.menu p { color: var(--quiet); font-size: .75em; padding: .3rem .7rem; }
 
 #tabs { display: flex; flex-wrap: wrap; gap: .2rem; padding: 0 .9rem; max-height: 7rem; overflow-y: auto; }
 #tabs button { border-radius: 8px 8px 0 0; color: var(--quiet); font-size: .9em; white-space: nowrap; }
@@ -156,7 +164,8 @@ input, select { background: var(--paper); border-color: var(--edge); padding: .3
 #guide-head { align-items: center; display: grid; grid-template-columns: auto auto 1fr auto; }
 #mark { grid-area: 1 / 1; }
 #guide-text { grid-area: 1 / 2; }
-#part { grid-area: 1 / 3; margin-left: .8rem; }
+#part, #guide-board { grid-area: 1 / 3; margin-left: .8rem; }
+#guide-board { color: var(--quiet); font-size: .92em; justify-self: start; }
 #verbose { font-size: .85em; grid-area: 1 / 4; margin-left: .8rem; }
 #guide-detail { grid-area: 2 / 1 / auto / -1; }
 #guide-text { font-weight: 600; }
@@ -237,7 +246,7 @@ dialog .close { font-size: 1.2rem; padding: 0 .6rem; }
 #name-text[aria-invalid=true] { border-color: var(--bad); outline-color: var(--bad); }
 .wrong { color: var(--bad); font-weight: 600; }
 .wrong:empty { display: none; }
-#open-folder, #more-examples, #usual, #listening { border-color: var(--edge); }
+#open-folder, #more-examples, #usual { border-color: var(--edge); }
 #more-examples { margin-top: .8rem; }
 .cards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
 .card { align-items: center; background: var(--soft); border-radius: 12px; display: flex; min-width: 0; }
@@ -381,8 +390,6 @@ summary { cursor: pointer; }
 [data-icon=monitor] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5h17v14h-17zM7 9.5l3 2.5-3 2.5M12.5 15H17'/%3E%3C/svg%3E"); }
 [data-icon=verbose] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h7M15 18h.01M19.5 18h.01'/%3E%3C/svg%3E"); }
 [data-icon=menu] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 7h15M4.5 12h15M4.5 17h15'/%3E%3C/svg%3E"); }
-[data-icon=plug] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3.5V8M15 3.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5'/%3E%3C/svg%3E"); }
-[data-icon=unplug] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 3.5V8M15 3.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5M4 4l16 16'/%3E%3C/svg%3E"); }
 [data-icon=clear] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5h15M9 6.5v-3h6v3M6.5 6.5l1 14h9l1-14M10.5 10.5v6M13.5 10.5v6'/%3E%3C/svg%3E"); }
 [data-icon=graph] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16h16M7 15l4-5 3.5 3L20 6.5'/%3E%3C/svg%3E"); }
 [data-icon=text] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5h15M4.5 10.5h10M4.5 14.5h15M4.5 18.5h7'/%3E%3C/svg%3E"); }

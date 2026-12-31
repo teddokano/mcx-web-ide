@@ -54,7 +54,7 @@
 
 <h2>書き込みの部品について</h2>
 <p>probe-webには、probe-rsの改造版など、約220個のRustのライブラリが入っています。それぞれのライセンス、ソースの場所、著作権表示は<a href="./probe-licenses.txt">一覧（英語、255KB）</a>にあります。ほとんどはMITかApache-2.0で、<code>alterable_logger</code>・<code>colored</code>・<code>serialport</code>はMPL-2.0です。</p>
-<p>probe-rsには、各社のマイコンのフラッシュに書くための小さなプログラムも入っています。多くは、各社が配布するCMSIS-Packから作られたものです。このうちMCXA153のものは、まとめて書けるように入り口を足して使っています（<a href="./mcxa153.yaml">mcxa153.yaml</a>）。</p>
+<p>probe-rsには、各社のマイコンのフラッシュに書くための小さなプログラムも入っています。多くは、各社が配布するCMSIS-Packから作られたものです。このうちMCXA153とMCXA156のものは、まとめて書けるように入り口を足して使っています（<a href="./mcxa153.yaml">mcxa153.yaml</a>、<a href="./mcxa156.yaml">mcxa156.yaml</a>）。MCXN236とMCXN947のものは、probe-rs 0.32.0から取り出しました（<a href="./mcxn236.yaml">mcxn236.yaml</a>、<a href="./mcxn947.yaml">mcxn947.yaml</a>）。</p>
 
 <h2>作ったスケッチについて</h2>
 <p>ビルドした<code>.elf</code>と<code>.bin</code>には、コア、newlib、libgccの一部が入ります。libgccとlibstdc++は、GCC Runtime Library Exceptionによって、スケッチのライセンスを問わずに組み込めます。使ったライブラリには、それぞれのライセンスがあります。</p>

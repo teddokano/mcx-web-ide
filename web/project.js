@@ -49,9 +49,33 @@ function read(text, board) {
   const chosen = lines.map((l) => /^default_profile:\s*(.+)$/.exec(l)).find(Boolean);
   const mine = profiles.filter((p) => p.at !== null && `${p.fqbn}:`.startsWith(`${PACKAGE}:${board}:`));
   return {
-    lines, top, depth, profiles,
+    lines, top, depth, profiles, chosen: chosen ? plain(chosen[1]) : null,
     profile: mine.find((p) => chosen && p.name === plain(chosen[1])) ?? mine[0] ?? null,
   };
+}
+
+/**
+ * @param {string[]} boards those that are known here
+ * @returns {string | null} the one that the file is for: that of its default profile, or the first of these in it
+ */
+export function boardOf(text, boards) {
+  if (text === null) return null;
+  const found = boards.map((board) => ({ board, ...read(text, board) })).filter((b) => b.profile);
+  return found.find((b) => b.profile.name === b.chosen)?.board ?? found.sort((a, b) => a.profile.at - b.profile.at)[0]?.board ?? null;
+}
+
+/** @param {string} text a file that has the board's profile: see withCore @returns {string} one that boardOf() takes for this board */
+export function withBoard(text, board, boards) {
+  if (boardOf(text, boards) === board) return text;
+  const { lines, profile } = read(text, board);
+  const at = lines.findIndex((l) => /^default_profile:/.test(l));
+  const line = `default_profile: ${profile.name}`;
+  if (at >= 0) lines[at] = line;
+  else {
+    while (lines.at(-1) === '') lines.pop();
+    lines.push(line, '');
+  }
+  return lines.join(text.includes('\r\n') ? '\r\n' : '\n');
 }
 
 /** @returns {string | null} the version of the core written in the file */

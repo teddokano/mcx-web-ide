@@ -1,29 +1,46 @@
 // Writes a sketch to the board over WebUSB, with probe-rs compiled to WebAssembly (probe-web).
+import { BOARDS, USUAL_BOARD } from './boards.js';
 import { Told, say } from './lang.js';
 
 const NXP = 0x1fc9;
-const CHIP = 'MCXA153';
-const BOARD = /MCXA153/i;
+const USUAL = BOARDS[USUAL_BOARD];
 
 const isMcuLink = (d) => d.vendorId === NXP;
+const isOf = (board, d) => board.probe.test(d.productName ?? '');
+
+/** @param {(other: object) => boolean} is whether it is that one */
+function notThis(board, name, is, serial = null) {
+  const id = Object.keys(BOARDS).find((other) => is(BOARDS[other]));
+  return Object.assign(new Told(say('flash.otherBoard', { board: board.name, name })), { board: id, serial });
+}
+/** The board that has been chosen in place of the program's, if that is why it failed and it is known: as in boards.js */
+export const boardIn = (error) => error.board ?? null;
 
 /**
  * The board to write to: the one allowed before, else the one chosen in the browser's list.
- * Call it from a click; the browser shows its list only then.
+ * Call it from a click; the browser shows its list only then. serial: which one, when there are several of them
  */
-export async function chooseBoard({ again = false } = {}) {
+export async function chooseBoard({ again = false, board = USUAL, serial = null } = {}) {
   if (!('usb' in navigator)) throw new Told(say('flash.noUsb'));
-  const known = again ? [] : (await navigator.usb.getDevices()).filter((d) => isMcuLink(d) && BOARD.test(d.productName ?? ''));
-  const device = known.length === 1 ? known[0] : await navigator.usb.requestDevice({ filters: [{ vendorId: NXP }] });
+  const known = again ? [] : (await navigator.usb.getDevices()).filter((d) => isMcuLink(d) && isOf(board, d));
+  const device = known.find((d) => d.serialNumber === serial) ?? (known.length === 1 ? known[0] : null) ?? await navigator.usb.requestDevice({ filters: [{ vendorId: NXP }] });
   // An MCU-Link gives its board's name. Another FRDM board has another chip, and this is no sketch for it
-  if (!BOARD.test(device.productName ?? ''))
-    throw new Told(say('flash.otherBoard', { board: 'FRDM-MCXA153', name: device.productName || say('flash.nameless') }));
+  if (!isOf(board, device)) throw notThis(board, device.productName || say('flash.nameless'), (other) => isOf(other, device), device.serialNumber);
   return device;
 }
 
 /** Whether a board that was allowed before is plugged in: the browser does not tell of others */
-export async function boardIsHere() {
-  return 'usb' in navigator && (await navigator.usb.getDevices()).some((d) => isMcuLink(d) && BOARD.test(d.productName ?? ''));
+export async function boardIsHere(board = USUAL) {
+  return 'usb' in navigator && (await navigator.usb.getDevices()).some((d) => isMcuLink(d) && isOf(board, d));
+}
+
+/** @returns {string | null} as in boards.js */
+export const boardOfDevice = (device) => (isMcuLink(device) && Object.keys(BOARDS).find((id) => isOf(BOARDS[id], device))) || null;
+
+/** @returns {Promise<{ board: string, serial: string }[]>} those that are plugged in, of the ones allowed before; board: as in boards.js */
+export async function boardsHere() {
+  const devices = 'usb' in navigator ? await navigator.usb.getDevices() : [];
+  return devices.map((d) => ({ board: boardOfDevice(d), serial: d.serialNumber ?? '' })).filter(({ board }) => board);
 }
 
 // kHz of the wires between the MCU-Link and the chip. probe-rs takes 1 MHz if it is not told; reading the
@@ -31,9 +48,9 @@ export async function boardIsHere() {
 const SPEED = 8000;
 let careful = false; // after a failure: 1 MHz, and all as probe-rs does it by itself
 
-/** Has probe-rs write 4 KB at a time instead of 128 bytes: see tools/make_flash_algo.py */
-async function writeInLargePieces(client) {
-  const response = await fetch(new URL('./mcxa153.yaml', import.meta.url));
+/** The A153 and A156: has probe-rs write 4 KB at a time instead of 128 bytes, see tools/make_flash_algo.py */
+async function describeChip(client, board) {
+  const response = await fetch(new URL(board.settings, import.meta.url));
   if (!response.ok) throw new Told(say('flash.noSettings'));
   await client.loadChipFamily(await response.text());
 }
@@ -69,8 +86,14 @@ async function check(session, elf, onProgress) {
       const want = bytes.subarray(at, at + 4096 - skip);
       const words = await core.readMemory32(from, Math.ceil((skip + want.length) / 4));
       const got = new Uint8Array(words.buffer, words.byteOffset, words.byteLength).subarray(skip, skip + want.length);
-      if (got.length !== want.length || want.some((byte, i) => byte !== got[i]))
-        throw new Told(say('flash.different'));
+      const wrong = got.length !== want.length ? 0 : want.findIndex((byte, i) => byte !== got[i]);
+      if (wrong >= 0) {
+        // Where, and whether it is still so when read again: for the console and web/trial.html
+        const place = address + at + wrong;
+        const [again] = await core.readMemory32(place & ~3, 1).catch(() => []);
+        const hex = (n) => `0x${n?.toString(16)}`;
+        throw Object.assign(new Told(say('flash.different')), { detail: `at ${hex(place)}: ${hex(want[wrong])} written, ${hex(got[wrong])} read, ${hex(again >>> 8 * (place & 3) & 0xff)} read again` });
+      }
       at += want.length;
       done += want.length;
       onProgress(done, total);
@@ -80,23 +103,87 @@ async function check(session, elf, onProgress) {
 
 /**
  * Writes the .elf, checks it, and starts it.
- * @param {{ elf: Uint8Array, serial: string, onProgress?: (operation: string, done: number, total: number | null) => void }} job
+ * @param {{ elf: Uint8Array, serial: string, board?: object, onProgress?: (operation: string, done: number, total: number | null) => void, onRetry?: (error: Error) => void }} job
  * @returns {Promise<{ connect: number, erase: number, program: number, verify: number }>} the seconds each has taken
  */
-export async function writeSketch({ elf, serial, onProgress }) {
+export async function writeSketch(job) {
+  for (let left = job.board?.tries ?? 1; ; left--) {
+    try {
+      return await writeOnce(job);
+    } catch (error) {
+      if (left <= 1) throw error;
+      console.warn('once more, as writing failed:', error);
+      job.onRetry?.(error);
+      await new Promise((resolve) => { setTimeout(resolve, 300); });
+    }
+  }
+}
+
+const connect = async () => (await import('./probe/wasm/index.js')).Client.connect({ kind: 'webusb' });
+
+/** @returns the session, with the chip that is meant */
+async function attach(client, serial, board, onFound = () => {}) {
+  const probes = await client.listProbes();
+  const probe = probes.find((p) => p.serial_number === serial);
+  if (!probe) throw new Told(say('flash.notFound'));
+  onFound();
+  if (!careful || board.own) await describeChip(client, board);
+  const session = await client.attach({ probe, chip: board.chip, protocol: 'Swd', speedKhz: board.speed ?? (careful ? 1000 : SPEED) });
+  if (board.die) {
+    const [id] = await session.core(0).readMemory32(board.die.address, 1);
+    const number = id >>> 8 & 0xfffff;
+    if (number !== board.die.value) {
+      const same = (other) => other.die?.address === board.die.address && other.die.value === number;
+      throw notThis(board, Object.values(BOARDS).find(same)?.name ?? `0x${id.toString(16)}`, same);
+    }
+  }
+  return session;
+}
+
+const RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600];
+/**
+ * Has the board send a few characters 0 from its serial port, whatever sketch runs on it: so the port that they
+ * come from can be told from those of other boards. The sketch goes on, and nothing of it is changed.
+ * @param {{ board: object, serial: string, listen: (rate: number) => Promise<boolean> }} job listen: called before, with the
+ *   speed that the sketch has set; false: there is nothing to listen on
+ * @returns {Promise<boolean>} false: they have not been sent, as the sketch does not use its serial port
+ */
+export async function nudge({ board, serial, listen }) {
+  for (let left = board.tries ?? 1; ; left--) {
+    const client = await connect();
+    try {
+      const core = (await attach(client, serial, board)).core(0);
+      // After the cable has been put in, the sketch may take a moment. Without a clock the registers cannot be read
+      for (const until = performance.now() + 1500; ;) {
+        const [baud, , control] = await core.readMemory32(board.uart + 0x10, 3).catch(() => [0, 0, 0]);
+        if (control & 1 << 19 && baud & 0x1fff) { // the transmitter is on
+          const rate = 12e6 / (((baud >>> 24 & 31) + 1) * (baud & 0x1fff)); // the core has them all at 12 MHz
+          if (!await listen(RATES.find((r) => Math.abs(rate / r - 1) < 0.03) ?? Math.round(rate))) return false;
+          for (let i = 0; i < 4; i++) {
+            await core.writeMemory32(board.uart + 0x1c, new Uint32Array(1));
+            await new Promise((resolve) => { setTimeout(resolve, 20); }); // it has room for one, at the least
+          }
+          return true;
+        }
+        if (performance.now() > until) return false;
+        await new Promise((resolve) => { setTimeout(resolve, 200); });
+      }
+    } catch (error) {
+      if (left <= 1 || error instanceof Told) throw error;
+    } finally {
+      client.close();
+    }
+  }
+}
+
+async function writeOnce({ elf, serial, board = USUAL, onProgress }) {
   const times = { connect: 0, erase: 0, program: 0, verify: 0 };
   let since = performance.now();
   const passed = () => (performance.now() - since) / 1000;
   let attaching = false;
-  const { Client } = await import('./probe/wasm/index.js');
-  const client = await Client.connect({ kind: 'webusb' });
+  const client = await connect();
   try {
-    const probes = await client.listProbes();
-    const probe = probes.find((p) => p.serial_number === serial);
-    if (!probe) throw new Told(say('flash.notFound'));
-    attaching = true;
-    if (!careful) await writeInLargePieces(client);
-    const session = await client.attach({ probe, chip: CHIP, protocol: 'Swd', speedKhz: careful ? 1000 : SPEED });
+    const session = await attach(client, serial, board, () => { attaching = true; });
     times.connect = passed();
     since = performance.now();
     const bars = new Map();

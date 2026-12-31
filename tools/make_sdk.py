@@ -4,13 +4,13 @@
 The board package is taken from a tag with `git archive`, so its working tree and branch are
 not touched. arduino-cli builds a sketch from it with gcc, in a data folder of its own (the
 installed boards are not touched either). From that build come the core as compiled by gcc,
-the exact compiler and linker arguments, and the reference .elf in build/ref/<version>/. The
+the exact compiler and linker arguments, and the reference .elf in build/ref/<version>/ (<board>/<version>/ for other boards than the A153). The
 package's own libraries are compiled the same way, and its examples go into <version>.examples.json.gz.
 All of it is done for each choice of the board's menus (optimisation, EEPROM): <version>/<choices>.pack.gz
 has what differs from the default.
 The versions made so far stay, and web/sdk/<board>/versions.json lists them for the page.
 
-    tools/make_sdk.py [--core ../mcx-arduino-core] [--tag 1.0.2]
+    tools/make_sdk.py [--core ../mcx-arduino-core] [--tag 1.0.2] [--board frdm_mcxa156]
 """
 import argparse
 import gzip
@@ -38,6 +38,8 @@ ap.add_argument('--sketch', type=Path, default=root / 'web/examples/ja/BlinkSeri
 ap.add_argument('--skip-libraries', nargs='*', default=['MCXEthernet'], help='not for this board')
 ap.add_argument('--arduino-data', type=Path, default=Path.home() / 'Library/Arduino15')
 opt = ap.parse_args()
+for name in ('CPATH', 'LIBRARY_PATH'):  # the python3 of Xcode sets them to /usr/local, and gcc would look there
+    os.environ.pop(name, None)
 
 
 def run(cmd, **kw):
@@ -137,7 +139,7 @@ try:
             raise SystemExit(f'not in the pack: {path}')
 
         # --- compiler arguments: gcc's own, less what clang does not know, plus what makes clang agree with gcc
-        cpu = [a for a in compile_args if a.startswith('-mcpu=') or a == '-mthumb']
+        cpu = [a for a in compile_args if a.startswith(('-mcpu=', '-mfpu=', '-mfloat-abi=')) or a == '-mthumb']
         multi = run([gxx, *cpu, '-print-multi-directory']).stdout.strip()
         searched = run([gxx, *cpu, '-specs=nano.specs', '-E', '-v', '-x', 'c++', '/dev/null']).stderr
         searched = searched.split('#include <...> search starts here:\n')[1].split('End of search list')[0]
@@ -159,7 +161,10 @@ try:
             elif not a.startswith(('-specs', '--specs', '-fmerge-constants', '-fstack-usage', '-g')) \
                     and not a.endswith('.cpp'):
                 cxxflags.append(a)
-        clang = ['--target=thumbv8m.main-none-eabi', '-mfloat-abi=soft', '-mfpu=none', '-fshort-enums',
+        core_name = next(a for a in cpu if a.startswith('-mcpu=')).removeprefix('-mcpu=').split('+')[0]
+        target = {'cortex-m33': 'thumbv8m.main-none-eabi', 'cortex-m0plus': 'thumbv6m-none-eabi'}[core_name]
+        no_fpu = [] if '-mfloat-abi=hard' in cpu else ['-mfloat-abi=soft', '-mfpu=none']
+        clang = [f'--target={target}', *no_fpu, '-fshort-enums',
                  '-U_GNU_SOURCE', '-Wno-builtin-macro-redefined',
                  '-Wno-c++11-narrowing',  # an error in clang, a warning in gcc
                  '-resource-dir', '/clang', '-nostdlibinc', '-nostdinc++']
@@ -379,11 +384,11 @@ try:
     print('versions:', *versions)
 
     for options, (_, _, made) in zip(choices, results):
-        ref = root / 'build/ref' / opt.tag / ('' if options == default else name_of(options))
+        ref = root / 'build/ref' / ('' if suffix == 'A153' else opt.board) / opt.tag / ('' if options == default else name_of(options))
         ref.mkdir(parents=True, exist_ok=True)
         for p in (f'{name}.elf', f'{name}.bin', f'sketch/{name}.cpp', f'sketch/{name}.cpp.o'):
             shutil.copy(made.build / p, ref)
-    print(f'reference builds: build/ref/{opt.tag}/')
+    print(f'reference builds: {(root / "build/ref" / ("" if suffix == "A153" else opt.board) / opt.tag).relative_to(root)}/')
 except subprocess.CalledProcessError as e:
     raise SystemExit(f'{e.cmd[0]} failed ({e.returncode})\n{e.stdout}\n{e.stderr}')
 finally:

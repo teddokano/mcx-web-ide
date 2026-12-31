@@ -54,7 +54,7 @@
 
 <h2>What writes to the board</h2>
 <p>About 220 Rust libraries are in probe-web, among them a changed version of probe-rs. Their licenses, where their sources are, and their copyright notices are in <a href="./probe-licenses.txt">this list (255 KB)</a>. Most are under MIT or Apache-2.0; <code>alterable_logger</code>, <code>colored</code> and <code>serialport</code> are under MPL-2.0.</p>
-<p>probe-rs also contains the small programs that write to the flash of many makers' chips. Most are made from the CMSIS-Packs that the makers distribute. The one for the MCXA153 is used here with an entry added, so that it writes more at a time (<a href="./mcxa153.yaml">mcxa153.yaml</a>).</p>
+<p>probe-rs also contains the small programs that write to the flash of many makers' chips. Most are made from the CMSIS-Packs that the makers distribute. Those for the MCXA153 and the MCXA156 are used here with an entry added, so that they write more at a time (<a href="./mcxa153.yaml">mcxa153.yaml</a>, <a href="./mcxa156.yaml">mcxa156.yaml</a>). Those for the MCXN236 and the MCXN947 are taken from probe-rs 0.32.0 (<a href="./mcxn236.yaml">mcxn236.yaml</a>, <a href="./mcxn947.yaml">mcxn947.yaml</a>).</p>
 
 <h2>The sketches that you make</h2>
 <p>Parts of the core, newlib and libgcc go into the <code>.elf</code> and the <code>.bin</code> of a build. The GCC Runtime Library Exception allows libgcc and libstdc++ to be built into a sketch under any license. The libraries that you use have licenses of their own.</p>

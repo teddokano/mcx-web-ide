@@ -179,7 +179,6 @@ function arrange() {
   }
 
   // What index.html has to say is there by its key only
-  document.title = say('page.title');
   for (const e of document.querySelectorAll('[data-say]')) e.textContent = say(e.dataset.say);
   for (const e of document.querySelectorAll('[data-say-html]')) e.innerHTML = say(e.dataset.sayHtml); // with <code> in it
   for (const name of ['aria-label', 'placeholder', 'title', 'href'])

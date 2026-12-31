@@ -16,7 +16,7 @@
   <header>
     <button id="rail-toggle" data-icon="rail" class="bar" aria-controls="rail" hidden></button>
     <button id="bar-verify" data-icon="check" class="bar" hidden data-say="bar.verify"></button>
-    <button id="bar-state" data-icon="board" class="bar" hidden></button>
+    <button id="bar-state" data-icon="board" class="bar" popovertarget="boards" hidden></button>
     <button id="bar-new" data-icon="new" class="bar" hidden data-say="bar.new"></button>
     <button id="open" data-icon="folder" data-say="bar.open"></button>
     <input id="title" data-say-aria-label="bar.title" spellcheck="false" autocomplete="off" maxlength="60">
@@ -27,7 +27,8 @@
     <button id="bar-search" data-icon="search" class="bar" hidden data-say="bar.search"></button>
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden data-say="bar.tidy"></button>
     <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
-    <div id="menu" popover>
+    <div id="boards" class="menu" role="menu" data-say-aria-label="page.board" popover></div>
+    <div id="menu" class="menu" popover>
       <button id="menu-verify" data-for="known"><span data-say="menu.verify"></span><kbd data-keys="verify"></kbd></button>
       <button id="menu-new" data-for="known"><span data-say="menu.new"></span><kbd data-keys="new"></kbd></button>
       <button id="menu-open" data-for="known"><span data-say="bar.open"></span><kbd data-keys="open"></kbd></button>
@@ -78,6 +79,7 @@
     <div id="guide-head">
       <span id="mark" role="progressbar" data-say-aria-label="guide.progress" hidden></span>
       <p id="guide-text" role="status"></p>
+      <span id="guide-board" hidden></span>
       <p id="guide-detail" role="status"></p>
       <p id="part" hidden></p>
       <button id="verbose" data-icon="verbose" hidden data-say="guide.messages"></button>
@@ -91,7 +93,6 @@
     <header>
       <h2 id="talk-title"><span data-say="bar.monitor"></span> <small data-say="bar.monitorToo"></small></h2>
       <button id="graph" data-icon="graph" hidden></button>
-      <button id="port" data-icon="plug" hidden></button>
       <button id="clear" data-icon="clear" hidden data-say="talk.clear"></button>
     </header>
     <div id="talk-tools" hidden>
@@ -109,7 +110,7 @@
       <div id="plot-area"><canvas id="plot-canvas" role="img" data-say-aria-label="plot.picture"></canvas><div id="plot-tip" hidden></div></div>
     </div>
     <div id="monitor" role="group" data-say-aria-label="talk.heard" tabindex="0"><pre id="heard"></pre></div>
-    <div id="talk-note"><p></p><button id="listen" hidden data-say="talk.start"></button></div>
+    <div id="talk-note"><p></p><button id="listen" hidden data-say="talk.choose"></button></div>
     <p id="garbled" hidden><span></span> <select id="baud" data-say-aria-label="talk.speed"></select></p>
     <form id="send" hidden><input id="input" data-say-aria-label="talk.input" data-say-placeholder="talk.input" autocomplete="off"><button data-icon="send" data-say="talk.send"></button></form>
   </section>
@@ -171,13 +172,12 @@
   </section>
   <section id="receiving"><h3><span data-say="bar.monitor"></span> <small data-say="bar.monitorToo"></small></h3>
     <label class="choice"><span data-say="talk.speed"></span><small data-say="settings.speedNote"></small><select id="speed"></select></label>
-    <div class="choice"><span data-say="settings.listening"></span><small data-say="settings.listeningNote"></small><button id="listening"></button></div>
   </section>
   <details id="flasher"><summary><span data-say="settings.flasher"></span> <small data-say="settings.flasherName"></small></summary>
     <p data-say-html="settings.flasherAbout"></p>
     <ol>
       <li data-say-html="settings.flasherSave"></li>
-      <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer" data-say="settings.flasherOpen"></a><span data-say="settings.flasherOpenNote"></span></li>
+      <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer" data-say="settings.flasherOpen"></a><span></span></li>
       <li data-say-html="settings.flasherDo"></li>
       <li data-say-html="settings.flasherEnd"></li>
     </ol>

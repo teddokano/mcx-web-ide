@@ -1,6 +1,6 @@
 # mcx-web-ide
 
-An IDE for the NXP **FRDM-MCXA153** that runs entirely in the browser: edit a sketch, build it and
+An IDE for NXP's **FRDM-MCX** boards that runs entirely in the browser: edit a sketch, build it and
 write it to the board, with nothing to install and no build server. It is made for people who have
 never programmed a board, and has another view for those who know the Arduino IDE. It uses the
 Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core).
@@ -42,7 +42,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 
 ## What you need
 
-- A FRDM-MCXA153, connected by its MCU-Link USB port
+- A FRDM-MCXA153, FRDM-MCXA156, FRDM-MCXN236 or FRDM-MCXN947, connected by its MCU-Link USB port
 - Chrome or Edge on a PC: Firefox and Safari have no WebUSB
 
 Tried on a Mac with Chrome only. Edge, Windows and Linux have not been tried, nor have other boards.
@@ -61,6 +61,7 @@ git clone https://github.com/teddokano/mcx-web-ide.git
 cd mcx-web-ide
 python3 tools/fetch_toolchain.py   # clang and lld, about 98 MB, from npm
 python3 tools/make_sdk.py          # the core, compiled by gcc
+python3 tools/make_sdk.py --board frdm_mcxa156   # and so for frdm_mcxn236 and frdm_mcxn947
 python3 tools/make_probe.py        # probe-web, which writes to the board
 python3 tools/make_format.py       # clang-format, which puts the code in order
 python3 tools/serve.py             # then open http://localhost:8153/
@@ -70,7 +71,7 @@ python3 tools/serve.py             # then open http://localhost:8153/
 
 ## Limits
 
-- Only the FRDM-MCXA153
+- Only the four boards above
 - Libraries with precompiled parts cannot be used
 - clang is stricter than gcc in places, so a few libraries that build in the Arduino IDE do not build here
 

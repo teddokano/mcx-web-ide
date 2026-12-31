@@ -1,6 +1,7 @@
 // The dialog with what hardly anybody needs: how the program is built, what has come of it, and
 // the port. The page works without a look at it
-import { BOARD_NAME, MENUS, coreInfo, newest, versions } from './cores.js';
+import { BOARDS } from './boards.js';
+import { MENUS, coreInfo, newestOf, versionsOf } from './cores.js';
 import { amount, list, say } from './lang.js';
 import { compareVersions } from './library.js';
 import { knows, view } from './view.js';
@@ -14,9 +15,9 @@ function element(tag, properties, ...children) {
 }
 
 /** What is not as usual in a program's settings, in words; '' when all is */
-export function unusual({ core, options }) {
+export function unusual({ board, core, options }) {
   return list([
-    ...(core === newest ? [] : [say('settings.coreShort', { version: core })]),
+    ...(core === newestOf(board) ? [] : [say('settings.coreShort', { version: core })]),
     ...Object.entries(options).map(([menu, value]) => (MENUS[menu]?.includes(value) ? `${say(`settings.${menu}.term`)}: ${say(`settings.${menu}.${value}`).replace(/\s*[（(].*/, '')}` : `${menu}: ${value}`)),
   ]);
 }
@@ -33,7 +34,7 @@ export class SettingsDialog {
    */
   constructor(page) {
     this.#page = page;
-    $('usual').onclick = () => this.#set({ core: newest, options: {} });
+    $('usual').onclick = () => this.#set({ core: newestOf(this.#page.program().board), options: {} });
   }
 
   open() {
@@ -58,7 +59,7 @@ export class SettingsDialog {
     return row;
   }
 
-  /** @param {'core' | 'opt' | 'eeprom'} what */
+  /** @param {'board' | 'core' | 'opt' | 'eeprom'} what */
   #select(what, value, values, onchange) {
     const select = element('select', { ariaLabel: say(`settings.${what}.${knows() ? 'term' : 'label'}`), ariaDescription: knows() ? '' : say(`settings.${what}.note`) }, ...values.map(([v, name]) => new Option(name, v)));
     select.value = value;
@@ -67,16 +68,13 @@ export class SettingsDialog {
   }
 
   async #show() {
-    const { core, options } = this.#page.program();
+    const { board, core, options } = this.#page.program();
+    const versions = versionsOf(board);
+    const newest = newestOf(board);
     const cores = versions.map((v) => [v, v === newest ? say('settings.coreUsual', { version: v }) : v]);
     if (!versions.includes(core)) cores.unshift([core ?? '', core ? say('settings.coreAbsent', { version: core }) : say('settings.coreNone')]);
     const rows = [this.#select('core', core ?? '', cores, (v) => this.#set({ core: v }))];
-    if (knows()) {
-      const only = element('output', { className: 'only', textContent: BOARD_NAME }); // so far
-      only.dataset.icon = 'board';
-      rows.unshift(this.#choice('board', only));
-    }
-    const { options: menus } = await coreInfo(versions.includes(core) ? core : newest).catch(() => ({ options: {} }));
+    const { options: menus } = await coreInfo(versions.includes(core) ? core : newest, board).catch(() => ({ options: {} }));
     for (const [menu, values] of Object.entries(MENUS)) {
       const choices = Object.keys(menus[menu] ?? {});
       if (!choices.length) continue;
@@ -86,18 +84,25 @@ export class SettingsDialog {
         this.#set({ options: v === choices[0] ? rest : { ...rest, [menu]: v } });
       }));
     }
+    if (this.#page.program().board !== board) return; // another has been chosen meanwhile
     const at = [...$('choices').querySelectorAll('select')].indexOf(document.activeElement);
     $('choices').replaceChildren(...rows);
     if (at >= 0) $('choices').querySelectorAll('select')[at]?.focus(); // the one that has just been used
-    $('usual').hidden = !unusual({ core, options });
+    $('usual').hidden = !unusual({ board, core, options });
     $('choices-note').textContent = core && newest && compareVersions(newest, core) > 0 ? say('settings.newer', { version: newest }) : say('settings.note');
+    // Elsewhere there is only what probe-rs knows by itself
+    const { name, chip, own } = BOARDS[board];
+    $('flasher').hidden = Boolean(own);
+    const link = $('flasher').querySelector('a');
+    link.href = link.href.replace(/MCX[A-Z]\d+/, chip);
+    link.nextElementSibling.textContent = say('settings.flasherOpenNote', { board: name });
     await this.#showMade();
   }
 
   /** What has come of the build: the sizes, the files, and all that the tools say. While it goes on, the last ones stay there, faded */
   async #showMade() {
-    const { core } = this.#page.program();
-    if (!versions.includes(core)) { this.#showResult({ says: say('settings.noParts') }); return; }
+    const { board, core } = this.#page.program();
+    if (!versionsOf(board).includes(core)) { this.#showResult({ says: say('settings.noParts') }); return; }
     $('made-text').textContent = say('settings.building');
     for (const link of $('downloads').children) link.removeAttribute('href');
     $('usage').classList.add('old');

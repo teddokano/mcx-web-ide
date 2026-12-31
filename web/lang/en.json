@@ -4,7 +4,7 @@
   "between": " ",
 
   "page": {
-    "title": "Make a program for the FRDM-MCXA153 — mcx-web-ide",
+    "title": "Make a program for the {board} — mcx-web-ide",
     "notice": "mcx-web-ide (a trial version) is an independent project, and not an official one of NXP or Arduino. Arduino is a trademark of Arduino S.r.l.",
     "rail": "Sketch and libraries",
     "files": "Files",
@@ -40,14 +40,15 @@
     "show": "Show the bar",
     "connected": "connected",
     "unconnected": "Not connected",
-    "chooseBoard": ["Choose the board again", "Select Board"],
+    "chooseBoard": ["Choose the board", "Select Board"],
+    "newBoard": ["Connect a board for the first time…", "Add Board…"],
     "addFile": ["Add a file", "New File"],
     "removeFile": ["Remove", "Delete"],
     "settings": "Open the settings",
     "cursor": "Ln {line}, Col {column}",
-    "madeWith": "Core {core} · -{opt} · {eeprom}",
-    "eepromOn": "EEPROM",
-    "eepromOff": "no EEPROM"
+    "madeWith": "{board} · Core {core} · -{opt}{eeprom}",
+    "eepromOn": " · EEPROM",
+    "eepromOff": " · no EEPROM"
   },
 
   "menu": {
@@ -62,7 +63,7 @@
     "libraries": ["Add a library", "Manage Libraries"],
     "librariesFor": ["sensors, displays…", ""],
     "andMore": "{name} + {n}",
-    "settings": ["More settings", "Board and Build"],
+    "settings": ["More settings", "Build Settings"],
     "view": "Appearance",
     "window": ["Use it in its own window", "Open in Own Window"],
     "windowKeys": "{a} and {b} work too",
@@ -192,7 +193,9 @@
     "notBuilt": ["It cannot be run like this", "Build failed"],
     "notBuiltDetail": ["See the details.", "See the output."],
     "goThere": ["Show me", "Go to Line"],
-    "wrongBoard": ["This board cannot be used", "Unsupported board"],
+    "wrongBoard": ["This board cannot be used", "Not the board of this sketch"],
+    "otherHere": ["The board that is connected is the {board}", "Connected board: {board}"],
+    "otherHereDetail": ["Running this changes the program to one for the {board}, and replaces the one that is on the board.", "Uploading changes the sketch to one for the {board}."],
     "findLibrary": ["Look for a library", "Search Libraries"],
     "addLibrary": ["Add a library", "Add Library"]
   },
@@ -257,7 +260,8 @@
     "plugNote": "on the right, marked “MCU-Link”",
     "more": { "one": "1 more place", "other": "{n} more places" },
     "toCode": "To its place in the code",
-    "label": { "green": "Green LED", "red": "Red LED", "blue": "Blue LED", "leds": "LED", "button": "Button", "sensor": "Temperature sensor", "pin": "Pin {name}" },
+    "label": { "green": "Green LED", "red": "Red LED", "blue": "Blue LED", "leds": "LED", "button": "Button", "thermometer": "Temperature sensor", "accelerometer": "Acceleration sensor", "pin": "Pin {name}" },
+    "place": { "lowerLeft": "lower left", "lowerRight": "lower right", "middleLeft": "left edge", "middleRight": "right edge" },
     "part": { "green": "the green LED", "red": "the red LED", "blue": "the blue LED", "button": "button {name}", "pin": "pin {name}" }
   },
 
@@ -272,8 +276,7 @@
     "stamp": ["Time", "Timestamp"],
     "follow": "Autoscroll",
     "heard": ["From the board", "Received text"],
-    "start": ["Get the text", "Start Receiving"],
-    "stop": ["Stop getting text", "Stop Receiving"],
+    "choose": ["Choose the port", "Select Port"],
     "pause": ["Stop", "Pause"],
     "resume": ["Go on", "Resume"],
     "input": ["Text for the board", "Message"],
@@ -283,9 +286,10 @@
     "asInCode": ["As in the program ({speed})", "As in the sketch ({speed})"],
     "waiting": ["Waiting for text…", "Waiting for data"],
     "notHere": ["This browser cannot get text from the board.", "This browser has no access to serial ports."],
-    "resting": ["You have stopped getting text.", "Receiving stopped"],
     "lost": ["The cable seems to be out. Plug it in, and the text goes on.", "The board has been disconnected. Receiving goes on when it is back."],
-    "choosePort": ["The board is sending text. For the first time only, choose “MCU-LINK…” once more. After that it comes by itself.", "For the first time only, select “MCU-LINK…” as the serial port. After that, receiving starts by itself."],
+    "choosePort": ["The browser has not been told yet that this page may get text from the board. Choose “MCU-LINK…”, once for each board. After that the text comes by itself.", "The serial port of this board has not been allowed yet. Select “MCU-LINK…”, once for each board. After that, receiving starts by itself."],
+    "notItsPort": ["That was the one of another board. Please choose another “MCU-LINK…”.", "That is the port of another board. Select another “MCU-LINK…”."],
+    "busy": ["Another app seems to be getting the text from the board. Close it and come back here, and the text comes.", "Another app seems to be using the port. Close it and come back here to start receiving."],
     "nothing": ["What the program sends with Serial.print comes up here.", "The output of Serial.print is shown here."],
     "garbled": ["This is not readable. The board may be sending at another speed.", "Unreadable output. The baud rate may be wrong."],
     "byHand": ["You have chosen the speed yourself.", "The baud rate has been set by hand."],
@@ -337,6 +341,7 @@
       "BlinkSerial": "Blink an LED, and send the count to the computer",
       "ButtonLed": "Light an LED while a button is pressed",
       "TemperatureGraph": "See the board's temperature sensor as a graph",
+      "TiltGraph": "See what the board's acceleration sensor measures, as a graph",
       "ColorBySerial": "Send a letter from the computer to change the LED's colour"
     }
   },
@@ -348,7 +353,7 @@
     "BlinkSerial": {
       "title": "Blink an LED",
       "about": "Start here. On, off, and again",
-      "look": "The green LED at the lower left of the board is blinking.",
+      "look": "The green LED at the {led} of the board is blinking.",
       "faster": "Change both 500s in the code to 100, and run it again",
       "fasterLook": "Does it blink at another speed now?",
       "red": "Change all three LED_BUILTINs to LEDR, and run it. Which colour is it?",
@@ -357,9 +362,9 @@
     "ButtonLed": {
       "title": "Light it with a button",
       "about": "The LED is on while you press",
-      "look": "The green LED is on while you press the button at the lower left of the board (SW2).",
-      "other": "Change both SW2s to SW3, and run it. The button is now the one at the lower right",
-      "otherLook": "It is on while you press the button at the lower right of the board (SW3)."
+      "look": "The green LED is on while you press the button at the {SW2} of the board (SW2).",
+      "other": "Change both SW2s to SW3, and run it. The button is now the one at the {SW3}",
+      "otherLook": "It is on while you press the button at the {SW3} of the board (SW3)."
     },
     "TemperatureGraph": {
       "title": "See the temperature as a graph",
@@ -367,6 +372,13 @@
       "look": "Put a finger on the sensor, where the picture shows it, and the line moves.",
       "often": "Change the 200 of delay to 50, and run it. What is different?",
       "oftenLook": "It measures more often now, so the line moves along faster."
+    },
+    "TiltGraph": {
+      "title": "See the tilt as a graph",
+      "about": "Measured on the board, drawn on the computer",
+      "look": "Leave the cable in and tilt the board, and the lines move.",
+      "often": "Change the 100 of delay to 20, and run it. What is different?",
+      "oftenLook": "It measures more often now, so the lines move along faster."
     },
     "ColorBySerial": {
       "title": "Change the LED's colour with a letter",
@@ -450,6 +462,7 @@
   "link": {
     "large": "too large",
     "notOne": "not a sketch",
+    "board": "it is for a board that is not known here",
     "core": "the core's version cannot be read",
     "options": "the settings cannot be read",
     "libraries": "the libraries cannot be read",
@@ -530,9 +543,6 @@
     "downloadNote": ["To put it on the board with another tool.", ""],
     "downloadOne": "Download {file}",
     "speedNote": ["Choose another one when the text is not readable.", ""],
-    "listening": ["Getting text", "Receiving"],
-    "listeningNote": ["Stop it when another app is to get the text.", "Stop it when another app needs the port."],
-    "board": { "term": "Board" },
     "core": { "label": "The software below it", "term": ["version of mcx-arduino-core", "Core (mcx-arduino-core)"], "note": "Change it when something works only with an older version." },
     "opt": { "label": "How it is built", "term": "Optimization", "note": "Take the smaller one when it is too large for the board.", "o2": "Faster (-O2)", "os": "Smaller (-Os)" },
     "eeprom": { "label": "Memory that lasts without power", "term": "EEPROM", "note": "“None” leaves 16 KB more for the program.", "on": "1 KB", "off": "None (+16 KB flash)" },
@@ -556,7 +566,7 @@
     "flasherAbout": "This is a page of others, for many chips. It can also erase the whole chip, only verify, or write an <code>.elf</code> made elsewhere.",
     "flasherSave": "Save the <code>.elf</code> with “Download” above.",
     "flasherOpen": "Open the Flasher",
-    "flasherOpenNote": " (it comes up set for the FRDM-MCXA153)",
+    "flasherOpenNote": " (it comes up set for the {board})",
     "flasherDo": "Press Connect, Authorize device… and Attach, choose the <code>.elf</code>, and press Flash. Before that, check that format is <code>elf</code>.",
     "flasherEnd": "Press RESET on the board to start it. Close that tab when you are done: while it is open, this page cannot write to the board."
   },

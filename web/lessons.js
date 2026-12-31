@@ -1,22 +1,31 @@
-// The examples for a first try, in their order: what to look at on the board, and what to change next.
+// The examples for a first try; boards.js has which of them a board has, in their order: what to look at on the board, and what to change next.
 // They need nothing but the board. Each sketch is in examples/<language>/<name>/, and what is said of it in
 // lang/<language>.json: lessons.<name>.title, .about and .look, which is what there is to see
+import { BOARDS, USUAL_BOARD } from './boards.js';
 import { LANGUAGES, language, say, sayIn } from './lang.js';
 
 /** tries: by name, what tells whether the change has been made; code is without comments and strings, text is all of it */
 export const LESSONS = {
-  BlinkSerial: { tries: { faster: (code) => !/delay\(500\)/.test(code), red: (code) => !/LED_BUILTIN/.test(code) }, next: 'ButtonLed' },
-  ButtonLed: { tries: { other: (code) => !/\bSW2\b/.test(code) }, next: 'TemperatureGraph' },
-  TemperatureGraph: { tries: { often: (code) => !/delay\(200\)/.test(code) }, next: 'ColorBySerial' },
-  ColorBySerial: { tries: { yellow: (code, text) => /'y'/.test(text) }, next: null },
+  BlinkSerial: { tries: { faster: (code) => !/delay\(500\)/.test(code), red: (code) => !/LED_BUILTIN/.test(code) } },
+  ButtonLed: { tries: { other: (code) => !/\bSW2\b/.test(code) } },
+  TemperatureGraph: { tries: { often: (code) => !/delay\(200\)/.test(code) } },
+  TiltGraph: { tries: { often: (code) => !/delay\(100\)/.test(code) } },
+  ColorBySerial: { tries: { yellow: (code, text) => /'y'/.test(text) } },
 };
 
-async function lessonIn(language, name) {
+/** The bus that the temperature sensor is on, in the code of a lesson */
+const onBus = (text, board) => { const bus = BOARDS[board].thermometer; return bus ? text.replace(/\bWire1?\b(?!\.h)/g, bus) : text; };
+
+async function lessonIn(language, name, board) {
   const response = await fetch(`./examples/${language}/${name}/${name}.ino`);
   if (!response.ok) throw new Error(say('lessons.notLoaded', { status: response.status }));
-  return response.text();
+  const text = await response.text();
+  return name === 'TemperatureGraph' ? onBus(text, board) : text;
 }
-export const lessonFiles = async (name) => ({ [`${name}.ino`]: await lessonIn(language(), name) });
+export const lessonFiles = async (name, board = USUAL_BOARD) => ({ [`${name}.ino`]: await lessonIn(language(), name, board) });
+
+/** The files of a program that began as a lesson, for another board */
+export const filesFor = ({ from, files }, board) => (from === 'TemperatureGraph' ? Object.fromEntries(Object.entries(files).map(([f, text]) => [f, onBus(text, board)])) : files);
 
 /** What a new program begins with */
 export const empty = () => `void setup() {
@@ -61,7 +70,7 @@ export async function inThisLanguage(program) {
   let { title } = program;
   try {
     for (const other of Object.keys(LANGUAGES).filter((l) => l !== language())) {
-      const swaps = lesson ? differences(await lessonIn(other, lesson), await lessonIn(language(), lesson)) : [];
+      const swaps = lesson ? differences(await lessonIn(other, lesson, program.board ?? USUAL_BOARD), await lessonIn(language(), lesson, program.board ?? USUAL_BOARD)) : [];
       for (const key of ['lessons.emptySetup', 'lessons.emptyLoop']) swaps.push([`// ${plain(await sayIn(other, key))}$`, `// ${await sayIn(language(), key)}`]);
       for (const [old, now] of swaps) text = text.replace(new RegExp(old, 'gm'), () => now);
       const called = lesson ? `lessons.${lesson}.title` : 'shelf.newTitle';

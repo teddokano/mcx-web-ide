@@ -11,6 +11,7 @@ const NOW = 'mcx-web-ide.current';
  * @property {string} title for people
  * @property {string} name for files: <name>.ino
  * @property {Record<string, string>} files
+ * @property {string} [board] as in boards.js; those from before there were others have none
  * @property {string | null} from the example that it was, or null
  * @property {boolean} kept false: an example that nobody has changed, which is not in the list
  * @property {number} updated
