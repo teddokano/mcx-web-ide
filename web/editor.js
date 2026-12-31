@@ -1,6 +1,8 @@
 // A small code editor: an ordinary textarea, with its text drawn in colour underneath. The
 // textarea keeps undo, input methods and screen readers working as the browser has them.
 
+import { compare } from './answer.js';
+
 const KEYWORDS = new Set(`alignas alignof asm auto break case catch class const constexpr const_cast continue
   decltype default delete do dynamic_cast else enum explicit extern false final for friend goto if inline
   mutable namespace new noexcept nullptr operator override private protected public register reinterpret_cast
@@ -92,6 +94,63 @@ export class Editor {
   }
 
   /**
+   * Has another text there: only what differs is replaced, and the browser's undo takes all back at once
+   * @returns {number} where the first difference is
+   */
+  rewrite(text) {
+    const old = this.value;
+    if (text === old) return 0;
+    const most = Math.min(old.length, text.length);
+    let same = 0;
+    while (same < most && old[same] === text[same]) same++;
+    let after = 0;
+    while (after < most - same && old.at(-1 - after) === text.at(-1 - after)) after++;
+    this.replace(same, old.length - after, text.slice(same, text.length - after));
+    return same;
+  }
+
+  /**
+   * Has another text there, without disturbing somebody who is at it: the cursor and what is in sight stay where they
+   * are in the text. The browser's undo takes it back, unless a dialog is open, over which nothing here can be typed
+   * @returns {number} where the first difference is
+   */
+  absorb(text) {
+    const old = this.value;
+    if (text === old) return 0;
+    // Where a place in the old text is in the new one: in the same line, or where that has been
+    const now = text.split('\n');
+    const lineTo = [];
+    let next = 0;
+    for (const { kind } of compare(old, text)) {
+      if (kind !== '+') lineTo.push(next);
+      if (kind !== '-') next++;
+    }
+    const to = (at) => {
+      const before = old.slice(0, at).split('\n');
+      const line = Math.min(lineTo[before.length - 1] ?? next, now.length - 1);
+      return now.slice(0, line).reduce((n, l) => n + l.length + 1, 0) + Math.min(before.at(-1).length, now[line].length);
+    };
+    let same = 0;
+    while (old[same] === text[same]) same++; // they differ somewhere
+    const [start, end] = this.selection;
+    const { top } = this.element.getBoundingClientRect();
+    const lines = [...this.#gutter.children];
+    const first = Math.max(0, lines.findIndex((l) => l.getBoundingClientRect().bottom > top));
+    const height = lines[first].getBoundingClientRect().top;
+    const from = old.split('\n').slice(0, first).reduce((n, l) => n + l.length + 1, 0);
+    this.#text.focus({ preventScroll: true });
+    if (document.activeElement === this.#text) this.rewrite(text);
+    if (this.value !== text) {
+      this.#text.value = text;
+      this.#text.dispatchEvent(new Event('input'));
+    }
+    this.#text.setSelectionRange(to(start), to(end));
+    const line = this.#gutter.children[text.slice(0, to(from)).split('\n').length - 1];
+    if (first) this.element.scrollTop += line.getBoundingClientRect().top - height;
+    return same;
+  }
+
+  /**
    * The same text with other spaces and ends of lines. The cursor stays at its letter, and that at its height on
    * the screen; the browser's undo takes all back at once
    * @returns {boolean} whether anything was different
@@ -102,13 +161,7 @@ export class Editor {
     const at = this.#text.selectionEnd;
     const lineOf = (s, to) => this.#gutter.children[s.slice(0, to).split('\n').length - 1].getBoundingClientRect().top;
     const top = lineOf(old, at);
-    const most = Math.min(old.length, text.length);
-    let same = 0;
-    while (same < most && old[same] === text[same]) same++;
-    let after = 0;
-    while (after < most - same && old.at(-1 - after) === text.at(-1 - after)) after++;
-    this.replace(same, old.length - after, text.slice(same, text.length - after));
-
+    this.rewrite(text);
     const before = old.slice(0, at);
     let to = 0;
     // Not the \ that joins two lines of a macro: it comes and goes too

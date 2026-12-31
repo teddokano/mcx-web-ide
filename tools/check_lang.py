@@ -85,7 +85,7 @@ for path in [web / 'index.html', *sorted(web.glob('*.js'))]:
         used |= found
     if path.suffix == '.js':
         for number, line in enumerate(code.split('\n'), 1):
-            if JAPANESE.search(line) and not re.search(r'const (LANGUAGES|HALF) =', line):
+            if JAPANESE.search(line) and not re.search(r'const (LANGUAGES|HALF|HEADING|LEFT_OUT) =', line):
                 wrong.append(f'{path.name}: a text in the code: {line.strip()[:100]}')
 for key in keys - used:
     # lessons.<name>.<try>: main.js has the keys as they come from lessons.js

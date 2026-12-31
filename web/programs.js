@@ -15,6 +15,9 @@ const NOW = 'mcx-web-ide.current';
  * @property {string | null} from the example that it was, or null
  * @property {boolean} kept false: an example that nobody has changed, which is not in the list
  * @property {number} updated
+ * @property {FileSystemDirectoryHandle} [folder] where it has been opened from or saved to; not kept here
+ * @property {{ files: Record<string, string>, project: string | null, mine: string | null, copies: string[] }} [disk] what
+ *   the folder had then: see agent.js; not kept here either
  */
 
 function read() {
@@ -36,7 +39,7 @@ export function current() {
 
 /** @throws when there is no room */
 export function keep(program) {
-  const { folder, ...rest } = program;
+  const { folder, disk, ...rest } = program;
   write((all) => {
     for (const [id, p] of Object.entries(all)) if (!p.kept && id !== program.id) delete all[id];
     all[program.id] = rest;
@@ -48,7 +51,7 @@ export function keep(program) {
 export const remove = (id) => write((all) => { delete all[id]; });
 
 /** Back again, after remove() */
-export const restore = ({ folder, ...rest }) => write((all) => { all[rest.id] = rest; });
+export const restore = ({ folder, disk, ...rest }) => write((all) => { all[rest.id] = rest; });
 
 /** @returns {Program[]} the latest first */
 export const list = () => Object.values(read()).filter((p) => p.kept).sort((a, b) => b.updated - a.updated);

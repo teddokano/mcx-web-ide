@@ -26,6 +26,7 @@
     <button id="bar-save" data-icon="save" class="bar" hidden data-say="bar.save"></button>
     <button id="bar-search" data-icon="search" class="bar" hidden data-say="bar.search"></button>
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden data-say="bar.tidy"></button>
+    <button id="bar-ai" data-icon="ai" class="bar" hidden data-say="bar.ai"></button>
     <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
     <div id="boards" class="menu" role="menu" data-say-aria-label="page.board" popover></div>
     <div id="menu" class="menu" popover>
@@ -39,6 +40,7 @@
       <button id="publish" data-for="known"><span data-say="menu.publish"></span></button>
       <button id="search"><span data-say="menu.find"></span><kbd data-keys="find"></kbd></button>
       <button id="menu-tidy"><span data-say="menu.tidy"></span><kbd data-keys="tidy"></kbd></button>
+      <button id="menu-ai"><span data-say="bar.ai"></span></button>
       <button id="add-file"><span data-say="bar.addFile"></span><kbd data-keys="addFile"></kbd></button>
       <hr>
       <button id="add-library"><span data-say="menu.libraries"></span><small></small><kbd data-keys="libraries"></kbd></button>
@@ -53,6 +55,7 @@
     </div>
   </header>
   <div id="tabs" role="tablist" data-say-aria-label="page.files" hidden></div>
+  <div id="agent" hidden><button id="agent-state" data-say="agent.state"></button><span id="agent-text" role="status"></span><button id="agent-does" hidden></button></div>
   <form id="find" data-say-aria-label="find.title" hidden>
     <input name="query" data-say-placeholder="find.query" data-say-aria-label="find.queryLabel" autocomplete="off" spellcheck="false">
     <button type="button" name="previous" data-say-aria-label="find.previous">↑</button>
@@ -158,6 +161,44 @@
   </div>
   <button id="publish-in" class="primary" data-say="publish.signIn"></button>
   <p id="publish-status" role="status"></p>
+</dialog>
+<dialog id="ai" aria-labelledby="ai-title">
+  <header><h2 id="ai-title" data-say="bar.ai"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <section>
+    <h3 data-say="ai.ask"></h3>
+    <p class="quiet" data-say="ai.about"></p>
+    <textarea id="ai-question" rows="2" data-say-aria-label="ai.question" data-say-placeholder="ai.questionHint" aria-describedby="ai-usual"></textarea>
+    <p id="ai-usual" class="quiet"></p>
+    <label><input id="ai-heard" type="checkbox" checked> <span data-say="ai.heardToo"></span></label>
+    <p id="ai-secret" class="wrong"></p>
+    <div class="does"><button id="ai-copy" class="primary" data-say="ai.copy"></button><p id="ai-copied" role="status"></p></div>
+    <details id="ai-text"><summary></summary><pre tabindex="0"></pre></details>
+  </section>
+  <section>
+    <h3 data-say="ai.take"></h3>
+    <p class="quiet" data-say="ai.takeAbout"></p>
+    <textarea id="ai-answer" rows="3" spellcheck="false" data-say-aria-label="ai.answer" data-say-placeholder="ai.answer"></textarea>
+    <p id="ai-found" role="status"></p>
+    <div id="ai-ask-whole" class="does" hidden><button id="ai-whole" data-say="ai.copyWhole"></button><p id="ai-whole-copied" role="status"></p></div>
+    <ul id="ai-changes"></ul>
+    <button id="ai-apply" class="primary" data-say="ai.apply" hidden></button>
+  </section>
+  <div id="ai-last" class="lead" hidden><span class="quiet"></span> <button id="ai-undo" data-say="ai.undo"></button></div>
+  <details id="agent-about">
+    <summary data-say="agent.title"></summary>
+    <p class="quiet" data-say="agent.about"></p>
+    <p class="quiet" data-say="agent.save"></p>
+    <div id="agent-on" hidden>
+      <p id="agent-first"></p>
+      <div class="does"><button id="agent-copy" class="primary" data-say="agent.copy"></button><button id="agent-cut" data-say="agent.cut"></button><p id="agent-copied" role="status"></p></div>
+    </div>
+    <div class="does"><button id="agent-connect" class="primary"></button><p id="agent-wrong" class="wrong" role="alert"></p></div>
+  </details>
+</dialog>
+<dialog id="both" aria-labelledby="both-title">
+  <header><h2 id="both-title" data-say="agent.bothTitle"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="agent.bothAbout"></p>
+  <ul id="both-files"></ul>
 </dialog>
 <dialog id="settings" aria-labelledby="settings-title">
   <header><h2 id="settings-title" data-say="menu.settings"></h2><button class="close" data-say-aria-label="page.close">×</button></header>

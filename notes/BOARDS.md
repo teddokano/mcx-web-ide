@@ -52,7 +52,7 @@ A153、A156、N236、N947で使える。経験者向けの画面では選び（�
 
 `web/trial.html`（開発用サーバーの`/trial.html`）が、選んだボードに点滅のスケッチを書き込み、受信する。公開用の一式には入れない（`tools/make_site.py`）。
 
-- ボードごとの違いは`web/boards.js`。いつものページも、ここを見る
+- ボードごとの違いは`web/boards.js`。`facts`は、AIに渡す端子などの説明（[AI.md](AI.md)）。いつものページも、ここを見る
 - コアは`tools/make_sdk.py --board frdm_mcxa156`など、チップの定義は`tools/make_flash_algo.py`で作る。どちらもA153の分は、直す前と同じものができる
 - N947とN236の定義は、`tools/make_chip.py`が`probe-rs` 0.32.0のソースから取り出す（`web/mcxn947.yaml`、`web/mcxn236.yaml`）。別名の番地（`is_alias`）、セキュア側、外付けのフラッシュは除く。
   書き込みは512バイトずつ、4MHz。失敗したら3回まで、つなぎ直して最初からやり直す（スケッチが動いているN947で、止めるのに失敗することがあるため。4MHzでは起きなかったと、コアの`upload_probe-rs.sh`にある）

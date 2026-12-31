@@ -387,6 +387,7 @@ summary { cursor: pointer; }
 [data-icon=save] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 4.5h12l3 3v12h-15zM8 4.5v5h7v-5M8 19.5v-6h8v6'/%3E%3C/svg%3E"); }
 [data-icon=search] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5'/%3E%3C/svg%3E"); }
 [data-icon=tidy] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16M11 10h9M11 14h9M4 19h16M4 9.5l3 2.5-3 2.5'/%3E%3C/svg%3E"); }
+[data-icon=ai] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5H4v12h3.500v3.500L11.500 17H20v-4.500M17 2.500c.5 3 1.500 4 4.500 4.500-3 .5-4 1.500-4.500 4.500-.5-3-1.500-4-4.500-4.500 3-.5 4-1.500 4.500-4.500z'/%3E%3C/svg%3E"); }
 [data-icon=monitor] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5h17v14h-17zM7 9.5l3 2.5-3 2.5M12.5 15H17'/%3E%3C/svg%3E"); }
 [data-icon=verbose] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h7M15 18h.01M19.5 18h.01'/%3E%3C/svg%3E"); }
 [data-icon=menu] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 7h15M4.5 12h15M4.5 17h15'/%3E%3C/svg%3E"); }
@@ -439,6 +440,45 @@ summary { cursor: pointer; }
 #publish-done { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .8rem; }
 #publish-link { flex: 1 1 16rem; min-width: 0; }
 #publish-status { margin-top: .6rem; min-height: 1.6em; }
+
+/* The dialog for an AI. It is held at the top: what comes into it does not move what is above */
+#ai { margin-top: 5vh; max-height: 90vh; }
+#ai section + section, #ai-last, #agent-about { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .2rem; }
+#ai textarea { background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; color: inherit; display: block; font: inherit; margin: .4rem 0 .2rem; max-height: 40vh; padding: .4rem .6rem; resize: vertical; width: 100%; }
+#ai-answer { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+#ai :is(.quiet, details) { font-size: .9em; }
+#ai details .quiet { font-size: inherit; }
+#agent-about { padding-top: .6rem; }
+#agent-about .does:has(> #agent-connect[hidden]) { margin: 0; }
+:is(#ai, #both) .primary { background: var(--accent); color: var(--on-accent); flex: none; font-weight: 600; padding: .5rem 1.2rem; }
+:is(#ai, #both) .primary:hover:enabled { background: var(--accent-hover); }
+#ai .primary:disabled { cursor: default; opacity: .55; }
+:is(#ai, #both) .does { align-items: center; display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .6rem 0; }
+#ai .does p { flex: 1 1 14rem; }
+#ai-whole, #ai-undo, #agent-cut, #both .does button:not(.primary) { border-color: var(--edge); }
+#ai :is(details, #ai-changes) pre, #both pre { background: var(--soft); border-radius: 8px; font-size: 12px; line-height: 1.5; margin: .3rem 0; max-height: 40vh; overflow: auto; padding: .5rem .7rem; }
+#ai-text pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+:is(#ai-changes, #both-files) { list-style: none; margin: .7rem 0 0; padding: 0; }
+:is(#ai-changes, #both-files) li { border-bottom: 1px solid var(--line); margin-bottom: .8rem; padding-bottom: .4rem; }
+#ai-changes label { align-items: baseline; display: flex; flex-wrap: wrap; gap: 0 .6rem; }
+:is(#ai-changes, #both-files) b { overflow-wrap: anywhere; }
+:is(#ai-changes, #both-files) pre span { display: block; min-width: max-content; }
+:is(#ai-changes, #both-files) .less { background: var(--bad-soft); color: var(--bad); }
+:is(#ai-changes, #both-files) .more { background: color-mix(in srgb, var(--good) 14%, var(--paper)); color: var(--good); }
+:is(#ai-changes, #both-files) .gap { color: var(--quiet); }
+#ai-apply { bottom: 0; box-shadow: 0 0 0 .6rem var(--paper); position: sticky; }
+/* The line above the editor while an AI works on the same folder. It is always one line high, whatever it says */
+#agent { align-items: center; background: var(--soft); display: flex; flex: none; font-size: .85em; gap: .6rem; height: 2.3rem; padding: 0 .9rem; }
+#agent-state { align-items: center; border-color: transparent; color: var(--accent-ink); display: flex; flex: none; font-weight: 600; gap: .4em; padding: .1rem .3rem; }
+#agent-state::before { background: var(--live); border-radius: 50%; content: ''; height: .6em; width: .6em; }
+#agent[data-kind=new] #agent-state::before { background: var(--accent); }
+#agent[data-kind=bad] #agent-state::before { background: var(--bad); }
+#agent-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agent[data-kind=bad] #agent-text { color: var(--bad); }
+#agent-does { border-color: var(--edge); flex: none; padding: .1rem .7rem; }
+#both { max-width: 50rem; }
+#both .does { margin: .5rem 0; }
+#note button { border-color: var(--edge); padding: 0 .6rem; }
 
 /* The dialog to choose the view */
 #view { max-width: 44rem; }

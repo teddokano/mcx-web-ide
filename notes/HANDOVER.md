@@ -8,7 +8,8 @@
 はじめての人のための画面（いまの`web/index.html`。12月31日に本番の画面にした）: [BEGINNER_UI.md](BEGINNER_UI.md)。
 画面の種類の切り替え（はじめての人向け、経験者向け、カスタム）と、フォントと文字の大きさ: [VIEWS.md](VIEWS.md)。
 色とテーマ: [THEMES.md](THEMES.md)。日本語と英語、言語の足し方: [LANGUAGES.md](LANGUAGES.md)。
-ほかのボードへの対応の検討（保留中。まだ入れていない）: [BOARDS.md](BOARDS.md)。
+A156、N236、N947への対応と、ボードの足し方: [BOARDS.md](BOARDS.md)。
+AIとの連携（チャットのAI、パソコンのAI）: [AI.md](AI.md)。
 リリース番号と、前のバージョンの残し方: [RELEASES.md](RELEASES.md)。GitHubからのライブラリの追加とスケッチを開く機能、Gistに公開する試作（このMacだけ）: [GITHUB.md](GITHUB.md)。
 
 ## ユーザーが決めたこと

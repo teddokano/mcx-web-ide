@@ -1,6 +1,8 @@
 // The page: the code, the board, and one button for those who have never programmed a board. The rest is
 // done without being asked (saving, checking, connecting), or shown when it is needed. view.js has it
 // look another way for those who know more; lang.js has all that it says
+import { AgentLink, copiesOf } from './agent.js';
+import { AiDialog } from './ai.js';
 import { BOARDS, USUAL_BOARD } from './boards.js';
 import { BoardView, bare, givenNames, placesOn, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
@@ -41,8 +43,10 @@ let shown = null; // the file
 // ---- what the page says beside the title: that all is kept, or what has just been done
 
 let noteTimer = null;
-function note(text, seconds = 8) {
+/** @param {[string, () => void]} [way] a button: what it is called, and what it does */
+function note(text, seconds = 8, way = null) {
   $('note').textContent = text;
+  if (way) $('note').append(' ', button(...way));
   $('note').classList.add('news');
   clearTimeout(noteTimer);
   noteTimer = setTimeout(showKept, seconds * 1000);
@@ -109,6 +113,7 @@ function openProgram(next) {
   showAll();
   for (const dialog of document.querySelectorAll('dialog[open]:not(#view)')) dialog.close(); // from there it is only in another language
   if (started) checkSoon(0);
+  agent.opened();
 }
 
 function editFiles(first) {
@@ -135,6 +140,45 @@ function addEditor(file) {
   $('editor').append(editors[file].element);
 }
 
+function dropFile(file) {
+  delete program.files[file];
+  editors[file].element.remove();
+  delete editors[file];
+}
+
+/**
+ * Has those files be as they are given, null being none; the others stay
+ * @param {Record<string, string | null>} texts
+ * @param {{ quietly?: boolean }} [how] quietly: nobody has asked for it just now, so whoever is at something else goes on with that
+ */
+function putFiles(texts, { quietly = false } = {}) {
+  const names = Object.keys(texts);
+  for (const file of names.filter((f) => texts[f] === null)) dropFile(file);
+  for (const file of names.filter((f) => texts[f] !== null && !(f in program.files))) { program.files[file] = texts[file]; addEditor(file); }
+  const there = names.filter((f) => texts[f] !== null);
+  if (quietly) {
+    const at = document.activeElement;
+    const seen = shown in program.files ? shown : mainFile();
+    const places = there.map((file) => { editors[file].element.hidden = false; return editors[file].absorb(texts[file]); });
+    if (at === document.body || !at) document.activeElement?.blur();
+    else at.focus({ preventScroll: true });
+    // When nobody is here, and has left nothing half done, they are to see it when they come
+    const next = document.hasFocus() || !there.length || agent.unsaved.includes(seen) ? seen : there[0];
+    showFile(next);
+    if (next === there[0] && !document.hasFocus()) editors[next].reveal(places[0], places[0]);
+    edited();
+    return;
+  }
+  showFile(shown in program.files ? shown : mainFile());
+  for (const file of [...there].reverse()) { // the first is the one to be seen
+    showFile(file); // or its editor could not have the cursor, which it needs to do it
+    const at = editors[file].rewrite(texts[file]);
+    editors[file].select(at, at);
+    editors[file].reveal(at, at);
+  }
+  edited();
+}
+
 function showFile(file) {
   editors[shown]?.showMatches([]);
   shown = file;
@@ -148,9 +192,7 @@ function showFile(file) {
     tab.setAttribute('aria-selected', f === file);
     return tab;
   }), ...(file === mainFile() ? [] : [button(say('bar.removeFile'), () => {
-    delete program.files[file];
-    editors[file].element.remove();
-    delete editors[file];
+    dropFile(file);
     showFile(mainFile());
     edited();
     note(say('note.fileRemoved', { file }));
@@ -294,6 +336,7 @@ function showMeaning() {
 const builder = new Worker(new URL('./builder.js', import.meta.url), { type: 'module' });
 const waiting = []; // for the answers, in the order of the questions
 let built = null; // the last result, with its key
+let outcome = null; // the same, also when it did not come to a build
 let building = null;
 let fetched = null; // how much of the tools: [done, total]
 let onStep = null;
@@ -325,19 +368,27 @@ function build() {
         await ask('fetch', libraries);
       }
     } catch (error) {
-      return { step: 'prepare', code: -1, log: '', says: error.message, files: {}, key };
+      return { step: 'prepare', code: -1, log: '', says: error.message, files: {}, key, at: Date.now() };
     }
     const r = await new Promise((resolve) => {
       waiting.push({ resolve, key });
       builder.postMessage({ board, core, options: usable, name, files, libraries: libraries.map((l) => l.key), tongue: tongue() });
     });
     // One that failed for the lack of the tools may go well the next time
-    if (r.step !== 'crash') built = { ...r, key };
-    return { ...r, key };
+    const all = { ...r, key, at: Date.now() };
+    if (r.step !== 'crash') built = all;
+    return all;
   })();
   building = { key, result };
-  result.then(() => { if (building?.key === key) building = null; });
+  result.then((r) => { if (building?.key === key) building = null; outcome = r; agent.tell(); });
   return result;
+}
+
+/** Of the program as it is now, for an AI; null while it is not known */
+function outcomeNow() {
+  if (!hasCore()) return { code: -1, log: together(say('guide.otherCore', { core: program.core }), say('guide.otherCoreDetail', { newest: newestOf(program.board) })) };
+  const now = [built, outcome].find((r) => r?.key === keyOf(program));
+  return now ? { code: now.code, at: now.at, usage: now.usage, log: [['crash', 'prepare'].includes(now.step) ? now.says ?? say('guide.noTools') : '', messagesIn(now)].filter(Boolean).join('\n') } : null;
 }
 
 const MESSAGE = /^([^:\n]+):(\d+):(\d+): (?:fatal )?error: (.*)$/gm;
@@ -402,7 +453,7 @@ let checkedAt = 0;
 
 function checkSoon(wait = 900) {
   clearTimeout(checkTimer);
-  if (running || !view.check) return;
+  if (running || !(view.check || agent.on)) return;
   checkTimer = setTimeout(check, wait);
 }
 
@@ -411,7 +462,7 @@ async function check() {
   started = true;
   const key = keyOf(program);
   const result = await build();
-  if (key !== keyOf(program) || running || !view.check) return;
+  if (key !== keyOf(program) || running || !view.check) return; // without that it was only for an AI
   mistake = ['crash', 'prepare'].includes(result.step) ? null : mistakeIn(result);
   checkedAt = Date.now();
   if (mistake?.file && cursorLine() === mistake.line && shown === mistake.file && document.activeElement?.closest('#editor')) {
@@ -550,13 +601,16 @@ const sizesOf = ({ usage }) => (usage ? list(Object.entries({ flash: say('output
 const sizesHere = (of) => (knows() && !view.output ? sizesOf(of) : '');
 const seconds = (ms, digits = 1) => say('output.seconds', { n: (ms / 1000).toFixed(digits) });
 
+/** What the tools say but for the table of sizes */
+const messagesIn = ({ log = '' }) => log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim();
+
 /** For the output: what the tools say but for the table of sizes, the libraries, and the sizes in short. Or all that was done */
 function reportOf({ result, more }) {
   const { step, log = '', said, libraries: used = [], hidden = [], says, times = {} } = result ?? {};
   const parts = view.verbose ? Object.entries({ compile: 'sketch', library: 'library', link: 'link' }).filter(([k]) => times[k]).map(([k, name]) => say('output.partSeconds', { part: say(`output.${name}`), n: (times[k] / 1000).toFixed(2) })) : [];
   return [
     ...hidden.map((name) => say('output.hidden', { name })),
-    view.verbose && said ? `${said.trim()}\n` : log.replace(/^.*\.elf\s*:\n(?:section\s|\s*\n)[\s\S]*/m, '').trim(),
+    view.verbose && said ? `${said.trim()}\n` : messagesIn({ log }),
     step === 'prepare' ? says : '', // else it is in the log
     used.length ? say('output.libraries', { names: list(used) }) : '',
     result?.code === 0 ? `${sizesOf(result)}${times.total ? `\n${say(parts.length ? 'output.builtParts' : 'output.built', { time: seconds(times.total), parts: list(parts) })}` : ''}` : '',
@@ -640,6 +694,8 @@ function showAll() {
   showGuide();
   showTalk();
   if (!mistake) showMistake();
+  agent.show();
+  agent.tell();
 }
 
 const hasCore = () => versionsOf(program.board).includes(program.core);
@@ -742,6 +798,7 @@ function showStep(data) {
 function setRunning(on) {
   running = on;
   if (!on && untranslated) translate();
+  if (!on && agent.on) checkSoon(0); // something may have come in the meantime
   for (const id of ['run', 'bar-verify', 'menu-verify']) $(id).disabled = on;
 }
 
@@ -817,7 +874,7 @@ async function run({ again = false } = {}) {
     });
     const parts = Object.entries({ connect: took.connect, erase: took.erase, write: took.program, check: took.verify });
     report.more = say('output.written', { time: seconds(performance.now() - since), parts: list(parts.map(([what, s]) => say('output.partTime', { part: say(`guide.${what}`), n: s.toFixed(1) }))) });
-    onBoard = { id, board, serial, key, usage: result.usage };
+    onBoard = { id, board, serial, key, usage: result.usage, at: Date.now() };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
     takeAdvice();
@@ -865,6 +922,7 @@ function told(result, again) {
       ...(wrong.header ? [[findLibrary(), () => libraries.open(wrong.header)]] : []),
       ...(wrong.setting ? [[wrong.setting[2], () => { setOption(...wrong.setting); again(); }]] : []),
       ...(wrong.file ? [[say('guide.goThere'), () => lookAt(wrong)]] : []),
+      [say('bar.ai'), () => ai.open()],
     ],
     log: wrong.known ? null : result.log,
   };
@@ -995,6 +1053,7 @@ const monitor = new SerialMonitor({
     for (const line of lines) if (line.trim()) numbers = parseLine(line) ? numbers + 1 : 0;
     showTalk();
     toEnd();
+    agent.hears();
   },
   onClose() { listening = null; showSpeeds(); showTalk(); },
 });
@@ -1400,7 +1459,8 @@ $('open-folder').onclick = async () => {
   $('open-wrong').textContent = '';
   try {
     const opened = await openSketch();
-    openProgram({ ...await programOf(opened), folder: opened.folder });
+    const next = await programOf(opened);
+    openProgram({ ...next, folder: opened.folder, disk: { files: opened.files, project: opened.project, mine: projectNow({ ...next, core: next.core ?? newestOf(next.board) }), copies: copiesOf(next) } });
     if (opened.left.length) note(notRead(opened.left), 30);
   } catch (error) {
     if (!cancelled(error)) $('open-wrong').textContent = error.message;
@@ -1465,18 +1525,42 @@ function projectOf({ project, board, core, options, libraries }) {
   return withLibraries(withOptions(withBoard(project, board, Object.keys(BOARDS)), board, Object.keys(MENUS), options), board, libraries);
 }
 
-$('save').onclick = $('bar-save').onclick = async () => {
+/** The same, or as it was if nothing can be written into it */
+function projectNow(of) {
+  try { return projectOf(of); } catch { return of.project; }
+}
+
+/** What an AI has written into the sketch.yaml of the folder */
+async function takeProject({ project, projectFile }) {
+  const { id, folder, board: before } = program;
+  const board = boardOf(project, Object.keys(BOARDS)) ?? before;
+  const libraries = await readLibraries({ project, folder, board });
+  if (program.id !== id) return;
+  const core = coreOf(project, board) ?? (board === before ? program.core : newestOf(board));
+  Object.assign(program, { project, projectFile, board, core, options: optionsFor(board, optionsOf(project, board)), libraries });
+  if (board !== before) otherBoard();
+  edited();
+}
+
+/** @param {(text: string) => void} [tell] says what has gone wrong @returns {Promise<boolean>} whether it is saved */
+async function save(tell = (text) => note(text, 20)) {
   $('menu').hidePopover();
+  if ((agent.on || agent.lost) && !await agent.ready()) {
+    if (agent.lost) tell(say('note.notSaved', { error: agent.why }));
+    return false;
+  }
+  const linked = agent.on;
   let saving = program;
   if (!saving.folder) {
     const name = NAME.test(program.title) ? program.title : await askName({
       title: say('menu.save'), label: say('name.folder'), does: say('name.folderChoose'), hint: say('name.folderHint', { letters: say('name.letters') }), name: program.name, wrong: wrongName,
     });
-    if (!name) return;
+    if (!name) return false;
     if (name !== program.name) { saving = renamed(program, name); openProgram(saving); saving = program; }
   }
   const { libraries: added, projectFile } = saving;
   const files = { ...saving.files }; // typing may go on meanwhile
+  const own = Object.keys(files);
   let { project } = saving;
   let left = '';
   try {
@@ -1488,17 +1572,26 @@ $('save').onclick = $('bar-save').onclick = async () => {
   try {
     if (project !== null) files[projectFile] = project;
     for (const { dir, key } of added) {
+      if (linked && saving.disk.copies.includes(key)) continue;
       const copy = dir && await ask('files', key);
       for (const [f, data] of Object.entries(copy || {})) files[`${dir}/${f}`] = data;
     }
-    const folder = await saveSketch({ ...saving, files }, (name) => confirm(say('folder.replace', { name })));
-    if (!folder) return;
-    Object.assign(saving, { folder, project });
+    const written = linked ? agent.changed(files) : files;
+    const folder = await saveSketch({ ...saving, files: written }, (name) => confirm(say('folder.replace', { name })));
+    if (!folder) return false;
+    const old = folder === saving.folder ? saving.disk.files : {};
+    const texts = Object.fromEntries(own.map((f) => [f, written[f] ?? old[f]]));
+    Object.assign(saving, { folder, project, disk: { files: { ...old, ...texts }, project, mine: project, copies: copiesOf({ libraries: added }) } });
     note(together(say('note.saved', { name: folder.name }), left), left ? 30 : 8);
+    if (linked) agent.saved();
+    else agent.show();
+    return true;
   } catch (error) {
-    if (!cancelled(error)) note(say('note.notSaved', { error: error.message }), 20);
+    if (!cancelled(error)) tell(say('note.notSaved', { error: error.message }));
+    return false;
   }
-};
+}
+$('save').onclick = $('bar-save').onclick = () => save();
 
 $('share').onclick = async () => {
   $('menu').hidePopover();
@@ -1517,6 +1610,27 @@ $('share').onclick = async () => {
     note(say('note.linkFailed', { error: error.message }));
   }
 };
+
+const ai = new AiDialog({
+  program: () => program, main: mainFile, put: putFiles, note,
+  built: () => (built?.key === keyOf(program) && !['crash', 'prepare'].includes(built.step) ? { wrong: built.code !== 0, log: messagesIn(built) } : null),
+  heard: () => $('heard').textContent,
+  wrongName: (file) => wrongFile(file, Object.keys(program.files)),
+});
+
+const agent = new AgentLink({
+  program: () => program, main: mainFile, projectOf: projectNow, outcome: outcomeNow, takeProject,
+  heard: () => ({ text: $('heard').textContent, at: performance.timeOrigin + heardAt }),
+  onBoard: () => (onBoard?.id === program.id && boardHere && onBoard.serial === unit ? { same: onBoard.key === keyOf(program), at: onBoard.at } : null),
+  known: () => programs.list().map((p) => p.id),
+  async save(tell) {
+    if (!await save(tell)) return false;
+    if (!program.kept) edited(); // an example that somebody has saved is theirs
+    return true;
+  },
+  take: (texts) => ai.take(texts), undo: () => ai.undo(),
+  check: () => checkSoon(0), open: () => ai.open({ agent: true }),
+});
 
 new PublishDialog({
   program: () => program, projectOf,
@@ -1681,7 +1795,7 @@ let spoken = language();
 function inAnotherLanguage() {
   if (spoken === language()) return;
   spoken = language();
-  built = building = report = failed = mistake = null;
+  built = outcome = building = report = failed = mistake = null;
   for (const editor of Object.values(editors)) { editor.mark([]); editor.showNotes([]); }
   plotter.repaint();
   translate();

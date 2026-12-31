@@ -10,9 +10,9 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
 
 /** The buttons that can be there, in their order. The menu has all of them */
-const BUTTONS = ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'save', 'search', 'tidy', 'monitor'];
+const BUTTONS = ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'save', 'search', 'tidy', 'ai', 'monitor'];
 /** Those that can be in the bar on the left instead of at the top */
-const RAIL = ['bar-new', 'open', 'bar-examples', 'bar-libraries', 'bar-save', 'bar-search', 'bar-tidy'];
+const RAIL = ['bar-new', 'open', 'bar-examples', 'bar-libraries', 'bar-save', 'bar-search', 'bar-tidy', 'bar-ai'];
 
 const MODES = {
   beginner: {
@@ -25,7 +25,7 @@ const MODES = {
     has: {
       words: 'usual', icons: true, rail: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
       tabs: true, line: true, output: true, monitor: true, serial: true, inside: true, graph: false, keys: true,
-      bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'search', 'tidy', 'monitor'],
+      bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'search', 'tidy', 'ai', 'monitor'],
     },
   },
   custom: {},
@@ -151,7 +151,7 @@ function arrange() {
   $('rail-toggle').textContent = say(railed ? 'bar.hide' : 'bar.show');
   $('rail-toggle').setAttribute('aria-expanded', railed);
   (railed ? $('rail') : $('bar-verify').parentElement).prepend($('rail-toggle')); // the same place on the screen
-  $(rail ? 'bar-state' : bar.length ? 'bar-tidy' : 'open').after($('title'));
+  $(rail ? 'bar-state' : bar.length ? 'bar-ai' : 'open').after($('title'));
   $('line').hidden = !line;
   if (line) $('line').append($('note'));
   else $('title').after($('note'));
@@ -195,7 +195,7 @@ function arrange() {
   else $('talk').firstElementChild.after($('talk-tools'));
   const names = { 'rail-toggle': 'rail', 'bar-verify': 'verify', 'bar-new': 'new', open: 'open', 'bar-libraries': 'libraries', 'bar-save': 'save', 'bar-search': 'find', 'bar-tidy': 'tidy', 'bar-monitor': 'monitor' };
   const hints = {
-    run: knows() ? hint('run') : key('Enter'), 'bar-state': say('bar.chooseBoard'),
+    run: knows() ? hint('run') : key('Enter'), 'bar-state': say('bar.chooseBoard'), 'bar-ai': '',
     ...Object.fromEntries(Object.entries(names).map(([id, name]) => [id, hint(name, view.keys)])),
   };
   for (const [id, text] of Object.entries(hints)) {

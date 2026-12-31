@@ -5,7 +5,7 @@
 ## 作り方と試し方
 
 1. 部品をそろえる（[BROWSER_BUILD.md](BROWSER_BUILD.md)、[CORE_VERSIONS.md](CORE_VERSIONS.md)、`tools/make_probe.py`、`tools/make_format.py`。`probe-web`の版を変えたら`tools/make_flash_algo.py`も）
-2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（114ファイル、53.9MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
+2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（117ファイル、54.1MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
 3. `python3 tools/serve.py 8154 build/site` … http://localhost:8154/mcx-web-ide/ で、公開先と同じ下の階層に置いた形を試す
 
 - リリースごとのファイルは、中身から作った名前のフォルダー（`v/…/`）に入る。更新の途中で、古いファイルと新しいファイルが混ざらない。大きい部品は`parts/`で共有する。前のバージョンの残し方は[RELEASES.md](RELEASES.md)

@@ -26,6 +26,11 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Three views**, chosen in the menu: for beginners (the drawing, and what to do next), for
   those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
   monitor side by side), and one that you put together yourself
+- **Asking an AI**: the page puts your question, the code, its errors and the facts of the board into one text for the chat AI
+  that you use. Paste its answer back to see what would change, take it, or undo it. The page itself sends nothing to any AI
+- **Working with an AI on your computer** (Claude Code, Cursor…): connect the folder of the sketch. What the AI changes there
+  comes into the page and is built, and the AI finds the errors and the serial output in `.mcx-web-ide`. Your own changes go
+  into the folder only when you save them, and only you write to the board
 - **Auto format**, from the menu or with a key, puts the indents and spaces in order
 - **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
   its tabs: they work when the page is installed in a window of its own. In a tab, auto format is ⌃T on a Mac and Shift+Alt+F elsewhere

@@ -177,7 +177,10 @@ const operations = {
       const entry = libraries[l.name]?.versions.find((v) => v.version === l.version);
       try {
         if (l.github) { await fetchFromGitHub(l); return; }
-        if (!entry) throw new Error(say('library.unlisted', { name: l.name, version: l.version }));
+        if (!entry) {
+          const there = (libraries[l.name]?.versions ?? []).slice(0, 5).map((v) => v.version); // the newest
+          throw new Error(say(there.length ? 'library.unlistedVersion' : 'library.unlisted', { name: l.name, version: l.version, there: there.join(', ') }));
+        }
         await fetchLibrary(l.name, entry);
       } catch (error) {
         if (!old.has(l)) throw error; // else the old one does
