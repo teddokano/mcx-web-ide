@@ -1,4 +1,4 @@
-// Send a letter from the computer to change the colour of the LED
+// Send a letter from the computer to change the color of the LED
 // r: red, g: green, b: blue, 0: off
 
 void setup() {
@@ -21,7 +21,7 @@ void loop() {
   if (c == '0') show(HIGH, HIGH, HIGH);
 }
 
-// The colours that are LOW light up
+// The colors that are LOW light up
 void show(int red, int green, int blue) {
   digitalWrite(LEDR, red);
   digitalWrite(LEDG, green);

@@ -75,7 +75,7 @@ input, select { background: var(--paper); border-color: var(--edge); padding: .3
 #menu { position-anchor: --menu; position-area: bottom span-left; }
 .boards-from { anchor-name: --boards; }
 #menu-button.boards-from { anchor-name: --menu, --boards; }
-#boards { position-anchor: --boards; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; width: 17rem; }
+#boards { position-anchor: --boards; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; min-width: 17rem; width: max-content; }
 #boards button::before { content: ''; flex: none; width: 1em; }
 #boards [aria-checked=true]::before { content: '✓'; }
 #boards span { flex: 1; }

@@ -361,7 +361,7 @@
       "ButtonLed": "Light an LED while a button is pressed",
       "TemperatureGraph": "See the board's temperature sensor as a graph",
       "TiltGraph": "See what the board's acceleration sensor measures, as a graph",
-      "ColorBySerial": "Send a letter from the computer to change the LED's colour"
+      "ColorBySerial": "Send a letter from the computer to change the LED's color"
     }
   },
 
@@ -375,8 +375,8 @@
       "look": "The green LED at the {led} of the board is blinking.",
       "faster": "Change both 500s in the code to 100, and run it again",
       "fasterLook": "Does it blink at another speed now?",
-      "red": "Change all three LED_BUILTINs to LEDR, and run it. Which colour is it?",
-      "redLook": "Does it blink in another colour now?"
+      "red": "Change all three LED_BUILTINs to LEDR, and run it. Which color is it?",
+      "redLook": "Does it blink in another color now?"
     },
     "ButtonLed": {
       "title": "Light it with a button",
@@ -400,8 +400,8 @@
       "oftenLook": "It measures more often now, so the lines move along faster."
     },
     "ColorBySerial": {
-      "title": "Change the LED's colour with a letter",
-      "about": "Send a letter from the computer, and it lights up in that colour",
+      "title": "Change the LED's color with a letter",
+      "about": "Send a letter from the computer, and it lights up in that color",
       "look": "Type “r” in the field below and send it: it lights up red. “g” and “b” work too.",
       "yellow": "Have “y” make it yellow: add the line “if (c == 'y') show(LOW, LOW, HIGH);”, and run it",
       "yellowLook": "Type “y” in the field below and send it: it lights up yellow."
@@ -787,13 +787,13 @@
     "size": "Font size: {where}",
     "sizeUsual": "Default ({size})",
     "sample": "int led = 13; // light 0O 1lI",
-    "colours": ["Colours", "Theme"],
+    "colours": ["Colors", "Theme"],
     "coloursNote": "The same in every view",
     "theme": { "light": "Light", "dark": "Dark", "warm": "Paper", "contrast": "High contrast (black)", "auto": "As the computer is set" },
-    "eachColour": "Change single colours",
+    "eachColour": "Change single colors",
     "coloursOwn": "changed: {n}",
-    "coloursUsual": "Back to the colours of this theme",
-    "colourUsual": "Colour back to the theme's: {part}",
+    "coloursUsual": "Back to the colors of this theme",
+    "colourUsual": "Color back to the theme's: {part}",
     "faint": "May be hard to read, as it is too close to its background: {parts}",
     "colourGroup": { "page": "Page", "code": "Code", "log": "Output", "serial": ["From the board", "Serial Monitor"] },
     "colour": {
@@ -847,7 +847,7 @@
     "keeps": "changes are kept in “{name}”",
     "long": "The name is too long. It can have up to 40 characters.",
     "received": ["Here is a theme for you", "Shared theme"],
-    "receivedAbout": "It changes only the colours of this page, not your programs or other settings.",
+    "receivedAbout": "It changes only the colors of this page, not your programs or other settings.",
     "add": ["Add and use it", "Add and Use"],
     "added": "The theme “{name}” has been added. You can change it at any time under “Appearance” in the menu.",
     "unreadable": "The theme in this link cannot be read. Perhaps the link has been cut short."

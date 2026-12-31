@@ -37,23 +37,24 @@ const old = () => releases.length > 0 && releases[0].number !== mine();
 /** In the language of the page, which may have changed */
 export function showRelease() {
   number().textContent = mine();
+  if (!RELEASE && releases[0]?.date === null) number().append(` (${say('release.unpublished')})`); // the page as it is being made
   if (old()) number().append(' ', element('span', { className: 'old', textContent: say('release.old', { number: releases[0].number }) }));
   $('release-title').textContent = NAME;
 }
 
 function row({ number, date, what }, busy) {
   const now = number === mine();
-  const newest = number === releases[0].number;
+  const newest = number === releases.find((r) => r.date)?.number;
   const use = element('button', {
-    type: 'button', textContent: say('release.use'), ariaLabel: say('release.useOne', { number }), disabled: !SITE || busy(),
-    onclick: () => { location.href = newest ? home() : new URL(`${number}/`, home()).href; },
+    type: 'button', textContent: say('release.use'), ariaLabel: say('release.useOne', { number }), disabled: busy(),
+    onclick: () => { location.href = number === releases[0].number ? home() : new URL(`${number}/`, home()).href; },
   });
   return element('li', {},
     element('div', { className: 'about' },
       element('strong', { textContent: number }), ' ',
-      element('small', { className: 'quiet', textContent: [newest && releases.length > 1 && say('release.newest'), date ? new Date(`${date}T00:00`).toLocaleDateString(language(), { dateStyle: 'medium' }) : say('release.unpublished')].filter(Boolean).join(' · ') }),
+      element('small', { className: 'quiet', textContent: [newest && say('release.newest'), date ? new Date(`${date}T00:00`).toLocaleDateString(language(), { dateStyle: 'medium' }) : say('release.unpublished')].filter(Boolean).join(' · ') }),
       element('p', { textContent: what[language()] ?? what.en })),
-    now ? element('span', { className: 'quiet', textContent: say('release.now') }) : use);
+    now ? element('span', { className: 'quiet', textContent: say('release.now') }) : SITE ? use : ''); // there are no others here
 }
 
 /** @param {() => boolean} busy whether the page must not be left now */

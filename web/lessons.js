@@ -81,6 +81,7 @@ export async function inThisLanguage(program) {
       const now = await sayIn(language(), called);
       title = title.replace(new RegExp(`^${plain(await sayIn(other, called))}(?= \\d+$|$)`), () => now);
     }
+    if (lesson && !program.kept) text = await lessonIn(language(), lesson, program.board ?? USUAL_BOARD); // nobody has changed it, but a release may have
   } catch {
     return program; // without a connection
   }

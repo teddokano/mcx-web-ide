@@ -15,6 +15,6 @@ void loop() {
   delay(500);
 
   count++;
-  Serial.print("Blinks: ");
+  Serial.print("Blink number ");
   Serial.println(count);
 }

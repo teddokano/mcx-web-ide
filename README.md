@@ -45,7 +45,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Auto format**, from the menu or with a key, puts the indents and spaces in order
 - **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
   its tabs: they work when the page is installed in a window of its own. In a tab, auto format is ⌃T on a Mac and Shift+Alt+F elsewhere
-- **Colours, fonts and sizes**: light, dark, paper and high contrast, or as the computer is set. Each colour of
+- **Colors, fonts and sizes**: light, dark, paper and high contrast, or as the computer is set. Each color of
   the page, the code, the output and the serial monitor can be changed, saved as a theme with a name, and given to others as a link.
   Fonts can be chosen too
 - **English, Japanese and Chinese** (simplified), switched on the spot at the bottom of the page or in the menu. The texts are in a file for each language: [how to add one](notes/LANGUAGES.md) (in Japanese)
@@ -109,7 +109,7 @@ python3 tools/serve.py             # then open http://localhost:8153/
 
 What has been tested, and why things are as they are, is in [notes/](notes/) (in Japanese):
 [building](notes/BROWSER_BUILD.md), [writing to the board](notes/FLASHING.md),
-[the page](notes/BEGINNER_UI.md), [its views](notes/VIEWS.md), [colours](notes/THEMES.md), [languages](notes/LANGUAGES.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
+[the page](notes/BEGINNER_UI.md), [its views](notes/VIEWS.md), [colors](notes/THEMES.md), [languages](notes/LANGUAGES.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
 [GitHub](notes/GITHUB.md), [versions of the core](notes/CORE_VERSIONS.md), [publishing](notes/PUBLISHING.md).
 
 ## License

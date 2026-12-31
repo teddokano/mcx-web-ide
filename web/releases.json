@@ -1,5 +1,14 @@
 [
  {
+  "number": "0.1.2",
+  "date": "2027-01-01",
+  "what": {
+   "ja": "英語の画面を直しました。お手本「Blink an LED」が送る回数は、グラフではなく文字で出ます。ボードの一覧の最後の項目が切れなくなりました。「color」の綴りをそろえました。",
+   "en": "In English, the count that the example “Blink an LED” sends is shown as text, no longer as a graph. The last item of the list of boards is no longer cut off. “Color” is spelled in one way.",
+   "zh": "改进了英文界面：示例“Blink an LED”发送的次数以文字显示，不再显示为图表；开发板列表的最后一项不再被截断；统一了“color”的拼写。"
+  }
+ },
+ {
   "number": "0.1.1",
   "date": "2027-01-01",
   "what": {
