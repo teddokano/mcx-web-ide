@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>このページのしくみ — mcx-web-ide</title>
+<script src="./early.js"></script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="page how">
+<p><a href="./how.html" lang="en" hreflang="en">English</a> · <a href="./how.zh.html" lang="zh" hreflang="zh">简体中文</a></p>
+<h1>このページのしくみ</h1>
+<p>mcx-web-ideは、マイコンのプログラムを書き、変換し、ボードに入れ、ボードからの文字を読むまでを、ブラウザーの中だけで行います。変換（ビルド）を引き受けるサーバーは無く、書いたコードが変換のために外へ送られることもありません。このページでは、中で何が起きているかを順に説明します。</p>
+
+<div class="map">
+  <section><h3>置き場所（サーバー）</h3><p>ページ、コンパイラー、コアのファイルを置いてあるだけ。計算はしない</p></section>
+  <span>→<small>ダウンロード</small></span>
+  <section class="main"><h3>パソコンのブラウザー</h3>
+    <ol><li>コードを書く</li><li><code>.ino</code>をC++にする</li><li>clangでコンパイル</li><li>lldでリンク → <code>.elf</code></li><li>probe-rsで書き込み、読み返して照合</li><li>届いた文字を表示、グラフ</li></ol></section>
+  <span>⇄<small>USB</small></span>
+  <section><h3>ボード</h3><p><b>MCU-Link</b><br>書き込みと通信の中継役</p><p><b>MCX</b><br>スケッチが動くマイコン</p></section>
+</div>
+
+<h2>ボタンを押してから動くまで</h2>
+<table class="times">
+<tr><th>段階</th><th>すること</th><th>時間の目安</th></tr>
+<tr><td>準備</td><td>コンパイラーとコアを読み込む。約22MBのダウンロードは最初の1回だけで、あとはブラウザーに残したものを使う</td><td>回線しだい</td></tr>
+<tr><td>コンパイル</td><td>スケッチをC++にして、機械語に変換する</td><td>約0.5秒</td></tr>
+<tr><td>リンク</td><td>コアやライブラリとつないで、1つのプログラムにする</td><td>0.1秒以下</td></tr>
+<tr><td>書き込みと照合</td><td>フラッシュを消し、書き、読み返して比べる</td><td>約3秒</td></tr>
+<tr><td>起動</td><td>チップをリセットする。スケッチが動き始める</td><td>すぐ</td></tr>
+</table>
+<p>時間は、開発に使っているMac（M1 Pro）で、40KBほどの小さなスケッチを試したときのものです。打つ手を少し止めると、裏でコンパイルして間違いを探します。ボタンを押したときにその結果が使えれば、そのまま書き込みに進みます。</p>
+
+<h2>1. スケッチをC++にする</h2>
+<p>スケッチ（<code>.ino</code>）は、ほとんどC++ですが、そのままではコンパイラーに渡せません。Arduino IDEと同じように、次の3つを足します。</p>
+<ul>
+<li>先頭に<code>#include &lt;Arduino.h&gt;</code>。<code>pinMode()</code>や<code>Serial</code>が使えるようになる</li>
+<li>関数の宣言。関数を、書いた場所より上で呼べるようになる</li>
+<li><code>#line</code>の行。エラーの行番号が、元のスケッチのものになる</li>
+</ul>
+<div class="pair">
+<figure><figcaption>書いたもの（<code>Blink.ino</code>）</figcaption><pre>void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+void loop() {
+  blink(500);
+}
+void blink(int ms) {
+  …
+}</pre></figure>
+<figure><figcaption>コンパイラーに渡すもの</figcaption><pre>#include &lt;Arduino.h&gt;
+#line 1 "Blink.ino"
+#line 1 "Blink.ino"
+void setup();
+#line 4 "Blink.ino"
+void loop();
+#line 7 "Blink.ino"
+void blink(int ms);
+#line 1 "Blink.ino"
+void setup() {
+  …</pre></figure>
+</div>
+<p><code>setup()</code>と<code>loop()</code>を呼ぶ<code>main()</code>は、コアの中にあります。</p>
+
+<h2>2. コンパイルする</h2>
+<p>コンパイラーは<b>clang</b>です。ふつうはパソコンに入れて使うプログラムですが、<b>WebAssembly</b>という、ブラウザーが実行できる形にしたものを使っています。画面が止まらないように、Workerという別の流れで動かします。</p>
+<p>Arduinoの関数の中身は、<a href="https://github.com/teddokano/mcx-arduino-core">mcx-arduino-core</a>という「コア」にあります。コアは毎回コンパイルせず、先にgccでコンパイルしておいたものを、ヘッダーやC/C++の標準ライブラリと一緒に、ボードごとに1つのファイル（約3MB）にまとめてあります。ブラウザーでコンパイルするのは、書いたスケッチと、自分で足したライブラリだけです。速いのは、このためです。</p>
+<p>gccで作ったものとclangで作ったものを混ぜられるのは、どちらもArmの同じ取り決め（関数の呼び方や型の大きさ）に従うからです。食い違う所は、コンパイルの設定でgccに合わせています。</p>
+<p><b>ライブラリ</b>は、コンパイラーが実際に読んだヘッダーを調べて、使ったものだけをつなぎます。自分で足したライブラリは、最初の1回だけコンパイルし、結果をブラウザーに残します。</p>
+
+<h2>3. リンクする</h2>
+<p><b>lld</b>が、スケッチ、ライブラリ、コアをつなぎ、フラッシュとRAMのどこに何を置くかを決めます。できるのは<code>.elf</code>というファイルです。ここで大きさも数え、フラッシュかRAMに入りきらなければ、書き込む前に知らせます。</p>
+
+<h2>4. ボードに書き込む</h2>
+<p>FRDMボードには、マイコンのほかに<b>MCU-Link</b>という、もう1つの小さなマイコンが載っています。USBケーブルをつなぐ相手はこれです。データは次の道を通ります。</p>
+<p class="way">ブラウザー（probe-rs） → WebUSB → MCU-Link → SWD（2本の線） → MCXのデバッグの口</p>
+<ol>
+<li><b>確かめる。</b>MCU-Linkの名乗る名前と、チップの番号で、選んだボードかどうかを見る（A153は名前だけ）。違うボードには書かない</li>
+<li><b>消す。</b>フラッシュは、消してからでないと書けない。使う範囲だけを、区切りごとに消す</li>
+<li><b>書く。</b>フラッシュに書くための小さなプログラムをマイコンのRAMに置き、データを少しずつ渡して、マイコン自身に書いてもらう</li>
+<li><b>照合する。</b>書いた所を読み返し、全バイトを比べる</li>
+<li><b>動かす。</b>チップをリセットする</li>
+</ol>
+<p>書き込みを受け持つのは<b>probe-rs</b>です。Rustで書かれたデバッグ用の道具で、<a href="https://github.com/beriberikix/probe-web">probe-web</a>がWebAssemblyにしたものを使っています。WebUSBは、許可した機器としかつながりません。はじめてのボードでブラウザーの一覧が出るのは、このためです。</p>
+<p>MCXC444だけは、フラッシュの決まった場所が消えたままリセットすると、チップに外からの読み書きを断る「ロック」がかかります。そうならない順番で書き、ロックを招く内容は書き込みません。途中でケーブルが抜けてロックされたときは、全体を消して元に戻す案内を出します。</p>
+
+<h2>5. ボードと話す</h2>
+<p>スケッチの<code>Serial.print()</code>の文字は、マイコンからMCU-Linkを通り、USBの中のもう1つの通り道（シリアルポート）で届きます。ブラウザーの側は<b>WebSerial</b>という機能です。書き込みとは別の機能なので、許可も別に1回要ります。</p>
+<p>ブラウザーは、ポートがどのボードのものかを教えてくれません。そこで、書き込みの口からボードに合図の文字を出させ、それが届いたポートを相手と決めます。何枚つないでも、選んだボードの文字が出るのは、このためです。</p>
+<p>「<code>x:0.1,y:0.2</code>」のように、名前と数を並べた行が届くと、グラフにできます。</p>
+
+<h2>6. 書くのを助ける</h2>
+<ul>
+<li><b>エディター</b>は、ブラウザーのふつうの入力欄です。色を付けた同じ文字を、後ろに重ねています</li>
+<li><b>間違いの説明</b>は、コンパイラーのエラーを、よくあるものについてやさしい言葉に置きかえたものです。見つけているのは本物のコンパイラーです</li>
+<li><b>自動整形</b>は、clang-formatのWebAssembly版が行います</li>
+<li><b>AIに相談</b>は、質問とコードとエラーを1つの文章にまとめるだけです。ページからAIには何も送りません</li>
+</ul>
+
+<h2>どこに残り、何が外に出るか</h2>
+<table>
+<tr><th>もの</th><th>残る場所</th></tr>
+<tr><td>書いたスケッチ、画面の設定、自分で作ったテーマ</td><td>ブラウザーの中（localStorage）。スケッチは、フォルダーに保存すれば、パソコンの中にも</td></tr>
+<tr><td>足したライブラリと、そのコンパイル結果。保存先に選んだフォルダーと、貼っておいたパス</td><td>ブラウザーの中（IndexedDB）</td></tr>
+<tr><td>コンパイラーとコア</td><td>ブラウザーの中（Cache API）</td></tr>
+</table>
+<p>ブラウザーのデータを消すと、これらも消えます。大事なスケッチは、フォルダーにも保存してください。</p>
+<p>外と通信するのは、次のときだけです。</p>
+<ul>
+<li>ページ、コンパイラー、コアを、このページの置き場所から読み込むとき</li>
+<li>ライブラリをさがしたり足したりするとき（Arduinoの配布サーバー。検索を入れてある場合だけ）</li>
+<li>GitHubのアドレスから、スケッチやライブラリを開くとき</li>
+<li>自分でGistに公開するとき（この機能を入れてある場合だけ）</li>
+<li class="counted" hidden>ページが開かれた回数を数えるとき。<a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>から1ドットの画像を読み込み、そのアドレスで、画面の言語、画面の種類、どのサイトから来たかを伝えます。スケッチの中身は送りません。GoatCounterは、そのほかに国とブラウザーの種類などを集計します。IPアドレスは保存されず、クッキーも使いません</li>
+</ul>
+<p>「リンクで人に渡す」のリンクは、スケッチそのものを<code>#</code>より後ろに入れたものです。ブラウザーは、<code>#</code>より後ろをサーバーに送りません。テーマのリンクに入るのは、名前と色だけです。</p>
+
+<h2>できないこと</h2>
+<ul>
+<li>FirefoxとSafariには、WebUSBが無いので書き込めない</li>
+<li>コンパイル済みの部品（<code>.a</code>）だけを配っているライブラリは使えない</li>
+<li>clangはgccより厳しい所があり、Arduino IDEで通るライブラリが、まれに通らない</li>
+<li>止めて中を見る、デバッガーの機能は無い</li>
+</ul>
+
+<h2>もっとくわしく</h2>
+<ul>
+<li><a href="https://github.com/teddokano/mcx-web-ide">ソースコード</a>。ビルドは<code>web/builder.js</code>、C++への変換は<code>web/sketch.js</code>、書き込みは<code>web/flash.js</code>、受信は<code>web/serial.js</code></li>
+<li><a href="https://github.com/teddokano/mcx-web-ide/tree/main/notes">開発の記録</a>。調べたこと、決めた理由、確かめたことと、まだ確かめていないこと</li>
+<li><a href="./licenses.ja.html">使っている部品とライセンス</a></li>
+</ul>
+<p><a href="../../">戻る</a></p>
+<script>
+// Back to the release that somebody has come from
+const from = document.referrer.split(/[?#]/)[0];
+if (from.startsWith(location.origin) && from.endsWith('/')) document.querySelector('main > p:last-of-type a').href = from;
+</script>
+<script type="module" src="./count.js"></script>
+</main>
+</body>
+</html>
