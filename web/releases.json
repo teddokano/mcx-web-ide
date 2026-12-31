@@ -1,5 +1,14 @@
 [
  {
+  "number": "0.1.1",
+  "date": null,
+  "what": {
+   "ja": "準備中",
+   "en": "In preparation",
+   "zh": "准备中"
+  }
+ },
+ {
   "number": "0.1.0",
   "date": "2026-12-31",
   "what": {

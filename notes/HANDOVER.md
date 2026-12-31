@@ -4,7 +4,7 @@
 編集・ビルド・書き込み・シリアルモニターを1画面にまとめ、A153の実機で動作も確認済み: [FLASHING.md](FLASHING.md)。
 色分け・保存・例の一覧: [EDITOR.md](EDITOR.md)。コアの版の切り替え: [CORE_VERSIONS.md](CORE_VERSIONS.md)。
 3rd-partyのライブラリ: [LIBRARIES.md](LIBRARIES.md)。
-公開の準備: [PUBLISHING.md](PUBLISHING.md)。
+公開（0.1.0を2026-12-31に。https://teddokano.github.io/mcx-web-ide/ ）: [PUBLISHING.md](PUBLISHING.md)。
 はじめての人のための画面（いまの`web/index.html`。12月31日に本番の画面にした）: [BEGINNER_UI.md](BEGINNER_UI.md)。
 画面の種類の切り替え（はじめての人向け、経験者向け、カスタム）と、フォントと文字の大きさ: [VIEWS.md](VIEWS.md)。
 色とテーマ: [THEMES.md](THEMES.md)。日本語、英語、中国語と、言語の足し方: [LANGUAGES.md](LANGUAGES.md)。

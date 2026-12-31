@@ -2,7 +2,7 @@
 
 画面の下の帯の右端に「mcx-web-ide 0.1.0」と出る。番号を押すと、リリースの一覧が開き、前のものに切り替えられる。
 名前を押すと、GitHubのリポジトリが別のタブで開く（ユーザーの希望、2026-12-31）。
-まだページを公開していないので、本物のリリースは1つも無い。最初の番号は0.1.0にしてある（仮）。
+最初のリリースは0.1.0（2026-12-31）。いま作っているのは0.1.1（番号は出すときに変えてよい）。
 
 ## 決めたこと
 
@@ -39,7 +39,15 @@
 
 3. `python3 tools/make_site.py --onto build/published`（最初は`--onto`なし）。同じ番号がもうあると止まる
 4. `python3 tools/serve.py 8154 build/site`で試す。前のバージョンに切り替えて、検証と戻るところまで見る
-5. `build/site/mcx-web-ide/`の中身を`gh-pages`ブランチに置き、`main`に`v0.1.0`のようなタグを付ける
+5. `main`をコミットしてプッシュしてから、`build/site/mcx-web-ide/`の中身を`gh-pages`ブランチに置く。作業中のファイルとブランチには触れない
+
+   ```bash
+   (export GIT_DIR="$PWD/.git" GIT_INDEX_FILE="$PWD/build/pages.index" GIT_WORK_TREE="$PWD/build/site/mcx-web-ide"
+    cd "$GIT_WORK_TREE" && git add -A -f . && git commit-tree "$(git write-tree)" -p origin/gh-pages -m "Publish 0.1.1")
+   ```
+
+   出てきた番号を`git push origin "<番号>:refs/heads/gh-pages"`で送る。1分ほどで入れ替わる。
+   続けて`git tag v0.1.1`と`git push origin v0.1.1`
 6. `web/releases.json`の一番上に、次の番号を日付`null`で足す
 
 ## 守ること
@@ -55,4 +63,6 @@
 0.2.0で書いたスケッチが0.1.0でも開けて、検証も通ること。共有リンク、ライセンスのページからの戻り、最新への戻り。
 同じ番号では作れないこと。書き込みの部品が、共有の場所から読み込めること。
 
-**確かめていないこと**: GitHub Pagesでの動き。実機への書き込み
+GitHub Pagesでの0.1.0の動きは[PUBLISHING.md](PUBLISHING.md)。
+
+**確かめていないこと**: 公開したページで、2つのリリースを切り替えること。公開したページからの実機への書き込み
