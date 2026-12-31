@@ -3,13 +3,16 @@
 // look another way for those who know more; lang.js has all that it says
 import { AgentLink, copiesOf } from './agent.js';
 import { AiDialog } from './ai.js';
+import { askName } from './ask.js';
+import { isKept } from './assets.js';
 import { BOARDS, USUAL_BOARD } from './boards.js';
 import { BoardView, bare, givenNames, placesOn, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
+import { count } from './count.js';
 import { MENUS, boards, coreInfo, newestOf, optionsFor, versionsOf } from './cores.js';
 import { eraseAll } from './dap.js';
 import { Editor } from './editor.js';
-import { ExampleList } from './examples.js';
+import { ExampleList, askBoard, forBoards } from './examples.js';
 import { characterAt, explain, misplaced, repair } from './explain.js';
 import { NAME, openSketch, readSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
 import { FindBar } from './find.js';
@@ -19,17 +22,18 @@ import { addressOf, hasSetup, sketchesAt } from './github.js';
 import { inOwnWindow, key, mac, pressed } from './keys.js';
 import { isC, isCode, isLeftOut } from './kinds.js';
 import { Told, amount, language, list, say, together, tongue } from './lang.js';
-import { LESSONS, empty, filesFor, inThisLanguage, lessonFiles } from './lessons.js';
+import { LESSONS, empty, filesFor, inThisLanguage, lessonFiles, lessonsElsewhere } from './lessons.js';
 import { LibraryDialog, ask, readLibraries } from './libraries.js';
 import { Plotter, parseLine } from './plotter.js';
+import { canHave, chosenPlace, openPlace, placeShort, placeText, setPlace, startPlace, usePlace } from './place.js';
 import * as programs from './programs.js';
 import { boardOf, coreOf, optionsOf, placesIn, withBoard, withCore, withLibraries, withOptions, withPlaces } from './project.js';
 import { PublishDialog } from './publish.js';
 import { showRelease, startRelease } from './release.js';
 import { SerialMonitor, forgetPort, keepPort, portFor, someLeft } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
-import { isPlace, linkTo, sketchInLink } from './share.js';
-import { knows, modeTitle, openView, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view } from './view.js';
+import { isPlace, linkTo, onlyHere, sketchInLink } from './share.js';
+import { knows, modeTitle, offerTheme, openView, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view, viewMode } from './view.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -112,7 +116,7 @@ function openProgram(next) {
   showKept();
   if (before && before !== board) otherBoard();
   showAll();
-  for (const dialog of document.querySelectorAll('dialog[open]:not(#view)')) dialog.close(); // from there it is only in another language
+  for (const dialog of document.querySelectorAll('dialog[open]:not(#view, #theme-dialog)')) dialog.close(); // those have nothing to do with it
   if (started) checkSoon(0);
   agent.opened();
 }
@@ -256,38 +260,6 @@ function renamed(p, name) {
   return { ...p, name, files: { [`${name}.ino`]: text, ...rest } };
 }
 
-/**
- * Asks for a name, and says there what is wrong with it until it is a good one
- * @param {{ title: string, label: string, hint: string, does: string, name?: string, wrong: (name: string) => string }} about does: the button
- * @returns {Promise<string | null>} null: never mind
- */
-function askName({ title, label, hint, does, name = '', wrong }) {
-  const dialog = $('name');
-  const form = dialog.querySelector('form');
-  const text = $('name-text');
-  const complain = (what) => { $('name-wrong').textContent = what; text.setAttribute('aria-invalid', Boolean(what)); };
-  $('name-title').textContent = title;
-  form.querySelector('label').textContent = label;
-  form.querySelector('button').textContent = does;
-  $('name-hint').textContent = hint;
-  text.value = name;
-  complain('');
-  text.oninput = () => complain('');
-  return new Promise((done) => {
-    let good = null;
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const what = wrong(text.value.trim());
-      if (what) { complain(what); text.focus(); return; }
-      good = text.value.trim();
-      dialog.close();
-    };
-    dialog.onclose = () => done(good);
-    dialog.showModal();
-    text.select();
-  });
-}
-
 async function addFile() {
   $('menu').hidePopover();
   const answer = await askName({
@@ -318,7 +290,7 @@ const board = new BoardView($('board'), ({ names }) => {
   const place = places.find(([start]) => start >= now) ?? places[0];
   editors[file].select(...place);
   editors[file].reveal(...place);
-});
+}, showBoards);
 
 let touched = false; // whether the cursor has been put somewhere
 function showMeaning() {
@@ -509,6 +481,11 @@ function showMistake() {
 if ('usb' in navigator && !navigator.connection?.saveData)
   for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, () => { if (!started) checkSoon(0); }, { once: true });
 
+/** What somebody has left half done is looked at when they come back, if the tools are here already */
+async function checkKept() {
+  if (!started && view.check && program.kept && hasCore() && await isKept((path) => path.startsWith('toolchain/') || path === `sdk/${program.board}/${program.core}.pack.gz`) && !started) checkSoon(300);
+}
+
 // ---- the guide under the button: always one thing, what is so now and what comes next
 
 let running = false;
@@ -557,12 +534,23 @@ function guide(kind, text, detail = '', ways = [], where = '') {
   mark.hidden = kind !== 'ok' && kind !== 'bad';
   mark.ariaHidden = String(kind !== 'busy'); // the text says it
   mark.classList.remove('turning');
+  $('result').dataset.kind = kind;
+  $('result').lastElementChild.textContent = text;
+  $('result').firstElementChild.hidden = mark.hidden;
+  $('result').firstElementChild.classList.remove('turning');
+  showResult();
   $('part').hidden = true;
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
   $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: say('guide.try') }), advice ? say(advice, placesOn(program.board)) : '');
   $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && !otherHere && 'usb' in navigator); // 1, 2, 3
 }
+
+// In a narrow window the guide may be out of sight: then its heading is above the button too, and leads there
+let guideSeen = true;
+const showResult = () => { $('result').hidden = guideSeen || $('result').dataset.kind === 'rest'; };
+new IntersectionObserver(([{ isIntersecting }]) => { guideSeen = isIntersecting; showResult(); }, { rootMargin: '0px 0px -110px' }).observe($('guide-text')); // the button is over the end of the page
+$('result').onclick = () => $('guide').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 /** The tools' output; a message about a line of the program leads to it */
 let logShown = '';
@@ -629,9 +617,11 @@ function output() {
 function progress(done, total) {
   const mark = $('mark');
   const share = total ? Math.min(1, done / total) : 0.25;
-  mark.hidden = false;
-  mark.classList.toggle('turning', !total);
-  mark.style.setProperty('--done', share);
+  for (const one of [mark, $('result').firstElementChild]) {
+    one.hidden = false;
+    one.classList.toggle('turning', !total);
+    one.style.setProperty('--done', share);
+  }
   mark.ariaValueNow = total ? String(Math.round(100 * share)) : null;
 }
 
@@ -1337,13 +1327,49 @@ $('monitor').onkeydown = (e) => {
 const titleOf = (name) => (knows() || !(name in LESSONS) ? name : say(`lessons.${name}.title`));
 /** A new program is for the board of the one before */
 const forBoard = () => (program ? { board: program.board } : {});
-const openLesson = async (name, board = forBoard().board) => {
+const openLesson = async (name, board = forBoard().board, { asked = false } = {}) => {
   try {
-    openProgram(programs.make({ board, title: titleOf(name), name, files: await lessonFiles(name, board), from: name }));
+    const files = await lessonFiles(name, board);
+    if (asked) picked = board; // it stays for that one, though another one may be plugged in
+    openProgram(programs.make({ board, title: titleOf(name), name, files, from: name }));
   } catch (error) {
     note(error.message);
   }
 };
+/** The lesson that this program was, once more. What has been in its place can be had back */
+async function toFirst() {
+  $('menu').hidePopover();
+  const { from, board, name } = program;
+  try {
+    const { [`${from}.ino`]: main, ...rest } = await lessonFiles(from, board);
+    if (program.from !== from || program.board !== board) return; // another one has been opened meanwhile
+    const was = { ...program, files: { ...program.files } };
+    const put = (files, parts) => {
+      const gone = Object.keys(program.files).filter((f) => !(f in files)).map((f) => [f, null]);
+      putFiles({ ...files, ...Object.fromEntries(gone) });
+      Object.assign(program, parts);
+      showTitle();
+      edited();
+    };
+    put({ [`${name}.ino`]: main, ...rest }, { core: newestOf(board), options: {}, libraries: [] });
+    note(say('note.first'), 60, [say('shelf.back'), () => {
+      if (program.id !== was.id) { programs.restore(was); note(say('note.firstBack', { title: was.title })); return; }
+      put(was.files, { core: was.core, options: was.options, libraries: was.libraries });
+      showKept();
+    }]);
+  } catch (error) {
+    note(error.message);
+  }
+}
+$('to-first').onclick = toFirst;
+
+/** Whether somebody has made something else of a lesson */
+async function isChanged({ from, board = USUAL_BOARD, name, files }) {
+  if (!(from in LESSONS)) return false;
+  const first = await lessonFiles(from, board).catch(() => null);
+  return Boolean(first) && (Object.keys(files).length > 1 || files[`${name}.ino`] !== first[`${from}.ino`]);
+}
+
 function newProgram() {
   $('menu').hidePopover();
   if (knows()) {
@@ -1369,10 +1395,11 @@ async function showShelf() {
   $('open-wrong').textContent = '';
   $('github-sketches').hidden = true;
   const mine = await Promise.all(programs.list().map(inThisLanguage));
+  const changed = await Promise.all(mine.map(isChanged));
   $('mine').hidden = !mine.length;
   $('none').hidden = mine.length > 0 || !$('first-examples').hidden;
-  $('mine').querySelector('.cards').replaceChildren(...mine.map((p) => {
-    const one = card(p.files, p.board ?? USUAL_BOARD, p.title, p.id === program.id ? say('shelf.now') : programs.whenText(p.updated), () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
+  $('mine').querySelector('.cards').replaceChildren(...mine.map((p, i) => {
+    const one = card(p.files, p.board ?? USUAL_BOARD, p.title, `${changed[i] ? `${say('shelf.changed')} · ` : ''}${p.id === program.id ? say('shelf.now') : programs.whenText(p.updated)}`, () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
     if (p.id === program.id) return one;
     const remove = button(say('shelf.remove'), () => {
       programs.remove(p.id);
@@ -1390,6 +1417,15 @@ async function showShelf() {
   if ($('first-examples').hidden) return;
   $('lessons').replaceChildren(...await Promise.all(BOARDS[program.board].lessons.map(async (name) =>
     card(await lessonFiles(name, program.board).catch(() => ({})), program.board, say(`lessons.${name}.title`), say(`lessons.${name}.about`), () => openLesson(name)))));
+  $('lessons').append(...await Promise.all(lessonsElsewhere(program.board, boards).map(async ({ name, boards: having }) => {
+    const one = card(await lessonFiles(name, having[0]).catch(() => ({})), having[0], say(`lessons.${name}.title`), say(`lessons.${name}.about`), () => {
+      const which = askBoard(having, (board) => openLesson(name, board, { asked: true }));
+      one.replaceChildren(which);
+      which.querySelector('button').focus();
+    });
+    one.querySelector('button > span').append(Object.assign(document.createElement('small'), { className: 'for', textContent: forBoards(having) }));
+    return one;
+  })));
 }
 $('rail-toggle').onclick = toggleRail;
 $('verbose').onclick = toggleVerbose;
@@ -1402,18 +1438,19 @@ for (const dialog of document.querySelectorAll('dialog')) {
 }
 
 const exampleList = new ExampleList(async (open) => {
-  const { name, files, libraries = [] } = await open();
-  openProgram(programs.make({ ...forBoard(), title: titleOf(name), name, files, libraries, from: name in LESSONS ? name : null }));
+  const { name, files, libraries = [], board } = await open();
+  if (board) picked = board; // as in openLesson()
+  openProgram(programs.make({ ...(board ? { board } : forBoard()), title: titleOf(name), name, files, libraries, from: name in LESSONS ? name : null }));
   return true;
 });
 /** @param {string} [text] to begin with */
 async function showExamples(text = '') {
   const added = await libraries.examples();
   const { board } = program;
-  exampleList.set({ core: {}, added, board });
+  exampleList.set({ core: {}, added, board, boards });
   exampleList.show(text);
   try {
-    exampleList.set({ core: (await coreInfo(newestOf(board), board)).examples, added, board });
+    exampleList.set({ core: (await coreInfo(newestOf(board), board)).examples, added, board, boards });
   } catch (error) {
     $('example-status').textContent = say('examples.notLoaded', { error: error.message });
   }
@@ -1451,13 +1488,21 @@ const settings = new SettingsDialog({
 
 $('add-library').onclick = $('bar-libraries').onclick = () => { $('menu').hidePopover(); libraries.open(); };
 $('open-view').onclick = () => { $('menu').hidePopover(); openView(); };
+$('prefs-settings').onclick = () => { $('prefs').hidePopover(); $('open-settings').click(); };
+$('prefs-view').onclick = () => { $('prefs').hidePopover(); $('open-view').click(); };
+$('open-place').onclick = $('prefs-place').onclick = () => { $('menu').hidePopover(); $('prefs').hidePopover(); openPlace(); };
+$('open-place').hidden = $('prefs-place').hidden = !canHave;
 $('open-settings').onclick = $('made-with').onclick = () => { $('menu').hidePopover(); showSpeeds(); settings.open(); };
-$('menu').onbeforetoggle = () => {
+$('menu').onbeforetoggle = showMenu;
+function showMenu() {
   const names = program.libraries.filter((l) => !l.dependency).map((l) => l.name);
   $('add-library').querySelector('small').textContent = names.length > 1 ? say('menu.andMore', { name: names[0], n: names.length - 1 }) : names[0] ?? say('menu.librariesFor');
   $('open-settings').querySelector('small').textContent = unusual(program);
   $('open-view').querySelector('small').textContent = modeTitle();
-};
+  $('open-place').querySelector('small').textContent = placeShort();
+  $('choose').querySelector('small').textContent = BOARDS[program.board].name;
+  $('to-first').hidden = !(program.kept && program.from in LESSONS);
+}
 
 // ---- to and from the computer, GitHub and links
 
@@ -1480,7 +1525,7 @@ function notRead(left) {
 $('open-folder').onclick = async () => {
   $('open-wrong').textContent = '';
   try {
-    const opened = await openSketch();
+    const opened = await openSketch(chosenPlace());
     const next = await programOf(opened);
     openProgram({ ...next, folder: opened.folder, disk: { files: opened.files, project: opened.project, mine: projectNow({ ...next, core: next.core ?? newestOf(next.board) }), copies: copiesOf(next) } });
     if (opened.left.length) note(notRead(opened.left), 30);
@@ -1575,11 +1620,19 @@ async function save(tell = (text) => note(text, 20)) {
   let saving = program;
   if (!saving.folder) {
     const name = NAME.test(program.title) ? program.title : await askName({
-      title: say('menu.save'), label: say('name.folder'), does: say('name.folderChoose'), hint: say('name.folderHint', { letters: say('name.letters') }), name: program.name, wrong: wrongName,
+      title: say('menu.save'), label: say('name.folder'), does: say(chosenPlace() ? 'bar.save' : 'name.folderChoose'), hint: say('name.folderHint', { letters: say('name.letters') }), name: program.name, wrong: wrongName,
     });
     if (!name) return false;
     if (name !== program.name) { saving = renamed(program, name); openProgram(saving); saving = program; }
   }
+  let place = null;
+  try {
+    if (!saving.folder) place = await usePlace(); // before all that takes time: the browser asks only right after a click
+  } catch (error) {
+    tell(say('note.notSaved', { error: error.message }));
+    return false;
+  }
+  let asked = null; // the folder that somebody has chosen just now
   const { libraries: added, projectFile } = saving;
   const files = { ...saving.files }; // typing may go on meanwhile
   const own = Object.keys(files);
@@ -1599,12 +1652,13 @@ async function save(tell = (text) => note(text, 20)) {
       for (const [f, data] of Object.entries(copy || {})) files[`${dir}/${f}`] = data;
     }
     const written = linked ? agent.changed(files) : files;
-    const folder = await saveSketch({ ...saving, files: written }, (name) => confirm(say('folder.replace', { name })));
+    const folder = await saveSketch({ ...saving, files: written }, (name) => confirm(say('folder.replace', { name })), { place, chosen: (parent) => { asked = parent; } });
     if (!folder) return false;
     const old = folder === saving.folder ? saving.disk.files : {};
     const texts = Object.fromEntries(own.map((f) => [f, written[f] ?? old[f]]));
     Object.assign(saving, { folder, project, disk: { files: { ...old, ...texts }, project, mine: project, copies: copiesOf({ libraries: added }) } });
-    note(together(say('note.saved', { name: folder.name }), left), left ? 30 : 8);
+    const saved = place ? say('note.savedIn', { name: folder.name, place: placeText() }) : say('note.saved', { name: folder.name });
+    note(together(saved, left), left ? 30 : asked ? 15 : 8, asked && [say('place.always'), async () => { await setPlace(asked); note(say('place.set', { name: asked.name })); }]);
     if (linked) agent.saved();
     else agent.show();
     return true;
@@ -1620,11 +1674,10 @@ $('share').onclick = async () => {
   try {
     const link = await linkTo(program);
     await navigator.clipboard.writeText(link);
-    const here = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const left = program.libraries.filter((l) => l.dir && !l.github).map((l) => l.name);
     note(together(
       say('note.linkCopied'),
-      say(here ? 'note.linkHere' : 'note.linkCopy'),
+      say(onlyHere() ? 'note.linkHere' : 'note.linkCopy'),
       left.length ? say('note.linkWithout', { names: list(left) }) : '',
       link.length > 8000 ? say('note.linkLong') : '',
     ), 12);
@@ -1691,7 +1744,7 @@ async function openLinkToGitHub() {
     note(error.message, 30);
   }
 }
-window.addEventListener('hashchange', async () => { if (!await openLink()) openLinkToGitHub(); });
+window.addEventListener('hashchange', async () => { if (offerTheme(note)) return; if (!await openLink()) openLinkToGitHub(); });
 
 // ---- the page as it was until the end of 2026 (classic.html) keeps its one sketch in the same browser
 
@@ -1837,6 +1890,7 @@ startView(() => {
   showKept();
   showSpeeds();
   showAll();
+  showMenu(); // another language may have been chosen in it
   showOffer();
   toEnd();
   if (running && view.output) showLog(output());
@@ -1844,11 +1898,15 @@ startView(() => {
 showFixed();
 takeDraft();
 startRelease(() => running);
+await startPlace();
+count({ language: language(), mode: viewMode() });
 if (!await openLink()) {
   const last = programs.current();
   if (last) openProgram(await inThisLanguage(last));
   else await openLesson('BlinkSerial');
   openLinkToGitHub(); // over that, as it may take a while
 }
+offerTheme(note);
+checkKept();
 await lookForPort(); // of the board that it is for
 lookForBoard();

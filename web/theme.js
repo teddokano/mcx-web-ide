@@ -3,7 +3,8 @@
 import { list, say } from './lang.js';
 
 const KEY = 'mcx-web-ide.theme';
-export const THEMES = ['light', 'dark', 'warm', 'contrast', 'auto'];
+const BASES = ['light', 'dark', 'warm', 'contrast'];
+export const THEMES = [...BASES, 'auto'];
 
 /** What can be changed one by one, as style.css calls it: its name for people is view.colour.<name> in lang/ */
 export const PARTS = {
@@ -25,22 +26,44 @@ const WITH_CODE = { gutter: mix('code-ink', 52, 'code-paper') };
 const root = document.documentElement;
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const isColour = (c) => /^#[0-9a-f]{6}$/.test(c);
-let state = { theme: 'light', colours: {} };
+const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const LONG = 40; // letters of a name
 let changed = () => {};
 
-try {
-  const { theme, colours } = JSON.parse(localStorage.getItem(KEY)) ?? {};
-  state = {
-    theme: THEMES.includes(theme) ? theme : 'light',
-    colours: Object.fromEntries(Object.entries(colours ?? {}).filter(([t]) => THEMES.includes(t))
-      .map(([t, own]) => [t, Object.fromEntries(Object.entries(own ?? {}).filter(([part, c]) => ALL.includes(part) && isColour(c)))])),
-  };
-} catch { /* damaged: as at first */ }
+/** Only what can be a colour here, as it may come from somebody else */
+const soundColours = (colours) => Object.fromEntries(Object.entries(isPlain(colours) ? colours : {}).filter(([part, c]) => ALL.includes(part) && isColour(c)));
+/** @returns {{ name: string, base: string, colours: Record<string, string> } | null} a theme of somebody's own: one of those here, with other colours */
+export function soundTheme(theme) {
+  if (!isPlain(theme) || typeof theme.name !== 'string' || !BASES.includes(theme.base)) return null;
+  const name = [...theme.name.replace(/\p{C}/gu, ' ').trim()].slice(0, LONG).join('');
+  const colours = soundColours(theme.colours);
+  return name ? { name, base: theme.base, colours } : null;
+}
+
+/** theme: the name of one, or the id of one's own; colours: those changed in the others, by theme */
+let state = { theme: 'light', colours: {}, mine: [] };
+let kept = {}; // for early.js: what is to be set for each theme
+function read() {
+  try {
+    const { theme, colours, mine, styles } = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    const own = (Array.isArray(mine) ? mine : []).map((t) => ({ ...soundTheme(t), id: t?.id })).filter((t) => t.name && /^own-[\w-]+$/.test(t.id));
+    state = {
+      theme: THEMES.includes(theme) || own.some((t) => t.id === theme) ? theme : 'light',
+      colours: Object.fromEntries(Object.entries(isPlain(colours) ? colours : {}).filter(([t]) => BASES.includes(t)).map(([t, its]) => [t, soundColours(its)])),
+      mine: own,
+    };
+    kept = isPlain(styles) ? styles : {};
+  } catch { /* damaged: as at first */ }
+}
+read();
 
 export const theme = () => state.theme;
+export const mine = () => state.mine;
+/** One's own that is chosen, or undefined */
+export const chosen = () => state.mine.find((t) => t.id === state.theme);
 /** The one that is there now */
 const shown = () => (state.theme === 'auto' ? (dark.matches ? 'dark' : 'light') : state.theme);
-const own = () => state.colours[shown()] ?? {};
+const own = () => chosen()?.colours ?? state.colours[shown()] ?? {};
 export const changes = () => Object.keys(own()).length;
 export const isOwn = (part) => part in own();
 
@@ -59,24 +82,29 @@ export function contrast(one, other) {
   return (a + 0.05) / (b + 0.05);
 }
 
-/** The colour of a part as it is now: #rrggbb */
-export const colourOf = (part) => `#${rgb(getComputedStyle(root).getPropertyValue(`--${part}`)).map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+/** The colour of a part as it is now, or as an element has it: #rrggbb */
+export const colourOf = (part, element = root) => `#${rgb(getComputedStyle(element).getPropertyValue(`--${part}`)).map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 
 /** What is on it is black or white, whichever is easier to read */
 const on = (colour) => (contrast(colour, '#fff') >= contrast(colour, '#000') || contrast(colour, '#fff') >= 4.5 ? '#ffffff' : '#000000');
 
-/** Puts the theme there, with what has been chosen in it */
-function apply() {
-  root.dataset.theme = shown();
-  for (const name of [...ALL, ...Object.keys(WITH_PAGE), ...Object.keys(WITH_CODE), 'on-accent']) root.style.removeProperty(`--${name}`);
-  root.style.removeProperty('color-scheme');
-  const mine = own();
+/** What those colours are in CSS, with what goes with them */
+export function stylesOf(mine) {
   const styles = Object.fromEntries(Object.entries(mine).map(([part, c]) => [`--${part}`, c]));
   const add = (more) => { for (const [name, value] of Object.entries(more)) styles[`--${name}`] = value; };
   if (PARTS.page.some((part) => part in mine)) add(WITH_PAGE);
   if ([...PARTS.page, 'code-paper', 'code-ink'].some((part) => part in mine)) add(WITH_CODE);
   if ('accent' in mine) add({ 'on-accent': on(mine.accent) });
   if ('paper' in mine) styles['color-scheme'] = light(mine.paper) < 0.18 ? 'dark' : 'light'; // the browser's own lists and bars
+  return styles;
+}
+
+/** Puts the theme there, with what has been chosen in it */
+function apply() {
+  root.dataset.theme = chosen()?.base ?? shown();
+  for (const name of [...ALL, ...Object.keys(WITH_PAGE), ...Object.keys(WITH_CODE), 'on-accent']) root.style.removeProperty(`--${name}`);
+  root.style.removeProperty('color-scheme');
+  const styles = stylesOf(own());
   for (const [name, value] of Object.entries(styles)) root.style.setProperty(name, value);
   return styles;
 }
@@ -86,26 +114,53 @@ function set(next) {
   const now = shown();
   // For early.js: also those of the other one, where the computer chooses between two
   const styles = { ...kept, [now]: apply() };
-  kept = styles;
-  try { localStorage.setItem(KEY, JSON.stringify({ ...state, styles })); } catch { /* only for this time */ }
+  kept = Object.fromEntries(Object.entries(styles).filter(([t]) => BASES.includes(t) || state.mine.some((m) => m.id === t)));
+  try { localStorage.setItem(KEY, JSON.stringify({ ...state, styles: kept })); } catch { /* only for this time */ }
   changed();
 }
-let kept = {};
-try { kept = JSON.parse(localStorage.getItem(KEY))?.styles ?? {}; } catch { /* damaged */ }
 
 export const chooseTheme = (theme) => set({ theme });
 /** @param {string | null} colour null: the theme's own */
 export function chooseColour(part, colour) {
   const { [part]: old, ...rest } = own();
-  set({ colours: { ...state.colours, [shown()]: colour ? { ...rest, [part]: colour } : rest } });
+  const colours = colour ? { ...rest, [part]: colour } : rest;
+  if (chosen()) set({ mine: state.mine.map((t) => (t.id === state.theme ? { ...t, colours } : t)) });
+  else set({ colours: { ...state.colours, [shown()]: colours } });
 }
 export const forgetColours = () => set({ colours: { ...state.colours, [shown()]: {} } });
 
+/** What has been changed becomes a theme of its own, and the one that it began with is as before */
+export function saveTheme(name) {
+  const base = shown();
+  const its = { id: `own-${crypto.randomUUID()}`, name, base, colours: own() };
+  set({ theme: its.id, mine: [...state.mine, its], colours: { ...state.colours, [base]: {} } });
+}
+export const nameTheme = (name) => set({ mine: state.mine.map((t) => (t.id === state.theme ? { ...t, name } : t)) });
+/** Takes the chosen one away @returns {() => void} brings it back */
+export function removeTheme() {
+  const { theme, mine } = state;
+  const its = chosen();
+  set({ theme: its.base, mine: mine.filter((t) => t !== its) });
+  return () => set({ theme, mine: [...state.mine, its] });
+}
+export const isTaken = (name) => state.mine.some((t) => t.name === name);
+/** Of somebody else. One that is here already is only chosen. @param {ReturnType<typeof soundTheme>} given @returns {string} what it is called now */
+export function addTheme(given) {
+  const sorted = (t) => JSON.stringify([t.base, Object.entries(t.colours).sort()]);
+  const here = state.mine.find((t) => sorted(t) === sorted(given));
+  if (here) { set({ theme: here.id }); return here.name; }
+  let { name } = given;
+  for (let n = 2; isTaken(name); n++) name = `${given.name} ${n}`;
+  const its = { ...given, name, id: `own-${crypto.randomUUID()}` };
+  set({ theme: its.id, mine: [...state.mine, its] });
+  return name;
+}
+
 /** Those that are hard to read on what is behind them, in words; '' when all are well or none has been changed */
-export function faint() {
-  if (!changes()) return '';
+export function faint(element = root) {
+  if (element === root && !changes()) return '';
   const pairs = [['page', 'ink', 'paper'], ['page', 'ink', 'desk'], ...PARTS.code.slice(1, -1).map((part) => ['code', part, 'code-paper']), ['log', 'log-ink', 'log-paper'], ['serial', 'serial-ink', 'serial-paper']];
-  const found = pairs.filter(([, part, behind]) => contrast(colourOf(part), colourOf(behind)) < 4.5).map(([group, part]) => `${say(`view.colourGroup.${group}`)} – ${say(`view.colour.${part}`)}`);
+  const found = pairs.filter(([, part, behind]) => contrast(colourOf(part, element), colourOf(behind, element)) < 4.5).map(([group, part]) => `${say(`view.colourGroup.${group}`)} – ${say(`view.colour.${part}`)}`);
   return found.length ? say('view.faint', { parts: list([...new Set(found)]) }) : '';
 }
 
@@ -113,5 +168,6 @@ export function faint() {
 export function startTheme(onChange) {
   apply();
   changed = onChange;
+  addEventListener('storage', (e) => { if (e.key === KEY) { read(); apply(); changed(); } }); // in another tab
   dark.addEventListener('change', () => { if (state.theme === 'auto') set({}); });
 }

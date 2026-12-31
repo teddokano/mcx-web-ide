@@ -30,14 +30,14 @@ async function read() {
   }
 }
 
+const number = () => $('release').querySelector('button'); // next to the name, which leads to the source
 const mine = () => RELEASE ?? releases[0]?.number ?? '';
 const old = () => releases.length > 0 && releases[0].number !== mine();
 
 /** In the language of the page, which may have changed */
 export function showRelease() {
-  $('release').textContent = `${NAME} ${mine()}`;
-  if (old()) $('release').append(' ', element('span', { className: 'old', textContent: say('release.old', { number: releases[0].number }) }));
-  $('release').title = say('release.choose');
+  number().textContent = mine();
+  if (old()) number().append(' ', element('span', { className: 'old', textContent: say('release.old', { number: releases[0].number }) }));
   $('release-title').textContent = NAME;
 }
 
@@ -62,7 +62,7 @@ export async function startRelease(busy) {
     $('release-list').replaceChildren(...releases.map((r) => row(r, busy)));
     $('release-note').textContent = wrong ? say('release.failed', { error: wrong }) : !SITE ? say('release.local') : releases.length < 2 ? say('release.only') : busy() ? say('release.busy') : '';
   };
-  $('release').onclick = async () => {
+  number().onclick = async () => {
     show();
     $('releases').showModal();
     await read(); // another may have come since

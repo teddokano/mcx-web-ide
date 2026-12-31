@@ -15,6 +15,7 @@ from pathlib import Path
 web = Path(__file__).resolve().parent.parent / 'web'
 OLD = {'classic.js', 'classic-layout.js'}  # the page as it was, in Japanese only
 JAPANESE = re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')
+KANA = re.compile(r'[\u3040-\u30fa\u30fd-\u30ff]')  # what tells it from Chinese
 wrong = []
 
 
@@ -43,6 +44,8 @@ for path in sorted((web / 'lang').glob('*.json')):
         if isinstance(entry, list) and len(entry) != 2:
             wrong.append(f'{path.name}: {key} has {len(entry)} parts, not 2')
         for text in texts(entry):
+            if path.stem != 'ja' and (KANA if path.stem == 'zh' else JAPANESE).search(text):
+                wrong.append(f'{path.name}: {key} has Japanese in it')
             if set(re.findall(r'</?[^>]+>', text)) - {'<code>', '</code>'}:
                 wrong.append(f'{path.name}: {key} has more than <code> in it')
 
@@ -105,7 +108,8 @@ for path in sorted((web / f'examples/{first}').rglob('*.ino')):
         elif len(path.read_text().split('\n')) != len(twin.read_text().split('\n')):
             wrong.append(f'{twin.relative_to(web)} has not as many lines as in {first}')
 for path in web.glob('examples/*/**/*.ino'):
-    if path.relative_to(web / 'examples').parts[0] != 'ja' and JAPANESE.search(path.read_text()):
+    of = path.relative_to(web / 'examples').parts[0]
+    if of != 'ja' and (KANA if of == 'zh' else JAPANESE).search(path.read_text()):
         wrong.append(f'{path.relative_to(web)} has Japanese in it')
 
 for text in sorted(set(wrong)):

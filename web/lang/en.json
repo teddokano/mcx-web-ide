@@ -6,6 +6,7 @@
   "page": {
     "title": "Make a program for the {board} — mcx-web-ide",
     "notice": "mcx-web-ide (a trial version) is an independent project, and not an official one of NXP or Arduino. Arduino is a trademark of Arduino S.r.l.",
+    "counted": "Visits are counted with GoatCounter, without cookies.",
     "rail": "Sketch and libraries",
     "files": "Files",
     "board": "Board",
@@ -42,9 +43,10 @@
     "connected": "connected",
     "unconnected": "Not connected",
     "chooseBoard": ["Choose the board", "Select Board"],
-    "newBoard": ["Connect a board for the first time…", "Add Board…"],
+    "newBoard": ["Connect a board for the first time…", "Connect New Board…"],
     "addFile": ["Add a file", "New File"],
     "removeFile": ["Remove", "Delete"],
+    "prefs": "Settings",
     "settings": "Open the settings",
     "cursor": "Ln {line}, Col {column}",
     "madeWith": "{board} · Core {core} · -{opt}{eeprom}",
@@ -53,6 +55,7 @@
   },
 
   "menu": {
+    "group": { "file": "File", "code": "Code", "board": "Board", "settings": "Settings" },
     "verify": ["Check that it can be built", "Verify/Compile"],
     "new": ["Start a new one", "New Sketch"],
     "examples": ["More examples", "Examples"],
@@ -63,13 +66,17 @@
     "tidy": ["Tidy up the code", "Auto Format"],
     "libraries": ["Add a library", "Manage Libraries"],
     "librariesFor": ["sensors, displays…", ""],
+    "toFirst": ["Back to the original example", "Restore Original Example"],
     "andMore": "{name} + {n}",
     "settings": ["More settings", "Build Settings"],
     "view": "Appearance",
+    "place": ["Folder to save in", "Default Folder"],
     "window": ["Use it in its own window", "Open in Own Window"],
     "windowKeys": "{a} and {b} work too",
+    "how": "How this page works",
+    "howPage": "./how.html",
     "licenses": ["What this page is made of", "Licenses"],
-    "licensesPage": "./licenses.en.html"
+    "licensesPage": "./licenses.html"
   },
 
   "find": {
@@ -88,7 +95,7 @@
   },
 
   "note": {
-    "kept": ["Saved automatically", "Auto-saved"],
+    "kept": ["Saved automatically in this browser", "Auto-saved in browser"],
     "noRoom": "Cannot save. The browser seems to be short of space ({error})",
     "fileRemoved": ["{file} has been removed.", "{file} has been deleted."],
     "leftOut": "{file} is not compiled where it is (as in the Arduino IDE). Put files to be compiled into a folder called “src”.",
@@ -103,6 +110,9 @@
     "notReadMore": "{files} and {n} more",
     "fileName": "“{name}”",
     "saved": "Saved in the folder “{name}”.",
+    "savedIn": "Saved as “{name}” in the folder “{place}”.",
+    "first": "This is the original example again.",
+    "firstBack": "“{title}”, as it was before, is in “Open” again.",
     "notInProject": "The core's version and the libraries could not be written to {file}: {error}",
     "notSaved": "Cannot save: {error}",
     "linkCopied": "The link has been copied.",
@@ -146,6 +156,7 @@
   "guide": {
     "progress": "Progress",
     "messages": "Messages during the build",
+    "toResult": "Go to the details",
     "output": ["Details", "Output"],
     "try": "Try this",
     "written": ["It is running", "Uploaded"],
@@ -158,7 +169,7 @@
     "usb": "With the USB connectors at the top, use the one on the right, marked “MCU-Link”.",
     "first": "Choose “MCU-LINK…” in the list that comes up, and press “Connect”",
     "firstDetail": "The list comes up only the first time. This replaces the program that is on the board.",
-    "none": ["No board has been chosen yet", "No board selected"],
+    "none": ["No board has been chosen yet", "No board connected"],
     "noneDetail": ["Press “Run on the board”, and choose “MCU-LINK…” in the list that comes up. It does so only the first time.", "Press “Upload”, and select “MCU-LINK…” in the list. It comes up only the first time."],
     "choosing": ["Choose “MCU-LINK…” in the list, and press “Connect”", "Select “MCU-LINK…” and press “Connect”"],
     "noParts": "The parts for a build are missing",
@@ -181,7 +192,7 @@
     "erase": "Erase",
     "write": "Write",
     "check": "Verify",
-    "notChosen": ["No board was chosen", "No board selected"],
+    "notChosen": ["No board was chosen", "No board connected"],
     "notChosenDetail": "If there is no “MCU-LINK…” in the list, check that the cable is in the connector marked “MCU-Link”, and that it is not a cable for charging only.",
     "notWritten": ["It could not be run", "Upload failed"],
     "locked": ["The board is locked", "Board Locked"],
@@ -318,7 +329,10 @@
     "examples": "Examples",
     "examplesNote": ["The board is all you need", "No wiring needed"],
     "more": "More examples",
+    "for": "For the {boards}",
+    "forWhich": ["For which board?", "Board to open it for"],
     "now": "open now",
+    "changed": ["changed from the example", "modified example"],
     "remove": "Delete",
     "removeOne": "Delete “{title}”",
     "removed": "“{title}” has been deleted",
@@ -339,6 +353,7 @@
     "added": ["Library that you have added: {name}", "Added library: {name}"],
     "bundled": "Libraries that come with the core",
     "core": { "Arduino_incompatible_API": "Features of this board only", "Arduino_compatible_API": "To check what the core can do", "release_check": "To check the core before a release" },
+    "with": " ({boards})",
     "count": { "one": "1 example", "other": "{n} examples" },
     "none": "Not found. Try another word.",
     "first": {
@@ -529,7 +544,7 @@
     "last": ["Last changed by the AI: {files}", "Last AI change: {files}"],
     "text": {
       "used": "What I use",
-      "board": "Board: NXP {name} (Arm Cortex-M33, {mhz} MHz; {flash} KB of flash and {ram} KB of RAM for the sketch)",
+      "board": "Board: NXP {name} (Arm {cpu}, {mhz} MHz; {flash} KB of flash and {ram} KB of RAM for the sketch)",
       "core": "Core: mcx-arduino-core {core} (compatible with Arduino, {link} )",
       "build": "Compiler: clang, C++20",
       "libraries": "Added libraries: {names}",
@@ -656,6 +671,7 @@
   },
 
   "release": {
+    "source": "Open the source code on GitHub",
     "choose": "Choose another version",
     "about": "If a new version gives you trouble, you can go back to an earlier one. Your programs are there in every version. The usual address always opens the latest.",
     "newest": "latest",
@@ -798,6 +814,41 @@
     }
   },
 
+  "place": {
+    "path": ["Where the folder is (path)", "Path of the folder"],
+    "hintMac": "Paste it to see it in place of the name. In the Finder, select the folder and press ⌥⌘C to copy it. Paste it again when you move the folder.",
+    "hintWindows": "Paste it to see it in place of the name. In the File Explorer, select the folder and press Ctrl+Shift+C to copy it. Paste it again when you move the folder.",
+    "hint": "Paste it to see it in place of the name. Paste it again when you move the folder.",
+    "pathWrong": "It is not used, as it does not end with “{name}”. Please paste the path of the folder that you have chosen.",
+    "about": ["Once there is one, “Save to this computer” puts new programs into it without asking where. “Open from this computer” starts there too.", "Once set, new sketches are saved in it without asking where. “Open Folder” starts there too. It can be the sketchbook of the Arduino IDE."],
+    "none": ["None yet (you are asked when you save)", "Not set (asked when saving)"],
+    "choose": ["Choose a folder", "Choose Folder"],
+    "another": ["Choose another folder", "Change"],
+    "forget": ["Do not use it any more", "Clear"],
+    "note": ["What you write is always kept in this browser by itself. The folder is written to only when you save.", "The folder is written to only when you save. What you edit is auto-saved in the browser."],
+    "always": ["Always save here", "Always Save Here"],
+    "set": "From now on, new ones are saved in the folder “{name}”.",
+    "notAllowed": "Writing to the folder “{name}” was not allowed. Save again to be asked once more.",
+    "gone": "The folder “{name}” cannot be found. Please choose it again in the menu, under “{menu}”."
+  },
+
+  "theme": {
+    "save": ["Save as a theme", "Save as Theme"],
+    "saved": "The theme “{name}” has been saved.",
+    "name": "Name of the theme",
+    "rename": "Rename",
+    "remove": "Delete",
+    "share": ["Give it to somebody as a link", "Share as Link"],
+    "copied": "The link to this theme has been copied.",
+    "keeps": "changes are kept in “{name}”",
+    "long": "The name is too long. It can have up to 40 characters.",
+    "received": ["Here is a theme for you", "Shared theme"],
+    "receivedAbout": "It changes only the colours of this page, not your programs or other settings.",
+    "add": ["Add and use it", "Add and Use"],
+    "added": "The theme “{name}” has been added. You can change it at any time under “Appearance” in the menu.",
+    "unreadable": "The theme in this link cannot be read. Perhaps the link has been cut short."
+  },
+
   "flash": {
     "noUsb": "This browser has no WebUSB. Please use Chrome or Edge on a computer.",
     "otherBoard": "This is not an {board}: {name}. Nothing has been written.",
@@ -873,7 +924,7 @@
       "noTone": "Stops the sound on {pin}",
       "attachInterrupt": "Has a command run at the moment when a pin changes",
       "wireBegin": "Gets I2C ready (two wires for sensors and the like)",
-      "wire1Begin": "Gets the wires to the board's temperature sensor ready",
+      "wire1Begin": "Gets the wires to the sensor on the board ready",
       "beginTransmission": "Begins to send to the part with the number “{address}”",
       "endTransmission": "Sends what has been put together to the part",
       "wireWrite": "Puts “{value}” in line to be sent to the part",

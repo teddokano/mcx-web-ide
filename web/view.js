@@ -4,15 +4,19 @@
 
 import { hint, key, onWindowChange } from './keys.js';
 import { LANGUAGES, chooseLanguage, language, say, speakUsual } from './lang.js';
-import { PARTS, THEMES, changes, chooseColour, chooseTheme, colourOf, faint, forgetColours, isOwn, startTheme, theme } from './theme.js';
+import { askName } from './ask.js';
+import { linkToTheme, onlyHere, themeInLink } from './share.js';
+import {
+  PARTS, THEMES, addTheme, changes, chooseColour, chooseTheme, chosen, colourOf, faint, forgetColours, isOwn, isTaken, mine, nameTheme, removeTheme, saveTheme, startTheme, stylesOf, theme,
+} from './theme.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
 
 /** The buttons that can be there, in their order. The menu has all of them */
-const BUTTONS = ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'save', 'search', 'tidy', 'ai', 'monitor'];
+const BUTTONS = ['verify', 'run', 'state', 'new', 'save', 'examples', 'libraries', 'search', 'tidy', 'ai', 'monitor'];
 /** Those that can be in the bar on the left instead of at the top */
-const RAIL = ['bar-new', 'open', 'bar-examples', 'bar-libraries', 'bar-save', 'bar-search', 'bar-tidy', 'bar-ai'];
+const RAIL = ['bar-new', 'open', 'bar-save', 'bar-examples', 'bar-libraries', 'bar-search', 'bar-tidy', 'bar-ai'];
 
 const MODES = {
   beginner: {
@@ -25,7 +29,7 @@ const MODES = {
     has: {
       words: 'usual', icons: true, rail: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
       tabs: true, line: true, output: true, monitor: true, serial: true, inside: true, graph: false, keys: true,
-      bar: ['verify', 'run', 'state', 'new', 'examples', 'libraries', 'search', 'tidy', 'ai', 'monitor'],
+      bar: ['verify', 'run', 'state', 'new', 'save', 'examples', 'libraries', 'search', 'tidy', 'ai', 'monitor'],
     },
   },
   custom: {},
@@ -97,6 +101,7 @@ export function knows() { return view.words === 'usual'; }
 /** Whether it offers more than what a beginner needs, in whichever words */
 export function offersMore() { return state.mode !== 'beginner'; }
 
+export const viewMode = () => state.mode;
 export const modeTitle = () => say(`view.mode.${state.mode}`);
 
 let changed = () => {};
@@ -144,7 +149,7 @@ function arrange() {
   if (below) $('dock').append($('guide'), $('talk-grip'), $('talk'));
   else $('desk').append($('guide'), $('board-grip'), $('talk'));
   const tools = RAIL.map($);
-  if (rail) $('rail').append(...tools);
+  if (rail) $('bar-prefs').before(...tools);
   else $('bar-state').after(...tools);
   $('rail').hidden = !railed;
   $('rail-toggle').hidden = !rail;
@@ -186,6 +191,8 @@ function arrange() {
   if (view.inside) $('input').placeholder = say('talk.inputInside');
   // For a beginner the menu stays short
   for (const e of document.querySelectorAll('[data-for=known]')) e.hidden = !offersMore();
+  for (const e of document.querySelectorAll('[data-for=plain]')) e.hidden = offersMore();
+  $('menu-language').replaceChildren(languageRow());
   for (const e of document.querySelectorAll('kbd[data-keys]')) {
     e.textContent = hint(e.dataset.keys, view.keys);
     e.hidden = !e.textContent;
@@ -318,36 +325,107 @@ function languageRow() {
   const names = [...new Set([say('view.language'), 'Language'])];
   const select = element('select', {
     onchange: async () => {
+      const place = select.closest('#language, #menu-language').id;
       await chooseLanguage(select.value).then(() => { arrange(); changed(); }, console.error); // without a connection it stays as it is
-      show();
-      $('language').querySelector('select').focus();
+      if ($('view').open) show();
+      $(place).replaceChildren(languageRow());
+      $(place).querySelector('select').focus();
     },
   }, ...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
   select.value = language();
   return element('label', { className: 'choice' }, element('span', {}, names[0], ...(names[1] ? [' ', element('small', { textContent: names[1], lang: 'en' })] : [])), select);
 }
 
-/** A little of the code as a theme has it */
-function swatch(name) {
+/** A little of the code as a theme has it @param {Record<string, string>} [colours] in place of its own */
+function swatch(name, colours = {}) {
   const word = (kind, textContent) => element('span', { className: `t-${kind}`, textContent });
   const piece = element('span', { className: 'swatch', ariaHidden: 'true' }, word('type', 'int'), ' led = ', word('number', '13'), ';\n', word('comment', '// 0 1 2'));
   piece.dataset.theme = name;
+  for (const [property, value] of Object.entries(stylesOf(colours))) piece.style.setProperty(property, value);
   return piece;
 }
 
-/** The themes; and, out of sight until somebody wants them, the colours one by one */
+/** The themes, one's own after the others; and, out of sight until somebody wants them, the colours one by one */
 function showColours() {
-  const themes = THEMES.map((name) => element('label', { className: 'theme' },
-    element('span', { className: 'swatches' }, ...(name === 'auto' ? ['light', 'dark'] : [name]).map(swatch)),
-    element('span', {}, element('input', { type: 'radio', name: 'theme', checked: name === theme(), onchange: () => { chooseTheme(name); showSingle(); } }), say(`view.theme.${name}`))));
+  const card = (id, name, ...swatches) => element('label', { className: 'theme' },
+    element('span', { className: 'swatches' }, ...swatches),
+    element('span', {}, element('input', { type: 'radio', name: 'theme', value: id, checked: id === theme(), onchange: () => { chooseTheme(id); showSingle(); } }), element('span', { textContent: name })));
+  const themes = [
+    ...THEMES.map((name) => card(name, say(`view.theme.${name}`), ...(name === 'auto' ? ['light', 'dark'] : [name]).map((n) => swatch(n)))),
+    ...mine().map(({ id, name, base, colours }) => card(id, name, swatch(base, colours))),
+  ];
+  const does = (id, key, onclick) => element('button', { id, type: 'button', textContent: say(key), onclick });
   const open = $('single')?.open ?? false;
   $('colours').replaceChildren(
     element('h3', { textContent: `${say('view.colours')} ` }, element('small', { textContent: say('view.coloursNote') })),
     element('div', { id: 'themes', role: 'radiogroup', ariaLabel: say('view.colours') }, ...themes),
-    element('p', { id: 'faint', role: 'status' }),
-    element('details', { id: 'single', open }, element('summary', {}), element('div', {}), element('button', { id: 'all-usual', type: 'button', textContent: say('view.coloursUsual'), onclick: () => { forgetColours(); showSingle(); } })));
+    element('div', { id: 'theme-does' }, does('theme-share', 'theme.share', shareTheme), does('theme-rename', 'theme.rename', renameTheme), does('theme-remove', 'theme.remove', dropTheme)),
+    element('p', { id: 'theme-note', role: 'status' }),
+    element('p', { id: 'faint', className: 'faint', role: 'status' }),
+    element('details', { id: 'single', open }, element('summary', {}), element('div', {}),
+      element('div', { className: 'does-with' }, does('save-theme', 'theme.save', keepTheme), does('all-usual', 'view.coloursUsual', () => { forgetColours(); showSingle(); }))));
   showSingle();
 }
+/** After there is one more or less; the chosen one has the cursor */
+function showThemes(text = '', ...way) {
+  showColours();
+  $('themes').querySelector(':checked').focus();
+  $('theme-note').replaceChildren(text, ...way);
+}
+const askTheme = (title, name, does) => askName({
+  title, label: say('theme.name'), does, name,
+  wrong: (n) => (!n ? say('name.empty') : [...n].length > 40 ? say('theme.long') : n !== name && isTaken(n) ? say('name.taken', { name: n }) : ''),
+});
+async function keepTheme() {
+  const name = await askTheme(say('theme.save'), '', say('bar.save'));
+  if (!name) return;
+  saveTheme(name);
+  showThemes(say('theme.saved', { name }));
+}
+async function renameTheme() {
+  const name = await askTheme(say('theme.rename'), chosen().name, say('theme.rename'));
+  if (!name) return;
+  nameTheme(name);
+  showThemes();
+}
+function dropTheme() {
+  const { name } = chosen();
+  const back = removeTheme();
+  showThemes(say('shelf.removed', { title: name }), ' ', element('button', { type: 'button', textContent: say('shelf.back'), onclick: () => { back(); showThemes(); } }));
+}
+async function shareTheme() {
+  try {
+    await navigator.clipboard.writeText(linkToTheme(chosen()));
+    $('theme-note').textContent = `${say('theme.copied')}${say('between')}${onlyHere() ? say('note.linkHere') : ''}`;
+  } catch (error) {
+    $('theme-note').textContent = say('note.linkFailed', { error: error.message });
+  }
+}
+
+/** Shows the theme in the page's address, when there is one, and asks whether it is wanted @param {(text: string, seconds?: number, way?: [string, () => void]) => void} note */
+export function offerTheme(note) {
+  try {
+    const given = themeInLink();
+    if (!given) return false;
+    const piece = swatch(given.base, given.colours);
+    $('theme-seen').replaceChildren(element('span', { className: 'swatches' }, piece), element('span', { textContent: given.name }));
+    $('theme-dialog').showModal();
+    $('theme-faint').textContent = faint(piece);
+    $('theme-add').onclick = () => {
+      const before = theme();
+      const name = addTheme(given);
+      $('theme-dialog').close();
+      if ($('view').open) showThemes();
+      note(say('theme.added', { name }), 20, [say('shelf.back'), () => { chooseTheme(before); note(''); }]);
+    };
+    $('theme-add').focus();
+    return true;
+  } catch (error) {
+    note(error.message, 20);
+    return true;
+  }
+}
+
 function showSingle() {
   $('single').querySelector('div').replaceChildren(...Object.entries(PARTS).map(([group, parts]) => element('section', {}, element('h4', { textContent: say(`view.colourGroup.${group}`) }), ...parts.map((part) => {
     const name = say(`view.colour.${part}`);
@@ -365,8 +443,14 @@ function follow() {
     if (input.value !== colourOf(part)) input.value = colourOf(part);
     input.closest('.colour').querySelector('button').hidden = !isOwn(part);
   }
-  $('single').querySelector('summary').replaceChildren(`${say('view.eachColour')} `, element('small', { textContent: changes() ? say('view.coloursOwn', { n: changes() }) : '' }));
-  $('all-usual').hidden = !changes();
+  const its = chosen();
+  $('single').querySelector('summary').replaceChildren(`${say('view.eachColour')} `, element('small', { textContent: its ? say('theme.keeps', { name: its.name }) : changes() ? say('view.coloursOwn', { n: changes() }) : '' }));
+  $('all-usual').hidden = $('save-theme').hidden = Boolean(its) || !changes();
+  $('theme-does').hidden = !its;
+  if (its) { // its own picture changes too
+    const picture = $('themes').querySelector(':checked')?.closest('.theme').querySelector('.swatch');
+    picture?.replaceWith(swatch(its.base, its.colours));
+  }
   $('faint').textContent = faint();
 }
 

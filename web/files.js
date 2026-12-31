@@ -109,9 +109,10 @@ export async function readFolder(parent, path) {
   return new Map(await Promise.all(found.map(async ([name, handle]) => [name, new Uint8Array(await (await handle.getFile()).arrayBuffer())])));
 }
 
-export async function openSketch() {
+/** @param {FileSystemDirectoryHandle | null} [place] where to begin to look for it */
+export async function openSketch(place = null) {
   supported();
-  return readSketch(await window.showDirectoryPicker({ id: 'sketch', mode: 'readwrite' }));
+  return readSketch(await window.showDirectoryPicker({ id: 'sketch', mode: 'readwrite', ...(place ? { startIn: place } : {}) }));
 }
 
 export async function writeFiles(folder, files) {
@@ -129,18 +130,21 @@ export async function writeFiles(folder, files) {
 /**
  * Saves into the folder the sketch came from, or into a new one inside a folder to be chosen.
  * @param {(name: string) => boolean} mayReplace asked when the new folder is there already
+ * @param {{ place?: FileSystemDirectoryHandle | null, chosen?: (parent: FileSystemDirectoryHandle) => void }} [where]
+ * place: the folder for a new one, else it is asked for, and chosen() is told of it
  * @returns {Promise<FileSystemDirectoryHandle | null>} null when not saved
  */
-export async function saveSketch({ name, files, folder }, mayReplace) {
+export async function saveSketch({ name, files, folder }, mayReplace, { place = null, chosen } = {}) {
   if (folder?.name !== name) {
     supported();
-    const parent = await window.showDirectoryPicker({ id: 'sketchbook', mode: 'readwrite' });
+    const parent = place ?? await window.showDirectoryPicker({ id: 'sketchbook', mode: 'readwrite' });
     const exists = await parent.getDirectoryHandle(name).then(() => true, (e) => {
       if (e.name === 'NotFoundError') return false;
       throw e;
     });
     if (exists && !mayReplace(name)) return null;
     folder = await parent.getDirectoryHandle(name, { create: true });
+    if (!place) chosen?.(parent);
   }
   await writeFiles(folder, files);
   return folder;

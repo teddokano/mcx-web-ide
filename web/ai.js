@@ -34,7 +34,7 @@ export function factsOf(board) {
 export function usedBy({ board, core, options, libraries }) {
   const { name, facts } = BOARDS[board];
   return [
-    say('ai.text.board', { name, mhz: facts.mhz, flash: options.eeprom === 'off' ? facts.flash + 16 : facts.flash, ram: facts.ram }),
+    say('ai.text.board', { name, cpu: facts.cpu ?? 'Cortex-M33', mhz: facts.mhz, flash: options.eeprom === 'off' ? facts.flash + 16 : facts.flash, ram: facts.ram }),
     say('ai.text.core', { core, link: CORE + core }), say('ai.text.build'),
     libraries.length ? say('ai.text.libraries', { names: list(libraries.map((l) => `${l.name} ${l.version}`)) }) : say('ai.text.noLibraries'),
   ];

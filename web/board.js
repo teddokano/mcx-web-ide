@@ -128,7 +128,7 @@ const box = (x, y, width, height, fill, more = {}) => element('rect', { x, y, wi
 const dot = ([cx, cy], r, fill, more = {}) => element('circle', { cx, cy, r, fill, ...more });
 
 function drawing(board, detailed) {
-  const { height, pins, usb, network, chip, link, mikrobus: [left, right, top], buttons, led, sensor, name, more = [], screen } = LAYOUTS[board];
+  const { height, pins, usb, network, chip, link, mikrobus: [left, right, top], buttons, led, sensor, more = [], screen } = LAYOUTS[board];
   const socket = '#0b0c0e';
   const metal = '#c3c8d0';
   const black = '#3b3e45';
@@ -158,7 +158,6 @@ function drawing(board, detailed) {
     }
     const text = (x, y, size, words, more = {}) => element('text', { x, y, 'font-size': size, fill: '#aeb4bf', 'text-anchor': 'middle', ...more }, words);
     for (const [label, [x, y]] of Object.entries(buttons)) out.push(text(x, label === 'RESET' && y + 6 > pins - 1.4 ? y - 3.2 : y + 5.3, 2.1, label));
-    out.push(text(26.8, name, 3.1, BOARDS[board].name, { 'font-weight': 600, fill: '#e3e6ec' }));
   }
   return out;
 }
@@ -178,16 +177,19 @@ export class BoardView {
   #svg;
   #lines = element('svg', { class: 'lines', 'aria-hidden': 'true' });
   #labels = Object.assign(document.createElement('div'), { className: 'labels' });
+  #name = Object.assign(document.createElement('button'), { type: 'button', className: 'board-name' }); // it is where another board is chosen
   #drawn = null; // the board that the picture is of
   #state = { files: {}, plug: null, parts: [] };
   #chosen = null;
 
-  /** @param {HTMLElement} box @param {(part: { names: string[] }) => void} onPart when a label is pressed */
-  constructor(box, onPart) {
+  /** @param {HTMLElement} box @param {(part: { names: string[] }) => void} onPart when a label is pressed
+   * @param {(button: HTMLElement) => void} onName when the board's name is */
+  constructor(box, onPart, onName) {
     this.#box = box;
     this.#onPart = onPart;
     this.#svg = element('svg', { class: 'board', role: 'img' });
-    box.replaceChildren(this.#svg, this.#lines, this.#labels);
+    this.#name.onclick = () => onName(this.#name);
+    box.replaceChildren(this.#svg, this.#lines, this.#labels, this.#name);
     new ResizeObserver(() => this.#place()).observe(box);
   }
 
@@ -232,6 +234,9 @@ export class BoardView {
     const [x, width] = LAYOUTS[board].usb[1];
     this.#drawBoard();
     this.#svg.setAttribute('aria-label', say('board.picture'));
+    this.#name.textContent = BOARDS[board].name;
+    this.#name.title = say('bar.chooseBoard');
+    this.#name.ariaLabel = `${BOARDS[board].name}: ${say('bar.chooseBoard')}`;
     this.#cable.classList.toggle('in', plug === null);
     const shown = first ? [] : parts; // without the cable too: that is when wires are put in
     this.#lit.replaceChildren(
@@ -271,6 +276,10 @@ export class BoardView {
     const all = this.#box.getBoundingClientRect();
     if (!all.width) return;
     const matrix = this.#svg.getScreenCTM();
+    const name = new DOMPoint(WIDTH / 2, LAYOUTS[this.#state.board]?.name ?? 0).matrixTransform(matrix);
+    this.#name.style.left = `${name.x - all.left}px`;
+    this.#name.style.top = `${name.y - all.top}px`;
+    this.#name.style.fontSize = `${Math.max(10, Math.min(14, 3.6 * matrix.a))}px`;
     const labels = [...this.#labels.children].filter((e) => e.part_)
       .map((e) => ({ e, height: e.offsetHeight, at: new DOMPoint(...e.part_.at).matrixTransform(matrix) }))
       .sort((a, b) => a.at.y - b.at.y || b.at.x - a.at.x);

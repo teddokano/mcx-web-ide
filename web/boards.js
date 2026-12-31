@@ -11,7 +11,7 @@
 //   uart: the LPUART behind Serial, which goes to the MCU-Link: see nudge() in flash.js
 //   uartKind: where its registers are and what clocks it, if not as in the others
 //   speed: kHz of the wires to the chip; without it, flash.js has one    tries: how often, if it fails
-//   facts: what an AI is told of it (ai.js), from the core's PIN_MAPPING_*.md. flash, ram: KB for a sketch; adc, pwm: the pins for analogRead()
+//   facts: what an AI is told of it (ai.js), from the core's PIN_MAPPING_*.md. cpu: if not Cortex-M33; flash, ram: KB for a sketch; adc, pwm: the pins for analogRead()
 //     and analogWrite(); adcAfter, spiAfter: [pins, resistors] that have to be changed on the board first; serial1: its RX and TX, if there is one;
 //     pwmOne: only one of these at a time; shared: pins that parts of the board are on too
 const WITH_THERMOMETER = ['BlinkSerial', 'ButtonLed', 'TemperatureGraph', 'ColorBySerial'];
@@ -29,7 +29,7 @@ export const BOARDS = {
   frdm_mcxc444: { name: 'FRDM-MCXC444', menus: ['opt'], lessons: WITH_ACCELEROMETER, sensor: 'accelerometer',
     chip: 'C444', uart: 0x40054000, uartKind: { baud: 0, data: 0xc, clock: 48e6 }, probe: /MCXC444/i, settings: './mcxc444.yaml', own: true,
     die: { address: 0x40048024, mask: 0x3ff0000, shift: 16, value: 0x216 }, open: { address: 0x40c, value: 0xffff3bfe }, speed: 4000, tries: 3,
-    facts: { mhz: 48, flash: 248, ram: 32, adc: 'A0-A5', pwm: 'D3, D5, D6, D9, D10', pwmOne: 'D5, D6, D9', shared: { green: 'D13', blue: 'D6', SW3: 'D4' } } },
+    facts: { cpu: 'Cortex-M0+', mhz: 48, flash: 248, ram: 32, adc: 'A0-A5', pwm: 'D3, D5, D6, D9, D10', pwmOne: 'D5, D6, D9', shared: { green: 'D13', blue: 'D6', SW3: 'D4' } } },
   // While a sketch runs, stopping these chips fails now and then, and goes
   // well the next time; at 4 MHz it did not fail (the core's tools/upload_probe-rs.sh)
   frdm_mcxn236: { name: 'FRDM-MCXN236', menus: ['opt'], lessons: WITH_ACCELEROMETER, sensor: 'accelerometer',

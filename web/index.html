@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>mcx-web-ide</title>
-<meta name="description" content="Write programs for NXP's FRDM-MCXA153 and run them on it, with nothing but the browser. NXPのFRDM-MCXA153のプログラムを、ブラウザーだけで書いて動かすページ。">
+<meta name="description" content="Write programs for NXP's FRDM-MCX boards and run them there, with nothing but the browser. NXPのFRDM-MCXボードのプログラムを、ブラウザーだけで書いて動かすページ。 只用浏览器，编写并运行NXP FRDM-MCX开发板的程序。">
 <script src="./early.js"></script>
 <link rel="stylesheet" href="./style.css">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 </head>
 <body class="app starting">
-<nav id="rail" data-say-aria-label="page.rail" hidden></nav>
+<nav id="rail" data-say-aria-label="page.rail" hidden><button id="bar-prefs" data-icon="gear" popovertarget="prefs" data-say="bar.prefs"></button></nav>
+<div id="prefs" class="menu" popover>
+  <button id="prefs-settings"><span data-say="menu.settings"></span><kbd data-keys="settings"></kbd></button>
+  <button id="prefs-view"><span data-say="menu.view"></span><kbd data-keys="view"></kbd></button>
+  <button id="prefs-place"><span data-say="menu.place"></span></button>
+</div>
 <main id="code">
   <header>
     <button id="rail-toggle" data-icon="rail" class="bar" aria-controls="rail" hidden></button>
@@ -31,27 +36,37 @@
     <div id="boards" class="menu" role="menu" data-say-aria-label="page.board" popover></div>
     <div id="menu" class="menu" popover>
       <button id="menu-verify" data-for="known"><span data-say="menu.verify"></span><kbd data-keys="verify"></kbd></button>
+      <p class="group" data-for="plain" data-say="menu.group.file"></p>
       <button id="menu-new" data-for="known"><span data-say="menu.new"></span><kbd data-keys="new"></kbd></button>
       <button id="menu-open" data-for="known"><span data-say="bar.open"></span><kbd data-keys="open"></kbd></button>
       <button id="menu-examples" data-for="known"><span data-say="menu.examples"></span></button>
-      <hr data-for="known">
       <button id="save"><span data-say="menu.save"></span><kbd data-keys="save"></kbd></button>
       <button id="share"><span data-say="menu.share"></span></button>
       <button id="publish" data-for="known"><span data-say="menu.publish"></span></button>
+      <hr data-for="known">
+      <p class="group" data-for="plain" data-say="menu.group.code"></p>
       <button id="search"><span data-say="menu.find"></span><kbd data-keys="find"></kbd></button>
       <button id="menu-tidy"><span data-say="menu.tidy"></span><kbd data-keys="tidy"></kbd></button>
       <button id="menu-ai"><span data-say="bar.ai"></span></button>
       <button id="add-file"><span data-say="bar.addFile"></span><kbd data-keys="addFile"></kbd></button>
-      <hr>
       <button id="add-library"><span data-say="menu.libraries"></span><small></small><kbd data-keys="libraries"></kbd></button>
+      <button id="to-first" hidden data-say="menu.toFirst"></button>
+      <hr data-for="known">
+      <p class="group" data-for="plain" data-say="menu.group.board"></p>
+      <button id="choose"><span data-say="bar.chooseBoard"></span><small></small></button>
       <button id="menu-monitor" data-for="known"><span data-say="bar.monitor"></span><kbd data-keys="monitor"></kbd></button>
-      <button id="choose" data-say="bar.chooseBoard"></button>
-      <button id="open-settings"><span data-say="menu.settings"></span><small></small><kbd data-keys="settings"></kbd></button>
+      <hr data-for="known">
+      <p class="group" data-for="plain" data-say="menu.group.settings"></p>
+      <div id="menu-language"></div>
       <button id="open-view"><span data-say="menu.view"></span><small></small><kbd data-keys="view"></kbd></button>
+      <button id="open-place"><span data-say="menu.place"></span><small></small></button>
+      <button id="open-settings"><span data-say="menu.settings"></span><small></small><kbd data-keys="settings"></kbd></button>
       <button id="own-window" hidden><span data-say="menu.window"></span><small></small></button>
       <hr>
+      <a data-say-href="menu.howPage" data-say="menu.how"></a>
       <a data-say-href="menu.licensesPage" data-say="menu.licenses"></a>
       <p data-say="page.notice"></p>
+      <p class="counted" data-say="page.counted" hidden></p>
     </div>
   </header>
   <div id="tabs" role="tablist" data-say-aria-label="page.files" hidden></div>
@@ -69,7 +84,7 @@
   </form>
   <div id="editor"></div>
   <div id="editor-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.editor" tabindex="0"></div>
-  <div id="foot"><p id="meaning"><code></code><span></span></p><button id="release"></button></div>
+  <div id="foot"><p id="meaning"><code></code><span></span></p><span id="release"><a href="https://github.com/teddokano/mcx-web-ide" target="_blank" rel="noopener" data-say-title="release.source">mcx-web-ide</a><button data-say-title="release.choose"></button></span></div>
   <div id="dock-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.dock" tabindex="0" hidden></div>
   <div id="dock" hidden><div id="talk-grip" class="grip" role="separator" aria-orientation="vertical" data-say-aria-label="grip.talk" tabindex="0"></div></div>
   <div id="line" hidden><span id="cursor"></span><button id="made-with" data-say-title="bar.settings"></button></div>
@@ -77,10 +92,10 @@
 <div id="divider" class="grip" role="separator" aria-orientation="vertical" data-say-aria-label="grip.side" tabindex="0"></div>
 <aside id="desk" data-say-aria-label="page.board">
   <div id="board"></div>
-  <div id="go"><button id="run"><span data-say="bar.run"></span></button></div>
+  <div id="go"><button id="result" data-say-title="guide.toResult" hidden><span class="mark"></span><span></span></button><button id="run"><span data-say="bar.run"></span></button></div>
   <section id="guide" data-kind="rest">
     <div id="guide-head">
-      <span id="mark" role="progressbar" data-say-aria-label="guide.progress" hidden></span>
+      <span id="mark" class="mark" role="progressbar" data-say-aria-label="guide.progress" hidden></span>
       <p id="guide-text" role="status"></p>
       <span id="guide-board" hidden></span>
       <p id="guide-detail" role="status"></p>
@@ -233,6 +248,26 @@
     <p id="name-hint" class="quiet"></p>
     <p id="name-wrong" class="wrong" role="alert"></p>
   </form>
+</dialog>
+<dialog id="place" aria-labelledby="place-title">
+  <header><h2 id="place-title" data-say="menu.place"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="place.about"></p>
+  <div class="lead"><strong id="place-name"></strong><span class="does"><button id="place-choose"></button><button id="place-forget" data-say="place.forget"></button></span></div>
+  <p id="place-wrong" class="wrong" role="alert"></p>
+  <div id="place-where">
+    <label for="place-path" data-say="place.path"></label>
+    <input id="place-path" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="place-hint place-path-wrong">
+    <p id="place-hint" class="quiet"></p>
+    <p id="place-path-wrong" class="wrong" role="status"></p>
+  </div>
+  <p class="quiet" data-say="place.note"></p>
+</dialog>
+<dialog id="theme-dialog" aria-labelledby="theme-title">
+  <header><h2 id="theme-title" data-say="theme.received"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="theme.receivedAbout"></p>
+  <div id="theme-seen" class="theme"></div>
+  <p id="theme-faint" class="faint"></p>
+  <button id="theme-add" class="primary" data-say="theme.add"></button>
 </dialog>
 <dialog id="view" aria-labelledby="view-title">
   <header><h2 id="view-title" data-say="menu.view"></h2><button class="close" data-say-aria-label="page.close">×</button></header>

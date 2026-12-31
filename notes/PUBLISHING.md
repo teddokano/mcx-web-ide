@@ -5,7 +5,7 @@
 ## 作り方と試し方
 
 1. 部品をそろえる（[BROWSER_BUILD.md](BROWSER_BUILD.md)、[CORE_VERSIONS.md](CORE_VERSIONS.md)、`tools/make_probe.py`、`tools/make_format.py`。`probe-web`の版を変えたら`tools/make_flash_algo.py`も）
-2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（123ファイル、57.2MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
+2. `python3 tools/make_site.py` … `build/site/mcx-web-ide/`に一式を作る（136ファイル、57.4MB、いちばん大きいファイルは19.4MB。前の画面の`classic.*`は入れない）
 3. `python3 tools/serve.py 8154 build/site` … http://localhost:8154/mcx-web-ide/ で、公開先と同じ下の階層に置いた形を試す
 
 - リリースごとのファイルは、中身から作った名前のフォルダー（`v/…/`）に入る。更新の途中で、古いファイルと新しいファイルが混ざらない。大きい部品は`parts/`で共有する。前のバージョンの残し方は[RELEASES.md](RELEASES.md)
@@ -23,7 +23,7 @@ GitHub Pagesを使う場合、公式の制限は、サイト1GB、1か月100GB�
 
 ## ライセンス
 
-`web/licenses.html`（メニューの「このページの部品とライセンス」からリンク）に、部品、ライセンス、ソースの場所を書いた。全文は`tools/make_sdk.py`などが部品と一緒に置く。
+`web/licenses.html`と日本語の`web/licenses.ja.html`（メニューの「このページの部品とライセンス」からリンク）に、部品、ライセンス、ソースの場所を書いた。全文は`tools/make_sdk.py`などが部品と一緒に置く。
 法律の専門家の確認は受けていない。
 
 - libgcc・libstdc++（GPLv3＋GCC Runtime Library Exception 3.1）: `libgcc.a`そのものを配るので、GPLv3の条件に従う。
@@ -53,6 +53,22 @@ GitHub Pagesを使う場合、公式の制限は、サイト1GB、1か月100GB�
 - 切ると、ライブラリの追加は`.zip`と、GitHubのアドレス（経験者向けとカスタム）だけになる。`sketch.yaml`や共有リンクに名前のあるライブラリは、取得できないと表示する
 - 許可が得られたら`python3 tools/make_site.py --library-list`で入れる
 - 画面の名前に「Arduino」は入れず、公式のものではないことをメニューの下に書いた
+
+## アクセス数（`web/count.js`）
+
+GoatCounterで、ページが開かれた回数を数える（ユーザーが決定、2026-12-31。mcx-arduino-coreのplaygroundと同じ方式）。ユーザーが作ったサイトのコード`mcx-web-ide`を入れた（2026-12-31。数は https://mcx-web-ide.goatcounter.com ）。
+
+- 1ドットの画像のアドレスで伝えるもの: `/ide/<言語>/<画面の種類>`と、どのサイトから来たか（`?`と`#`から後ろは除く）。スケッチ、共有リンクの`#`から後ろ、操作は送らない。書き込みに成功した数は数えていない（案は出した）
+- 数えるのは`https://teddokano.github.io/mcx-web-ide/`の下だけ。手元、ほかの人のコピー、自動テスト、枠の中では数えず、「数えています」の文も出さない（メニューの下と、しくみのページ）
+- 画像を読めなかったら、3秒おきに全部で5回まで試す（GoatCounterが接続をときどき切ると、playgroundの記録にある）
+- playgroundと同じログインの、別のサイト。`COUNTER`を空にすると数えず、画面の一文も消える。公開したあと、画面の一文と、GoatCounterに数が出ることを見る
+- 前のバージョンのページは、そのときの`count.js`のまま。止めたいときも、公開済みの版には効かない
+
+## ブラウザーの最低の版（2026-12-31）
+
+Chrome・Edge 129。使っている機能をMDNの対応表と照らし合わせた値で、試したのはChrome 159だけ。
+決めているのはメニューの位置（`position-area`、129）。次は`field-sizing`（123）、`Object.groupBy`（117、無いとエラーになる）、`popover`（114）。
+`FileSystemObserver`（133）は、無ければ3秒ごとに読む。新しい機能を使ったら、READMEの版も見直す。
 
 ## 公開する前に決めること・試すこと
 

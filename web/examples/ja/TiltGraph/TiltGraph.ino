@@ -17,24 +17,27 @@ void setup() {
 
 void loop() {
   Wire1.beginTransmission(SENSOR);
-  Wire1.write(4);  // 4番のレジスターから、x、yの順に入っている
+  Wire1.write(4);  // 4番のレジスターから、x、y、zの順に入っている
   Wire1.endTransmission(false);
 
-  if (Wire1.requestFrom(SENSOR, 4) == 4) {
+  if (Wire1.requestFrom(SENSOR, 6) == 6) {
     float x = readAxis();
     float y = readAxis();
+    float z = readAxis();
 
     Serial.print("x:");
     Serial.print(x);
     Serial.print(",y:");
-    Serial.println(y);
+    Serial.print(y);
+    Serial.print(",z:");
+    Serial.println(z);
   } else {
     Serial.println("センサーを読めません");
   }
   delay(100);
 }
 
-// 1つの向きの値。水平なら0、立てると1か-1に近づく
+// 1つの向きの値。重力の向きに合うほど、1か-1に近づく。水平に置くと、xとyは0、zは1くらい
 float readAxis() {
   int low = Wire1.read();
   int high = Wire1.read();

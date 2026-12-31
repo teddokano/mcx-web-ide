@@ -3,7 +3,7 @@
 // The workers say something too: they are told of the language with each question, see tongue()
 
 /** Each by its own name, for those who can read only that one */
-export const LANGUAGES = { ja: '日本語', en: 'English' };
+export const LANGUAGES = { ja: '日本語', en: 'English', zh: '简体中文' };
 const KEY = 'mcx-web-ide.language';
 
 const known = new Map(); // what has been read

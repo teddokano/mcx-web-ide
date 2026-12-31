@@ -17,24 +17,27 @@ void setup() {
 
 void loop() {
   Wire1.beginTransmission(SENSOR);
-  Wire1.write(4);  // x and then y are in the registers from 4 on
+  Wire1.write(4);  // x, y and z are in the registers from 4 on, in this order
   Wire1.endTransmission(false);
 
-  if (Wire1.requestFrom(SENSOR, 4) == 4) {
+  if (Wire1.requestFrom(SENSOR, 6) == 6) {
     float x = readAxis();
     float y = readAxis();
+    float z = readAxis();
 
     Serial.print("x:");
     Serial.print(x);
     Serial.print(",y:");
-    Serial.println(y);
+    Serial.print(y);
+    Serial.print(",z:");
+    Serial.println(z);
   } else {
     Serial.println("Cannot read the sensor");
   }
   delay(100);
 }
 
-// One direction: 0 when it is level, near 1 or -1 when it is upright
+// One direction: the more it is that of gravity, the nearer to 1 or -1. Lying level, x and y are about 0 and z is about 1
 float readAxis() {
   int low = Wire1.read();
   int high = Wire1.read();

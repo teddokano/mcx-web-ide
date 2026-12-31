@@ -79,7 +79,7 @@ for name in list(files):
 probe = {name: files.pop(name) for name in list(files) if name.startswith('probe/')}
 together = hashlib.sha256(b''.join(name.encode() + b'\0' + hashlib.sha256(data).digest() for name, data in probe.items())).hexdigest()[:12]
 parts.update({name.replace('probe/', f'parts/{together}-probe/', 1): data for name, data in probe.items()})
-for name, times in {'flash.js': 1, 'licenses.html': 1, 'licenses.en.html': 1}.items():
+for name, times in {'flash.js': 1, 'licenses.ja.html': 1, 'licenses.html': 1}.items():
     if files[name].count(b'./probe/') != times:
         raise SystemExit(f'{name} does not name ./probe/ as expected')
     files[name] = files[name].replace(b'./probe/', f'{TOP}parts/{together}-probe/'.encode())
@@ -114,7 +114,7 @@ for name, data in files.items():
     out = site / 'v' / version / name
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
-for name in ('licenses.html', 'licenses.en.html'):
+for name in ('licenses.ja.html', 'licenses.html', 'how.ja.html', 'how.html', 'how.zh.html'):
     text = files[name].decode()
     if text.count('href="./"') != 1:
         raise SystemExit(f'{name} does not lead back as expected')

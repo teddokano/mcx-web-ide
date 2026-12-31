@@ -28,6 +28,14 @@ async function forget(cache) {
   for (const request of await cache.keys()) if (!wanted.has(request.url)) await cache.delete(request);
 }
 
+/** Whether those files are here already, so that nothing is downloaded for them. From this computer they are @param {(path: string) => boolean} which */
+export async function isKept(which) {
+  if (!ASSETS) return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  const cache = await caches.open(CACHE).catch(() => null);
+  const all = Object.entries(ASSETS).filter(([path]) => which(path));
+  return Boolean(cache) && all.length > 0 && (await Promise.all(all.map(([, { hash }]) => cache.match(address(hash))))).every(Boolean);
+}
+
 /** @param {string} path from this folder @returns {Promise<Response>} */
 export async function load(path, onProgress) {
   const headers = { 'content-type': TYPES[path.split('.').pop()] ?? 'application/octet-stream' };

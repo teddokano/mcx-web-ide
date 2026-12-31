@@ -7,10 +7,19 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 
 日本語版はこちら → [README.ja.md](README.ja.md)
 
-<p align="center"><img src="img/screen.jpg" alt="The page: the code on the left; on the right a drawing of the board with the LED that the code uses, the button that runs it, what to try next, and the text from the board" width="720"></p>
+**For beginners** (what comes up first): the board, one button, and what to try next
 
-> **This is a prototype.** It is not on the web yet: for now you run it on your own computer, as
-> described [below](#running-it).
+<p align="center"><img src="img/beginner.en.jpg" alt="The view for beginners: the code on the left; on the right a drawing of the board with the LED that the code uses, the button that runs it, what to try next, and the text from the board" width="720"></p>
+
+**For those who know the Arduino IDE**: verify and upload, the compiler's output, and the serial monitor with its plotter
+
+<p align="center"><img src="img/experienced.en.jpg" alt="The view for experienced users: buttons as icons at the top and in a bar on the left, the code, below it the sizes and times of the build, and the serial monitor that draws the x, y and z of an acceleration sensor" width="720"></p>
+
+<p align="center"><sub>In these pictures the board and what it sends are simulated.</sub></p>
+
+**Open it → https://teddokano.github.io/mcx-web-ide/** (Chrome or Edge on a PC)
+
+> **This is an early version** (0.1.0). It has been tried on a Mac with Chrome only: see [what you need](#what-you-need).
 
 ## What it does
 
@@ -22,10 +31,12 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Examples with something to try next**: four that need no wiring, and the core's own
 - **Serial monitor and plotter** over WebSerial, connected by themselves. The plotter draws lines
   such as `23.5,40` or `temp:23.5,hum:40`
-- **Libraries**: those that come with the core; others from Arduino's Library Manager, a .zip, or an address on GitHub
+- **Libraries**: those that come with the core; others from a .zip or an address on GitHub. The search of Arduino's
+  Library Manager is off on the published page for now (Arduino has been asked), and on when you run the page yourself
 - **Three views**, chosen in the menu: for beginners (the drawing, and what to do next), for
   those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
-  monitor side by side), and one that you put together yourself
+  monitor side by side), and one that you put together yourself. In the second, a bar on the left has the usual
+  things to do, and the settings at its bottom
 - **Asking an AI**: the page puts your question, the code, its errors and the facts of the board into one text for the chat AI
   that you use. Paste its answer back to see what would change, take it, or undo it. The page itself sends nothing to any AI
 - **Working with an AI on your computer** (Claude Code, Cursor…): connect the folder of the sketch. What the AI changes there
@@ -35,26 +46,42 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
   its tabs: they work when the page is installed in a window of its own. In a tab, auto format is ⌃T on a Mac and Shift+Alt+F elsewhere
 - **Colours, fonts and sizes**: light, dark, paper and high contrast, or as the computer is set. Each colour of
-  the page, the code, the output and the serial monitor can be changed, and so can their fonts
-- **English and Japanese**, switched on the spot. The texts are in a file for each language: [how to add one](notes/LANGUAGES.md) (in Japanese)
+  the page, the code, the output and the serial monitor can be changed, saved as a theme with a name, and given to others as a link.
+  Fonts can be chosen too
+- **English, Japanese and Chinese** (simplified), switched on the spot in the menu. The texts are in a file for each language: [how to add one](notes/LANGUAGES.md) (in Japanese)
 - **Settings** such as the core's version, optimisation and EEPROM stay out of sight, and are offered when a sketch needs them
 - **Sketches are kept in the browser** as you type, and can be saved in folders, as the Arduino IDE
-  keeps them. The core's version, the options and the libraries are written to `sketch.yaml`, in the form that arduino-cli uses
+  keeps them. Choose a default folder, and new ones go there without asking where. The core's version, the options and the libraries are written to `sketch.yaml`, in the form that arduino-cli uses
 - **Links that carry a sketch**: it is in the part after the `#`, which is not sent to the server
 - **Sketches on GitHub**: paste the address of a public repository, a folder or file in it, or a gist. For a link in your
-  README, use `…/#github=<owner>/<repository>/tree/<branch>/<folder>` or `…/#gist=<number>`. The field for the address
+  README, use `https://teddokano.github.io/mcx-web-ide/#github=<owner>/<repository>/tree/<branch>/<folder>` or `…/#gist=<number>`. The field for the address
   is in the view for those who know the Arduino IDE, and in the custom one
+
+## How it works
+
+```
+your browser                                                        the board
+  sketch (.ino) → C++ → clang → lld → .elf → probe-rs  ── WebUSB ──→  MCU-Link → MCX
+                          (all WebAssembly)      text  ←─ WebSerial ─  MCU-Link ← MCX
+```
+
+The compiler is clang, turned into WebAssembly. Only your sketch is compiled: the core comes compiled by gcc.
+The page itself tells it in full, under “Menu → How this page works” ([web/how.html](web/how.html)).
 
 ## What you need
 
 - A FRDM-MCXA153, FRDM-MCXA156, FRDM-MCXC444, FRDM-MCXN236 or FRDM-MCXN947, connected by its MCU-Link USB port
-- Chrome or Edge on a PC: Firefox and Safari have no WebUSB
+- Chrome or Edge on a PC, version 129 or later: Firefox and Safari have no WebUSB
+- A connection to the internet. The first build downloads about 22.5 MB; after that, what the browser has kept is used
+- On Linux, also the settings that let a browser use a USB device (udev rules)
 
-Tried on a Mac with Chrome only. Edge, Windows and Linux have not been tried, nor have other boards.
+Tried on a Mac with Chrome 159 only; 129 comes from looking up the features that the page uses. Edge, Windows and Linux have not been tried, nor have other boards.
 
 > **Writing a sketch replaces the one on the board.**
 
-## Running it
+## Running it yourself
+
+To use the page you need none of this. It is for changing the page, or running it on your own computer.
 
 The compiler, the compiled core and the part that writes to the board are not in this repository:
 scripts fetch or make them. They are made for a Mac with Apple silicon, and need `python3`, `git`,
@@ -80,7 +107,7 @@ python3 tools/serve.py             # then open http://localhost:8153/
 - Libraries with precompiled parts cannot be used
 - clang is stricter than gcc in places, so a few libraries that build in the Arduino IDE do not build here
 
-What has been tested, and how it works, is in [notes/](notes/) (in Japanese):
+What has been tested, and why things are as they are, is in [notes/](notes/) (in Japanese):
 [building](notes/BROWSER_BUILD.md), [writing to the board](notes/FLASHING.md),
 [the page](notes/BEGINNER_UI.md), [its views](notes/VIEWS.md), [colours](notes/THEMES.md), [languages](notes/LANGUAGES.md), [the editor](notes/EDITOR.md), [libraries](notes/LIBRARIES.md),
 [GitHub](notes/GITHUB.md), [versions of the core](notes/CORE_VERSIONS.md), [publishing](notes/PUBLISHING.md).
@@ -88,7 +115,7 @@ What has been tested, and how it works, is in [notes/](notes/) (in Japanese):
 ## License
 
 [MIT](LICENSE). The parts that the scripts fetch or make have licenses of their own, listed in
-[web/licenses.en.html](web/licenses.en.html): among them LLVM (Apache-2.0 with LLVM exceptions), libgcc and
+[web/licenses.html](web/licenses.html): among them LLVM (Apache-2.0 with LLVM exceptions), libgcc and
 libstdc++ (GPLv3 with the GCC Runtime Library Exception), newlib, and
 [probe-web](https://github.com/beriberikix/probe-web) with probe-rs (MIT or Apache-2.0).
 

@@ -1,10 +1,11 @@
 [
  {
   "number": "0.1.0",
-  "date": null,
+  "date": "2026-12-31",
   "what": {
    "ja": "最初のバージョン",
-   "en": "The first version"
+   "en": "The first version",
+   "zh": "第一个版本"
   }
  }
 ]

@@ -13,6 +13,10 @@ export const LESSONS = {
   ColorBySerial: { tries: { yellow: (code, text) => /'y'/.test(text) } },
 };
 
+/** The lessons that need what this board does not have, each with those of the boards that do have it */
+export const lessonsElsewhere = (board, boards) => Object.keys(LESSONS).filter((name) => !BOARDS[board].lessons.includes(name))
+  .map((name) => ({ name, boards: boards.filter((b) => BOARDS[b].lessons.includes(name)) })).filter((l) => l.boards.length);
+
 /** The bus that the temperature sensor is on, in the code of a lesson */
 const onBus = (text, board) => { const bus = BOARDS[board].thermometer; return bus ? text.replace(/\bWire1?\b(?!\.h)/g, bus) : text; };
 

@@ -5,6 +5,7 @@
 import { element, factsOf, lines, picture, usedBy } from './ai.js';
 import { merge } from './answer.js';
 import { readSketch, writeFiles } from './files.js';
+import { PLACE as OTHER, folders } from './folders.js';
 import { list, say } from './lang.js';
 import { foldersIn } from './project.js';
 
@@ -21,24 +22,6 @@ const plain = (text) => text?.replace(/\r\n?/g, '\n');
 const asIn = (old, text) => (old?.includes('\r\n') ? plain(text).replaceAll('\n', '\r\n') : text);
 const clock = (time) => { const d = new Date(time); return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':'); };
 const write = { mode: 'readwrite' };
-
-// ---- the folders are kept over a reload, which only this storage can do
-
-let store = null;
-const open = () => store ??= new Promise((resolve, reject) => {
-  const request = indexedDB.open('mcx-web-ide', 1);
-  request.onupgradeneeded = () => request.result.createObjectStore('folders');
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => { store = null; reject(request.error); };
-});
-async function folders(mode, work) {
-  const transaction = (await open()).transaction('folders', mode);
-  const request = work(transaction.objectStore('folders'));
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve(request.result);
-    transaction.onabort = transaction.onerror = () => reject(transaction.error);
-  });
-}
 
 const hashes = new Map(); // text -> the start of its SHA-256
 async function hashOf(text) {
@@ -201,7 +184,7 @@ export class AgentLink {
     const known = this.#page.known();
     const here = () => turn === this.#turn && this.#page.program().id === id;
     try {
-      for (const old of await folders('readonly', (s) => s.getAllKeys())) if (old !== id && !known.includes(old)) await folders('readwrite', (s) => s.delete(old));
+      for (const old of await folders('readonly', (s) => s.getAllKeys())) if (old !== id && old !== OTHER && !known.includes(old)) await folders('readwrite', (s) => s.delete(old));
       const kept = await folders('readonly', (s) => s.get(id));
       if (!kept || !here()) return;
       Object.assign(this.#page.program(), kept);
