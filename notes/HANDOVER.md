@@ -28,7 +28,7 @@ AIとの連携（チャットのAI、パソコンのAI）: [AI.md](AI.md)。
   ダウンロードはユーザーの返事待ち。ほかに pmnmalo/clang-arm（約28MBのtgz、LLVM 22.1.0、ライセンスはNOASSERTION）
 - 書き込み: https://github.com/beriberikix/probe-web （MIT/Apache-2.0、probe-rsの改造版、2026-09に開始）。
   作者がFRDM-MCXA153の実機で確認済みと記載。公開ページは手元の.elfも選べる: https://beriberikix.github.io/probe-web/flash/
-  PCのChrome・Edge・Operaだけ。Linuxはudevのルールが要る。C444はprobe-rs 0.32.0が未対応。A156・N947・N236はブラウザーでは未確認
+  PCのChrome・Edge・Operaだけ。Linuxはudevのルールが要る。ほかのボードは[BOARDS.md](BOARDS.md)
 - 前例: https://mokxi.com/docs/compile （Arduinoのスケッチをブラウザーのclangとlldでビルドするサービス）
 
 ## Macで確かめたこと（A153、1.1.0-devのコア、Apple clang 21 + rustupのrust-lld）

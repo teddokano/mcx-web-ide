@@ -21,11 +21,13 @@
   <li>終わったら、ボードのLEDを見る（短く、選んだ回数だけ光って休む、を繰り返せば成功）</li>
   <li>「受信する」を押すと、ポートの一覧が出る。同じ名前のものを選んで、数が増えていくかを見る</li>
 </ol>
-<p><button id="write">書き込む</button><button id="listen">受信する</button></p>
+<p><button id="write">書き込む</button><button id="listen">受信する</button>
+  <span id="lock" hidden><button id="look">ロックを調べる</button><button id="erase" disabled>丸ごと消して、ロックを解く</button></span></p>
 <div>進み具合</div><pre id="log"></pre>
 <div>ボードから</div><pre id="talk"></pre>
 <script type="module">
 import { BOARDS } from './boards.js';
+import { eraseAll, lockOf } from './dap.js';
 import { chooseBoard, writeSketch } from './flash.js';
 import { speak, tongue } from './lang.js';
 import { SerialMonitor } from './serial.js';
@@ -58,7 +60,7 @@ const PROBES = { frdm_mcxa156: 'MCU-LINK on-board' }; // the one here; the other
 for (const [id, { name }] of Object.entries(BOARDS)) if (id !== 'frdm_mcxa153') $('board').add(new Option(name, id));
 $('board').value = new URLSearchParams(location.search).get('board') ?? 'frdm_mcxn947';
 if (!$('board').value) $('board').value = 'frdm_mcxn947';
-const show = () => { $('called').textContent = `「${PROBES[$('board').value] ?? `MCU-LINK ${BOARDS[$('board').value].name}`}」`; };
+const show = () => { $('called').textContent = `「${PROBES[$('board').value] ?? `MCU-LINK ${BOARDS[$('board').value].name}`}」`; $('lock').hidden = !BOARDS[$('board').value].open; $('erase').disabled = true; };
 $('board').onchange = show;
 show();
 const log = (text) => { $('log').textContent += `${text}\n`; };
@@ -105,5 +107,17 @@ $('write').onclick = async () => {
     console.error(error);
   } finally { $('write').disabled = $('board').disabled = false; }
 };
+
+// Only for the MCXC444
+const STATES = { open: 'ロックされていません', locked: 'ロックされています。丸ごと消せば戻せます', closed: 'ロックされていて、丸ごと消すことも禁じられています' };
+const door = (button, work) => { $(button).onclick = async () => {
+  $('look').disabled = $('erase').disabled = $('write').disabled = true;
+  let state;
+  try { state = await work(await chooseBoard({ board: BOARDS[$('board').value] })); log(`ロック: ${STATES[state]}`); }
+  catch (error) { log(`調べられません: ${error.message}`); console.error(error); }
+  finally { $('look').disabled = $('write').disabled = false; $('erase').disabled = state !== 'locked'; }
+}; };
+door('look', lockOf);
+door('erase', (device) => { log('丸ごと消しています…'); return eraseAll(device); });
 </script>
 </html>

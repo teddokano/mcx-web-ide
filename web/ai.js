@@ -17,15 +17,16 @@ const CORE = 'https://github.com/teddokano/mcx-arduino-core/tree/';
 /** What an AI cannot know of the board, or takes to be as on an UNO */
 export function factsOf(board) {
   const { sensor, thermometer = 'Wire1', facts } = BOARDS[board];
-  const { adc, adcAfter, pwm, serial1, spiAfter } = facts;
+  const { adc, adcAfter, pwm, pwmOne, serial1, spiAfter, shared } = facts;
   const pins = (all) => list(all.split(', '));
   const after = ([its, parts]) => ({ pins: pins(its), parts: pins(parts) });
   return [
     say('ai.fact.volt'), say('ai.fact.led'), say('ai.fact.buttons'), say(`ai.fact.${sensor}`, { bus: thermometer }), say('ai.fact.wire'),
     say('ai.fact.adc', { pins: pins(adc) }), ...(adcAfter ? [say('ai.fact.adcAfter', after(adcAfter))] : []),
-    say('ai.fact.pwm', { pins: pins(pwm) }),
+    say('ai.fact.pwm', { pins: pins(pwm) }), ...(pwmOne ? [say('ai.fact.pwmOne', { pins: pins(pwmOne) })] : []),
     spiAfter ? say('ai.fact.spiAfter', after(spiAfter)) : say('ai.fact.spi'),
-    say('ai.fact.serial', { pins: pins(serial1) }), say('ai.fact.sizes'), say('ai.fact.names'), say('ai.fact.plot'),
+    serial1 ? say('ai.fact.serial', { pins: pins(serial1) }) : say('ai.fact.serialAlone'), ...(shared ? [say('ai.fact.shared', shared)] : []),
+    say('ai.fact.sizes'), say('ai.fact.names'), say('ai.fact.plot'),
   ];
 }
 

@@ -31,7 +31,7 @@ English version → [README.md](README.md)
 
 ## 必要なもの
 
-- FRDM-MCXA153、FRDM-MCXA156、FRDM-MCXN236、FRDM-MCXN947のどれか。MCU-LinkのUSBポートでつなぎます
+- FRDM-MCXA153、FRDM-MCXA156、FRDM-MCXC444、FRDM-MCXN236、FRDM-MCXN947のどれか。MCU-LinkのUSBポートでつなぎます
 - PCのChromeかEdge。FirefoxとSafariにはWebUSBがありません
 
 試したのは、MacのChromeだけです。Edge、Windows、Linux、ほかのボードでは試していません。
@@ -48,7 +48,7 @@ git clone https://github.com/teddokano/mcx-web-ide.git
 cd mcx-web-ide
 python3 tools/fetch_toolchain.py   # clangとlld。npmから約98MB
 python3 tools/make_sdk.py          # gccでコンパイルしたコア
-python3 tools/make_sdk.py --board frdm_mcxa156   # frdm_mcxn236とfrdm_mcxn947も同じように
+python3 tools/make_sdk.py --board frdm_mcxa156   # frdm_mcxc444、frdm_mcxn236、frdm_mcxn947も同じように
 python3 tools/make_probe.py        # 書き込みに使うprobe-web
 python3 tools/make_format.py       # コードの整形に使うclang-format
 python3 tools/serve.py             # http://localhost:8153/ を開く
@@ -58,7 +58,7 @@ python3 tools/serve.py             # http://localhost:8153/ を開く
 
 ## 制限
 
-- 対応しているボードは上の4枚だけです
+- 対応しているボードは上の5枚だけです
 - コンパイル済みの部品を含むライブラリは使えません
 - clangはgccより厳しいところがあり、Arduino IDEではビルドできても、ここではビルドできないライブラリが少しあります
 

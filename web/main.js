@@ -7,12 +7,13 @@ import { BOARDS, USUAL_BOARD } from './boards.js';
 import { BoardView, bare, givenNames, placesOn, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
 import { MENUS, boards, coreInfo, newestOf, optionsFor, versionsOf } from './cores.js';
+import { eraseAll } from './dap.js';
 import { Editor } from './editor.js';
 import { ExampleList } from './examples.js';
 import { characterAt, explain, misplaced, repair } from './explain.js';
 import { NAME, openSketch, readSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
 import { FindBar } from './find.js';
-import { boardIn, boardOfDevice, boardsHere, chooseBoard, nudge, writeSketch } from './flash.js';
+import { boardIn, boardOfDevice, boardsHere, chooseBoard, deviceWith, nudge, writeSketch } from './flash.js';
 import { format } from './format.js';
 import { addressOf, hasSetup, sketchesAt } from './github.js';
 import { inOwnWindow, key, mac, pressed } from './keys.js';
@@ -886,6 +887,7 @@ async function run({ again = false } = {}) {
       instead = boardIn(error);
       if (error.serial) useUnit(instead, error.serial);
     }
+    else if (error.locked) fail(() => ({ text: say('guide.locked'), detail: say('flash.locked'), ways: [[say('guide.eraseAll'), () => eraseLocked(unit)]] }));
     else fail(() => cancelled(error) ? {
       text: say('guide.notChosen'), detail: say('guide.notChosenDetail'),
     } : { // What the page has no words for is only for the output
@@ -897,6 +899,26 @@ async function run({ again = false } = {}) {
     if (instead) follow(instead).then((done) => { if (done) run({ again: true }); }); // what has been chosen counts
     else await lookForBoard();
   }
+}
+
+/** Opens a chip that has locked itself, by erasing all of it, and writes the program again @param {string} serial of the MCU-Link */
+async function eraseLocked(serial) {
+  if (running) return;
+  setRunning(true);
+  failed = null;
+  guide('busy', say('guide.erasing'));
+  progress(0, null);
+  let state = null;
+  try {
+    state = await eraseAll(await deviceWith(serial));
+    if (state !== 'open') fail(() => ({ text: say('guide.notWritten'), detail: say(state === 'closed' ? 'flash.closed' : 'flash.stillLocked') }));
+  } catch (error) {
+    fail(() => ({ text: say('guide.notWritten'), detail: say('guide.notWrittenDetail'), log: String(error.stack ?? error) }));
+  } finally {
+    setRunning(false);
+    showAll();
+  }
+  if (state === 'open') run();
 }
 
 /** @param {() => void} again what to do once a setting has been changed */

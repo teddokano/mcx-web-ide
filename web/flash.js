@@ -1,5 +1,6 @@
 // Writes a sketch to the board over WebUSB, with probe-rs compiled to WebAssembly (probe-web).
 import { BOARDS, USUAL_BOARD } from './boards.js';
+import { lockOf, mustStayOpen } from './dap.js';
 import { Told, say } from './lang.js';
 
 const NXP = 0x1fc9;
@@ -104,19 +105,31 @@ async function check(session, elf, onProgress) {
 /**
  * Writes the .elf, checks it, and starts it.
  * @param {{ elf: Uint8Array, serial: string, board?: object, onProgress?: (operation: string, done: number, total: number | null) => void, onRetry?: (error: Error) => void }} job
- * @returns {Promise<{ connect: number, erase: number, program: number, verify: number }>} the seconds each has taken
+ * @returns {Promise<{ connect: number, erase: number, program: number, verify: number }>} the seconds each has taken.
+ *   If it fails as the chip is locked, the error has { locked: true }: eraseAll() of dap.js opens it
  */
 export async function writeSketch(job) {
   for (let left = job.board?.tries ?? 1; ; left--) {
     try {
       return await writeOnce(job);
     } catch (error) {
+      if (job.board?.open && !(error instanceof Told)) await lookAtLock(job.serial);
       if (left <= 1) throw error;
       console.warn('once more, as writing failed:', error);
       job.onRetry?.(error);
       await new Promise((resolve) => { setTimeout(resolve, 300); });
     }
   }
+}
+
+/** The MCU-Link with this serial number, of those allowed */
+export const deviceWith = async (serial) => (await navigator.usb.getDevices()).find((d) => isMcuLink(d) && d.serialNumber === serial);
+
+/** Throws if the chip is locked, as after a cable that was pulled out in the middle of writing */
+async function lookAtLock(serial) {
+  const state = await deviceWith(serial).then(lockOf).catch((error) => { console.warn('the lock:', error); return null; });
+  if (state === 'locked') throw Object.assign(new Told(say('flash.locked')), { locked: true });
+  if (state === 'closed') throw new Told(say('flash.closed'));
 }
 
 const connect = async () => (await import('./probe/wasm/index.js')).Client.connect({ kind: 'webusb' });
@@ -131,9 +144,9 @@ async function attach(client, serial, board, onFound = () => {}) {
   const session = await client.attach({ probe, chip: board.chip, protocol: 'Swd', speedKhz: board.speed ?? (careful ? 1000 : SPEED) });
   if (board.die) {
     const [id] = await session.core(0).readMemory32(board.die.address, 1);
-    const number = id >>> 8 & 0xfffff;
-    if (number !== board.die.value) {
-      const same = (other) => other.die?.address === board.die.address && other.die.value === number;
+    const is = ({ value, mask = 0xfffff00, shift = 8 }) => (id & mask) >>> shift === value;
+    if (!is(board.die)) {
+      const same = (other) => other.die?.address === board.die.address && is(other.die);
       throw notThis(board, Object.values(BOARDS).find(same)?.name ?? `0x${id.toString(16)}`, same);
     }
   }
@@ -149,18 +162,19 @@ const RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 4608
  * @returns {Promise<boolean>} false: they have not been sent, as the sketch does not use its serial port
  */
 export async function nudge({ board, serial, listen }) {
+  const { baud: at = 0x10, data = 0x1c, clock = 12e6 } = board.uartKind ?? {};
   for (let left = board.tries ?? 1; ; left--) {
     const client = await connect();
     try {
       const core = (await attach(client, serial, board)).core(0);
       // After the cable has been put in, the sketch may take a moment. Without a clock the registers cannot be read
       for (const until = performance.now() + 1500; ;) {
-        const [baud, , control] = await core.readMemory32(board.uart + 0x10, 3).catch(() => [0, 0, 0]);
+        const [baud, , control] = await core.readMemory32(board.uart + at, 3).catch(() => [0, 0, 0]);
         if (control & 1 << 19 && baud & 0x1fff) { // the transmitter is on
-          const rate = 12e6 / (((baud >>> 24 & 31) + 1) * (baud & 0x1fff)); // the core has them all at 12 MHz
+          const rate = clock / (((baud >>> 24 & 31) + 1) * (baud & 0x1fff)); // as the core sets it
           if (!await listen(RATES.find((r) => Math.abs(rate / r - 1) < 0.03) ?? Math.round(rate))) return false;
           for (let i = 0; i < 4; i++) {
-            await core.writeMemory32(board.uart + 0x1c, new Uint32Array(1));
+            await core.writeMemory32(board.uart + data, new Uint32Array(1));
             await new Promise((resolve) => { setTimeout(resolve, 20); }); // it has room for one, at the least
           }
           return true;
@@ -181,6 +195,7 @@ async function writeOnce({ elf, serial, board = USUAL, onProgress }) {
   let since = performance.now();
   const passed = () => (performance.now() - since) / 1000;
   let attaching = false;
+  if (board.open) mustStayOpen(flashParts(elf), board.open);
   const client = await connect();
   try {
     const session = await attach(client, serial, board, () => { attaching = true; });

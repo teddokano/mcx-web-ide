@@ -9,7 +9,7 @@
 
 | 置き場所 | 中身 |
 |---|---|
-| `web/lang/<言語>.json` | 画面の文のすべて（841）。`guide.written`のようなキーで引く |
+| `web/lang/<言語>.json` | 画面の文のすべて（851）。`guide.written`のようなキーで引く |
 | `web/lang.js` | 引く所。`LANGUAGES`が言語の一覧 |
 | `web/examples/<言語>/` | お手本4つ。題と「やってみよう」の文は`lang/`の`lessons` |
 | `web/licenses.html`、`web/licenses.en.html` | ライセンスのページ。どれを開くかは`menu.licensesPage` |

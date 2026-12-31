@@ -1,6 +1,6 @@
 // The board, drawn, with what the program uses on it pointed out. The places are in millimetres,
 // from the figures of mcx-arduino-core (fritzing/, MIT), measured there from a photo to about 1 mm.
-// The sensors, and the N236's and N947's LED, are from its photos (img/), to about 2 mm.
+// The sensors, and the LED of the C444, N236 and N947, are from its photos (img/), to about 2 mm.
 // The USB connectors are at the top.
 
 import { BOARDS, USUAL_BOARD } from './boards.js';
@@ -14,7 +14,7 @@ const WIDTH = 53.34;
  * height; pins: how far down D19 is, by which all four Arduino sockets are; usb: left side and width of the two connectors,
  * the right one being the MCU-Link's; chip, link: centre and size of the processor and of the MCU-Link's; mikrobus: the two
  * columns and the first row; led, sensor: their centres; bus: what the sensor is on, address: only when the program names it;
- * wires: where those of the buses come out; more: other sockets
+ * wires: where those of the buses come out; more: other sockets; screen: left, top, width and height of its display
  */
 const LAYOUTS = {
   frdm_mcxa153: { height: 88.9, pins: 26.3, usb: [[16, 8.4], [30, 8.4]], chip: [26.8, 60, 10], link: [25.7, 26.7, 7.4], mikrobus: [15.3, 38.5, 52.3],
@@ -23,6 +23,9 @@ const LAYOUTS = {
   frdm_mcxa156: { height: 92.5, pins: 15.5, usb: [[18.1, 8.3], [33, 8.3]], chip: [26.9, 58, 11], link: [31.7, 24.7, 7.2], mikrobus: [15.3, 38.5, 49.7],
     buttons: { RESET: [49, 7.3], SW2: [48.9, 80.5], SW3: [2.9, 80.5] }, led: [42.6, 80.4], sensor: [44, 71.5], bus: 'Wire', address: '0x48', name: 37.5,
     wires: { Wire1: ['MB_SCL', 'MB_SDA'] }, more: [[9, 87, 36.2, 5.5]] },
+  frdm_mcxc444: { height: 87.3, pins: 25.3, usb: [[19.3, 7.6], [33.6, 8.5]], chip: [26.3, 58, 9], link: [28.1, 26.6, 7.2], mikrobus: [15.3, 38, 50.6],
+    buttons: { RESET: [48.6, 8.7], SW2: [48.5, 77], SW3: [2.9, 77] }, led: [20.6, 43.2], sensor: [11.3, 53], bus: 'Wire1', name: 36.5,
+    screen: [8.3, 79, 19.8, 7.6], more: [[30.5, 80.6, 15, 5]] },
   frdm_mcxn236: { height: 112.7, pins: 12.1, usb: [[16.2, 8.5], [31, 8.5]], chip: [28.2, 60.9, 9.2], link: [27.2, 23.4, 7], mikrobus: [15.3, 38, 76.4],
     buttons: { RESET: [49, 7.9], SW2: [48, 101.5], SW3: [3.6, 101.5] }, led: [8.9, 93.2], sensor: [30.2, 83.5], bus: 'Wire1', address: '0x18', name: 45,
     wires: { Wire1: ['MB_SCL', 'MB_SDA'] }, more: [[47, 59.8, 5.3, 41 - 3.6], [8.7, 106.7, 36.2, 5.2]] },
@@ -44,6 +47,7 @@ for (const layout of Object.values(LAYOUTS)) {
   ]);
 }
 for (const name of ['A0', 'A1', 'MB_AN']) delete LAYOUTS.frdm_mcxn947.places[name]; // they lead nowhere there
+for (let i = 0; i < 6; i++) delete LAYOUTS.frdm_mcxc444.places[`PWM${i}`]; // nor do these
 
 const PINS = LAYOUTS[USUAL_BOARD].places; // the names are the same on all
 const LEDS = { LED_BUILTIN: ['green', '#2fd06a'], LEDG: ['green', '#2fd06a'], LEDR: ['red', '#ff5a4f'], LEDB: ['blue', '#4f8cff'] };
@@ -124,7 +128,7 @@ const box = (x, y, width, height, fill, more = {}) => element('rect', { x, y, wi
 const dot = ([cx, cy], r, fill, more = {}) => element('circle', { cx, cy, r, fill, ...more });
 
 function drawing(board, detailed) {
-  const { height, pins, usb, network, chip, link, mikrobus: [left, right, top], buttons, led, sensor, name, more = [] } = LAYOUTS[board];
+  const { height, pins, usb, network, chip, link, mikrobus: [left, right, top], buttons, led, sensor, name, more = [], screen } = LAYOUTS[board];
   const socket = '#0b0c0e';
   const metal = '#c3c8d0';
   const black = '#3b3e45';
@@ -136,6 +140,7 @@ function drawing(board, detailed) {
     ...[[46.86, pins - 1.4, 25.7], [46.86, pins + 25.5, 20.6], [1.14, pins + 8.1, 20.6], [1.14, pins + 30.6, 15.5]].map(([x, y, h]) => box(x, y, 5.34, h, socket, { rx: 0.4 })),
     ...[left, right].map((x) => box(x - 1.4, top - 1.4, 2.8, 20.6, socket, { rx: 0.4 })),
     ...more.map((place) => box(...place, socket, { rx: 0.4 })),
+    ...(screen ? [box(...screen, '#aab4ac', { rx: 0.4 })] : []),
     square(chip, black, 0.6),
     square(link, black, 0.5),
     square([...sensor, 2.6], black, 0.3),
