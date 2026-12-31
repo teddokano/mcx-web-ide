@@ -1,5 +1,14 @@
 [
  {
+  "number": "0.1.1",
+  "date": "2027-01-01",
+  "what": {
+   "ja": "初めて開いたときに、画面の種類を絵で選べます。言語と画面の種類は、いちばん下の行でいつでも切り替えられます。低いグラフで線が一瞬消えることがあったのを直しました。",
+   "en": "Those who open the page for the first time choose a view by its picture. The language and the view can be switched at any time in the line at the bottom of the page. In a low graph, the lines no longer vanish for a moment.",
+   "zh": "首次打开时，可以看图选择界面类型。语言和界面类型随时可以在页面最下面一行切换。修复了图表高度较小时线条会短暂消失的问题。"
+  }
+ },
+ {
   "number": "0.1.0",
   "date": "2026-12-31",
   "what": {
