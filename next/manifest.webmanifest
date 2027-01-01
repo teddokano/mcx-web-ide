@@ -1,0 +1,19 @@
+{
+  "name": "mcx-web-ide next",
+  "short_name": "mcx next",
+  "description": "Write programs for NXP's FRDM-MCXA153 and run them on it, with nothing but the browser",
+  "lang": "en",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

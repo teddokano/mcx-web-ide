@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<base href="./v/e8262842703e/">
+<meta name="viewport" content="width=device-width">
+<title>mcx-web-ide</title>
+<meta name="description" content="Write programs for NXP's FRDM-MCX boards and run them there, with nothing but the browser. NXPのFRDM-MCXボードのプログラムを、ブラウザーだけで書いて動かすページ。 只用浏览器，编写并运行NXP FRDM-MCX开发板的程序。">
+<script src="./early.js"></script>
+<link rel="stylesheet" href="./style.css">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+</head>
+<body class="app starting">
+<nav id="rail" data-say-aria-label="page.rail" hidden><button id="bar-prefs" data-icon="gear" popovertarget="prefs" data-say="bar.prefs"></button></nav>
+<div id="prefs" class="menu" popover>
+  <button id="prefs-settings"><span data-say="menu.settings"></span><kbd data-keys="settings"></kbd></button>
+  <button id="prefs-view"><span data-say="menu.view"></span><kbd data-keys="view"></kbd></button>
+  <button id="prefs-place"><span data-say="menu.place"></span></button>
+</div>
+<main id="code">
+  <header>
+    <button id="rail-toggle" data-icon="rail" class="bar" aria-controls="rail" hidden></button>
+    <button id="bar-verify" data-icon="check" class="bar" hidden data-say="bar.verify"></button>
+    <button id="bar-state" data-icon="board" class="bar" popovertarget="boards" hidden></button>
+    <button id="bar-new" data-icon="new" class="bar" hidden data-say="bar.new"></button>
+    <button id="open" data-icon="folder" data-say="bar.open"></button>
+    <input id="title" data-say-aria-label="bar.title" spellcheck="false" autocomplete="off" maxlength="60">
+    <span id="note" role="status"></span>
+    <button id="bar-examples" data-icon="book" class="bar" hidden data-say="bar.examples"></button>
+    <button id="bar-libraries" data-icon="box" class="bar" hidden data-say="bar.libraries"></button>
+    <button id="bar-save" data-icon="save" class="bar" hidden data-say="bar.save"></button>
+    <button id="bar-search" data-icon="search" class="bar" hidden data-say="bar.search"></button>
+    <button id="bar-tidy" data-icon="tidy" class="bar" hidden data-say="bar.tidy"></button>
+    <button id="bar-ai" data-icon="ai" class="bar" hidden data-say="bar.ai"></button>
+    <div id="last"><div id="pair" class="pair"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="bar-watch" data-icon="watch" class="bar" hidden data-say="watch.title"></button></div><button id="arrange" data-icon="fold" popovertarget="arrangements" aria-haspopup="menu" hidden data-say="arrange.title"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
+    <div id="arrangements" class="menu" role="menu" data-say-aria-label="arrange.title" popover><div></div><p></p></div>
+    <div id="boards" class="menu" role="menu" data-say-aria-label="page.board" popover></div>
+    <div id="menu" class="menu" popover>
+      <button id="menu-verify" data-for="known"><span data-say="menu.verify"></span><kbd data-keys="verify"></kbd></button>
+      <p class="group" data-for="plain" data-say="menu.group.file"></p>
+      <button id="menu-new" data-for="known"><span data-say="menu.new"></span><kbd data-keys="new"></kbd></button>
+      <button id="menu-open" data-for="known"><span data-say="bar.open"></span><kbd data-keys="open"></kbd></button>
+      <button id="menu-examples" data-for="known"><span data-say="menu.examples"></span></button>
+      <button id="save"><span data-say="menu.save"></span><kbd data-keys="save"></kbd></button>
+      <button id="share"><span data-say="menu.share"></span></button>
+      <button id="publish" data-for="known"><span data-say="menu.publish"></span></button>
+      <hr data-for="known">
+      <p class="group" data-for="plain" data-say="menu.group.code"></p>
+      <button id="search"><span data-say="menu.find"></span><kbd data-keys="find"></kbd></button>
+      <button id="menu-tidy"><span data-say="menu.tidy"></span><kbd data-keys="tidy"></kbd></button>
+      <button id="menu-ai"><span data-say="bar.ai"></span></button>
+      <button id="add-file"><span data-say="bar.addFile"></span><kbd data-keys="addFile"></kbd></button>
+      <button id="add-library"><span data-say="menu.libraries"></span><small></small><kbd data-keys="libraries"></kbd></button>
+      <button id="to-first" hidden data-say="menu.toFirst"></button>
+      <hr data-for="known">
+      <p class="group" data-for="plain" data-say="menu.group.board"></p>
+      <button id="choose"><span data-say="bar.chooseBoard"></span><small></small></button>
+      <button id="menu-again" data-say="talk.again"></button>
+      <button id="menu-watch" data-say="watch.title"></button>
+      <button id="menu-swap" hidden data-say="arrange.swap"></button>
+      <button id="menu-monitor" data-for="known"><span data-say="bar.monitor"></span><kbd data-keys="monitor"></kbd></button>
+      <hr data-for="known">
+      <p class="group" data-for="plain" data-say="menu.group.settings"></p>
+      <div id="menu-language"></div>
+      <button id="open-view"><span data-say="menu.view"></span><small></small><kbd data-keys="view"></kbd></button>
+      <button id="open-place"><span data-say="menu.place"></span><small></small></button>
+      <button id="open-settings"><span data-say="menu.settings"></span><small></small><kbd data-keys="settings"></kbd></button>
+      <button id="own-window" hidden><span data-say="menu.window"></span><small></small></button>
+      <hr>
+      <button id="menu-help"><span data-say="report.title"></span></button>
+      <a data-say-href="menu.videoPage" target="_blank" rel="noopener noreferrer"><span data-say="menu.video"></span><small>YouTube</small></a>
+      <a data-say-href="menu.playPage" target="_blank" rel="noopener noreferrer"><span data-say="menu.play"></span><small>MCX Playground</small></a>
+      <a data-say-href="menu.howPage" data-say="menu.how"></a>
+      <a data-say-href="menu.licensesPage" data-say="menu.licenses"></a>
+      <p data-say="page.notice"></p>
+      <p class="counted" data-say="page.counted" hidden></p>
+    </div>
+  </header>
+  <div id="tabs" role="tablist" data-say-aria-label="page.files" hidden></div>
+  <div id="agent" hidden><button id="agent-state" data-say="agent.state"></button><span id="agent-text" role="status"></span><button id="agent-does" hidden></button><label data-say-title="agent.mayAbout"><input id="agent-may" type="checkbox"> <span data-say="agent.may"></span></label></div>
+  <form id="find" data-say-aria-label="find.title" hidden>
+    <input name="query" data-say-placeholder="find.query" data-say-aria-label="find.queryLabel" autocomplete="off" spellcheck="false">
+    <button type="button" name="previous" data-say-aria-label="find.previous">↑</button>
+    <button type="button" name="next" data-say-aria-label="find.next">↓</button>
+    <output name="count"></output>
+    <input name="replacement" data-say-placeholder="find.replacement" data-say-aria-label="find.replacementLabel" autocomplete="off" spellcheck="false">
+    <button type="button" name="one" data-say="find.one"></button>
+    <button type="button" name="all" data-say="find.all"></button>
+    <label><input type="checkbox" name="matchCase"> <span data-say="find.matchCase"></span></label>
+    <button type="button" name="close" data-say="page.close"></button>
+  </form>
+  <div id="editor"></div>
+  <div id="editor-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.editor" tabindex="0"></div>
+  <div id="foot"><p id="meaning"><code></code><span></span></p></div>
+  <div id="dock-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.dock" tabindex="0" hidden></div>
+  <div id="dock" hidden><div id="talk-grip" class="grip" role="separator" aria-orientation="vertical" data-say-aria-label="grip.talk" tabindex="0"></div></div>
+  <div id="line"><span id="cursor"></span><button id="made-with" data-say-title="bar.settings"></button><button id="now-language" class="now" data-sign="language" popovertarget="languages" aria-haspopup="menu"></button><button id="now-view" class="now" popovertarget="views" aria-haspopup="menu"></button><span id="release"><a href="https://github.com/teddokano/mcx-web-ide" target="_blank" rel="noopener" data-say-title="release.source">mcx-web-ide</a><button data-say-title="release.choose"></button></span></div>
+  <div id="languages" class="menu" role="menu" popover></div>
+  <div id="views" class="menu" role="menu" popover></div>
+</main>
+<div id="divider" class="grip" role="separator" aria-orientation="vertical" data-say-aria-label="grip.side" tabindex="0"></div>
+<aside id="desk" data-say-aria-label="page.board">
+  <div id="board"></div>
+  <div id="go"><button id="result" data-say-title="guide.toResult" hidden><span class="mark"></span><span></span></button><button id="run"><span data-say="bar.run"></span></button></div>
+  <section id="guide" data-kind="rest">
+    <div id="guide-head">
+      <span id="mark" class="mark" role="progressbar" data-say-aria-label="guide.progress" hidden></span>
+      <p id="guide-text" role="status"></p>
+      <span id="guide-board" hidden></span>
+      <p id="guide-detail" role="status"></p>
+      <p id="part" hidden></p>
+      <button id="verbose" data-icon="verbose" hidden data-say="guide.messages"></button>
+      <button id="again" data-icon="again" class="bar" hidden data-say="talk.again"></button>
+      <button id="fold" data-icon="fold" aria-controls="guide" hidden></button>
+    </div>
+    <p id="try" hidden></p>
+    <div id="ways"></div>
+    <p id="no-board" hidden><span data-say="guide.noBoard"></span> <a data-say-href="menu.playPage" target="_blank" rel="noopener noreferrer" data-say="guide.noBoardPlay"></a></p>
+    <details id="log-box" hidden><summary data-say="guide.output"></summary><pre id="log" tabindex="0" data-say-aria-label="guide.output"></pre></details>
+  </section>
+  <div id="board-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.board" tabindex="0" hidden></div>
+  <div id="panes" hidden>
+  <section id="talk" aria-labelledby="talk-title" hidden>
+    <header>
+      <h2 id="talk-title"><span data-say="bar.monitor"></span> <small data-say="bar.monitorToo"></small></h2>
+      <button id="graph" data-icon="graph" hidden></button>
+      <span id="talk-does">
+      <button id="record" data-icon="save" popovertarget="records" aria-haspopup="menu" hidden data-say="talk.record"></button>
+      <button id="clear" data-icon="clear" hidden data-say="talk.clear"></button>
+      </span>
+      <div id="records" class="menu" popover>
+        <button id="record-table"><span><strong data-say="record.table"></strong><small></small></span></button>
+        <button id="record-text"><span><strong data-say="record.text"></strong><small></small></span></button>
+        <p id="record-cut" hidden data-say="record.cut"></p>
+      </div>
+    </header>
+    <div id="talk-tools" hidden>
+      <select id="talk-speed" data-say-aria-label="talk.speed"></select>
+      <select id="ending" data-say-aria-label="talk.ending"><option value="" data-say="talk.endingNone"></option><option value="&#10;" selected>LF</option><option value="&#13;">CR</option><option value="&#13;&#10;" data-say="talk.endingBoth"></option></select>
+      <label data-icon="clock"><input id="stamp" type="checkbox"> <span data-say="talk.stamp"></span></label>
+      <label data-icon="follow"><input id="follow" type="checkbox" checked> <span data-say="talk.follow"></span></label>
+    </div>
+    <div id="plot" hidden>
+      <div id="plot-head">
+        <div id="plot-legend"></div>
+        <select id="plot-points" data-say-aria-label="plot.width"><option value="50"></option><option value="200" selected></option><option value="1000"></option><option value="5000"></option></select>
+        <button id="plot-pause"></button>
+      </div>
+      <div id="plot-area"><canvas id="plot-canvas" role="img" data-say-aria-label="plot.picture"></canvas><div id="plot-tip" hidden></div></div>
+    </div>
+    <div id="monitor" role="group" data-say-aria-label="talk.heard" tabindex="0"><pre id="heard"></pre></div>
+    <div id="talk-note"><p></p><p id="port-name" hidden></p><button id="listen" hidden data-say="talk.choose"></button></div>
+    <p id="garbled" hidden><span></span> <select id="baud" data-say-aria-label="talk.speed"></select></p>
+    <form id="send" hidden><input id="input" data-say-aria-label="talk.input" data-say-placeholder="talk.input" autocomplete="off"><button data-icon="send" data-say="talk.send"></button></form>
+  </section>
+  <div id="watch-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.watch" tabindex="0" hidden></div>
+  <section id="watch" aria-labelledby="watch-title" hidden>
+    <div id="watch-head"><h2 id="watch-title" data-say="watch.heading"></h2><button id="watch-clear" data-say="watch.clear"></button><span id="watch-pace" data-say-title="watch.pace"></span><button id="watch-apart"></button><select id="watch-span" data-say-aria-label="watch.span"><option value="5"></option><option value="10" selected></option><option value="30"></option><option value="60"></option><option value="300"></option></select><button id="watch-pause"></button><button id="watch-wipe" data-say="watch.wipeIt" data-say-title="watch.wipe"></button><label><input id="watch-more" type="checkbox"> <span data-say="watch.more"></span></label><button id="watch-graph"></button><button id="watch-close" data-say="page.close"></button></div>
+    <div id="watch-plot" hidden>
+      <div id="watch-legend" role="group" data-say-aria-label="watch.pick"></div>
+      <div id="watch-area"><canvas id="watch-canvas" role="img" data-say-aria-label="watch.picture"></canvas><div id="watch-tip" hidden></div></div>
+    </div>
+    <div id="watch-list" tabindex="0" aria-labelledby="watch-title">
+      <p id="watch-says" role="status"></p><button id="watch-again" hidden data-say="watch.again"></button>
+      <table></table>
+      <p id="watch-locals" hidden data-say="watch.locals"></p>
+    </div>
+  </section>
+  </div>
+</aside>
+<dialog id="shelf" aria-labelledby="shelf-title">
+  <header><h2 id="shelf-title" data-say="bar.open"></h2><button id="new" data-say="shelf.new"></button><button id="open-folder" data-say="shelf.openFolder"></button><button class="close" data-say-aria-label="page.close">×</button></header>
+  <form id="github" data-for="known"><input id="github-address" data-say-placeholder="shelf.github" data-say-aria-label="shelf.github" autocomplete="off" spellcheck="false"><button data-say="shelf.githubOpen"></button></form>
+  <p id="open-wrong" class="wrong" role="alert"></p>
+  <section id="github-sketches" hidden><h3></h3><div class="list"></div></section>
+  <section id="mine"><h3 data-say="shelf.mine"></h3><div class="cards"></div></section>
+  <p id="none" class="quiet" hidden data-say="shelf.none"></p>
+  <div id="all-mine"><button id="pack" data-say="backup.pack"></button><label class="file"><input id="unpack" type="file" accept=".zip,application/zip"><span data-say="backup.unpack"></span></label><p id="pack-note" role="status"></p></div>
+  <section id="first-examples"><h3><span data-say="shelf.examples"></span> <small data-say="shelf.examplesNote"></small></h3><div class="cards" id="lessons"></div>
+  <button id="more-examples" data-say="shelf.more"></button></section>
+</dialog>
+<dialog id="example-dialog" aria-labelledby="example-title">
+  <header><h2 id="example-title" data-say="menu.examples"></h2><button id="example-close" class="close" data-say-aria-label="page.close">×</button></header>
+  <input id="example-query" type="search" data-say-placeholder="examples.query" data-say-aria-label="examples.queryLabel" autocomplete="off" spellcheck="false">
+  <p id="example-status" role="status"></p>
+  <div id="example-list"></div>
+</dialog>
+<dialog id="library-dialog" aria-labelledby="library-title">
+  <header><h2 id="library-title" data-say="menu.libraries"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="library.about"></p>
+  <section id="library-mine" hidden><h3 data-say="library.mine"></h3><ul class="rows"></ul></section>
+  <p id="library-status" role="status"></p>
+  <div id="library-find">
+    <input id="library-query" type="search" data-say-placeholder="library.query" data-say-aria-label="library.queryLabel" autocomplete="off" spellcheck="false">
+    <ul id="library-results" class="rows"></ul>
+  </div>
+  <label class="file"><input id="library-zip" type="file" accept=".zip,application/zip"><span data-say="library.zip"></span></label>
+</dialog>
+<dialog id="publish-dialog" aria-labelledby="publish-title">
+  <header><h2 id="publish-title" data-say="menu.publish"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p id="publish-about" class="quiet" data-say="publish.about"></p>
+  <div id="publish-who" class="lead"><span></span> <button id="publish-out" data-say="publish.signOut"></button></div>
+  <div id="publish-what">
+    <p id="publish-files" class="quiet"></p>
+    <p id="publish-folders" class="wrong"></p>
+    <div id="publish-how" role="radiogroup" data-say-aria-label="publish.how">
+      <label class="mode"><input type="radio" name="publish-how" value="secret" checked><span><b data-say="publish.secret"></b><small data-say="publish.secretNote"></small></span></label>
+      <label class="mode"><input type="radio" name="publish-how" value="public"><span><b data-say="publish.public"></b><small data-say="publish.publicNote"></small></span></label>
+    </div>
+    <div id="publish-done"><input id="publish-link" readonly data-say-aria-label="publish.link"><button id="publish-copy" data-say="publish.copy"></button><a id="publish-see" target="_blank" rel="noopener" data-say="publish.see"></a></div>
+    <button id="publish-go" class="primary"></button>
+  </div>
+  <button id="publish-in" class="primary" data-say="publish.signIn"></button>
+  <p id="publish-status" role="status"></p>
+</dialog>
+<dialog id="ai" aria-labelledby="ai-title">
+  <header><h2 id="ai-title" data-say="bar.ai"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <section>
+    <h3 data-say="ai.ask"></h3>
+    <p class="quiet" data-say="ai.about"></p>
+    <textarea id="ai-question" rows="2" data-say-aria-label="ai.question" data-say-placeholder="ai.questionHint" aria-describedby="ai-usual"></textarea>
+    <p id="ai-usual" class="quiet"></p>
+    <label><input id="ai-heard" type="checkbox" checked> <span data-say="ai.heardToo"></span></label>
+    <p id="ai-secret" class="wrong"></p>
+    <div class="does"><button id="ai-copy" class="primary" data-say="ai.copy"></button><p id="ai-copied" role="status"></p></div>
+    <details id="ai-text"><summary></summary><pre tabindex="0"></pre></details>
+  </section>
+  <section>
+    <h3 data-say="ai.take"></h3>
+    <p class="quiet" data-say="ai.takeAbout"></p>
+    <textarea id="ai-answer" rows="3" spellcheck="false" data-say-aria-label="ai.answer" data-say-placeholder="ai.answer"></textarea>
+    <p id="ai-found" role="status"></p>
+    <div id="ai-ask-whole" class="does" hidden><button id="ai-whole" data-say="ai.copyWhole"></button><p id="ai-whole-copied" role="status"></p></div>
+    <ul id="ai-changes"></ul>
+    <button id="ai-apply" class="primary" data-say="ai.apply" hidden></button>
+  </section>
+  <div id="ai-last" class="lead" hidden><span class="quiet"></span> <button id="ai-undo" data-say="ai.undo"></button></div>
+  <details id="agent-about">
+    <summary data-say="agent.title"></summary>
+    <p class="quiet" data-say="agent.about"></p>
+    <p class="quiet" data-say="agent.save"></p>
+    <div id="agent-on" hidden>
+      <p id="agent-first"></p>
+      <p class="quiet" data-say="agent.which"></p>
+      <div class="does"><button id="agent-copy" class="primary" data-say="agent.copy"></button><button id="agent-cut" data-say="agent.cut"></button><p id="agent-copied" role="status"></p></div>
+      <p class="quiet" data-say="agent.mayAbout"></p>
+      <details id="agent-log"><summary data-say="agent.log"></summary><ol id="agent-done"></ol></details>
+    </div>
+    <div class="does"><button id="agent-connect" class="primary"></button><p id="agent-wrong" class="wrong" role="alert"></p></div>
+  </details>
+</dialog>
+<dialog id="report" aria-labelledby="report-title">
+  <header><h2 id="report-title" data-say="report.title"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <ul id="report-first"><li data-say="report.cable"></li><li data-say="report.reload"></li><li data-say="report.ai"></li></ul>
+  <h3 data-say="report.tell"></h3>
+  <p class="quiet" data-say="report.about"></p>
+  <textarea id="report-what" rows="3" data-say-aria-label="report.what" data-say-placeholder="report.whatHint"></textarea>
+  <label><input id="report-heard" type="checkbox" checked> <span data-say="ai.heardToo"></span></label>
+  <label><input id="report-code" type="checkbox"> <span data-say="report.code"></span></label>
+  <details id="report-text"></details>
+  <div class="does"><button id="report-copy" class="primary" data-say="ai.copy"></button><a href="https://github.com/teddokano/mcx-web-ide/issues/new" target="_blank" rel="noopener noreferrer" data-say="report.place"></a></div>
+  <p id="report-copied" role="status"></p>
+</dialog>
+<div id="invite" popover role="dialog" aria-labelledby="invite-title" aria-describedby="invite-about">
+  <h2 id="invite-title"></h2>
+  <p id="invite-about"></p>
+  <p id="invite-name"></p>
+  <div class="does"><button id="invite-later" data-say="talk.inviteLater"></button><button id="invite-choose" class="primary" data-say="talk.choose"></button></div>
+</div>
+<div id="allow" popover="manual" role="alertdialog" aria-labelledby="allow-title" aria-describedby="allow-about">
+  <h2 id="allow-title"></h2>
+  <p id="allow-about"></p>
+  <p class="quiet" data-say="agent.asksHow"></p>
+  <div class="does"><button id="allow-no" data-say="agent.allowNo"></button><button id="allow-this" class="primary" data-say="agent.allowThis"></button><button id="allow-all"></button></div>
+</div>
+<dialog id="both" aria-labelledby="both-title">
+  <header><h2 id="both-title" data-say="agent.bothTitle"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="agent.bothAbout"></p>
+  <ul id="both-files"></ul>
+</dialog>
+<dialog id="settings" aria-labelledby="settings-title">
+  <header><h2 id="settings-title" data-say="menu.settings"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <div class="lead"><p id="choices-note" class="quiet"></p><button id="usual" hidden data-say="settings.usual"></button></div>
+  <div id="choices"></div>
+  <section>
+    <div class="lead"><h3 data-say="settings.made"></h3><p id="made-text" class="quiet" role="status"></p></div>
+    <div id="usage"></div>
+    <div class="choice"><span data-say="settings.download"></span><small data-say="settings.downloadNote"></small><div id="downloads"></div></div>
+    <p id="made-libraries" class="quiet" hidden></p>
+    <details id="made-log" hidden><summary></summary><pre></pre></details>
+  </section>
+  <section id="receiving"><h3><span data-say="bar.monitor"></span> <small data-say="bar.monitorToo"></small></h3>
+    <label class="choice"><span data-say="talk.speed"></span><small data-say="settings.speedNote"></small><select id="speed"></select></label>
+  </section>
+  <details id="flasher"><summary><span data-say="settings.flasher"></span> <small data-say="settings.flasherName"></small></summary>
+    <p data-say-html="settings.flasherAbout"></p>
+    <ol>
+      <li data-say-html="settings.flasherSave"></li>
+      <li><a href="https://beriberikix.github.io/probe-web/flash/?manifest=data%3Aapplication%2Fjson%2C%7B%22name%22%3A%22mcx-web-ide%22%2C%22chip%22%3A%22MCXA153%22%2C%22protocol%22%3A%22Swd%22%2C%22images%22%3A%5B%5D%2C%22options%22%3A%7B%22verify%22%3Atrue%7D%7D" target="_blank" rel="noopener noreferrer" data-say="settings.flasherOpen"></a><span></span></li>
+      <li data-say-html="settings.flasherDo"></li>
+      <li data-say-html="settings.flasherEnd"></li>
+    </ol>
+  </details>
+</dialog>
+<dialog id="name" aria-labelledby="name-title">
+  <header><h2 id="name-title"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <form novalidate>
+    <label for="name-text"></label>
+    <input id="name-text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="name-hint name-wrong" autofocus>
+    <button></button>
+    <p id="name-hint" class="quiet"></p>
+    <p id="name-wrong" class="wrong" role="alert"></p>
+  </form>
+</dialog>
+<dialog id="place" aria-labelledby="place-title">
+  <header><h2 id="place-title" data-say="menu.place"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="place.about"></p>
+  <div class="lead"><strong id="place-name"></strong><span class="does"><button id="place-choose"></button><button id="place-forget" data-say="place.forget"></button></span></div>
+  <p id="place-wrong" class="wrong" role="alert"></p>
+  <div id="place-where">
+    <label for="place-path" data-say="place.path"></label>
+    <input id="place-path" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="place-hint place-path-wrong">
+    <p id="place-hint" class="quiet"></p>
+    <p id="place-path-wrong" class="wrong" role="status"></p>
+  </div>
+  <p class="quiet" data-say="place.note"></p>
+</dialog>
+<dialog id="theme-dialog" aria-labelledby="theme-title">
+  <header><h2 id="theme-title" data-say="theme.received"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="theme.receivedAbout"></p>
+  <div id="theme-seen" class="theme"></div>
+  <p id="theme-faint" class="faint"></p>
+  <button id="theme-add" class="primary" data-say="theme.add"></button>
+</dialog>
+<dialog id="welcome" aria-labelledby="welcome-title" tabindex="-1">
+  <header><h2 id="welcome-title" data-say="welcome.title"></h2><div id="welcome-language"></div></header>
+  <div id="welcome-modes"></div>
+  <p class="quiet" data-say="welcome.later"></p>
+</dialog>
+
+<dialog id="view" aria-labelledby="view-title">
+  <header><h2 id="view-title" data-say="menu.view"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="view.about"></p>
+  <section id="language"></section>
+  <div id="modes" role="radiogroup" aria-labelledby="view-title"></div>
+  <section id="colours"></section>
+  <section id="letters"></section>
+  <div id="own" hidden></div>
+</dialog>
+<dialog id="releases" aria-labelledby="release-title">
+  <header><h2 id="release-title"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <p class="quiet" data-say="release.about"></p>
+  <p id="release-note" role="status"></p>
+  <ul id="release-list" class="rows"></ul>
+</dialog>
+<div id="tip" aria-hidden="true" hidden></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

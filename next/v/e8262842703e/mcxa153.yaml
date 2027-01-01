@@ -1,0 +1,78 @@
+# Made by tools/make_flash_algo.py from probe-rs (MIT or Apache-2.0), which has the flash program from NXP's
+# CMSIS pack. It takes the place of probe-rs's own MCXA family, and writes 4096 bytes a call instead of 128
+name: MCXA
+manufacturer:
+  id: 0x15
+  cc: 0x0
+variants:
+- name: MCXA153
+  cores:
+  - name: main
+    type: armv8m
+    core_access_options: !Arm
+      ap: !v1 0
+  memory_map:
+  - !Nvm
+    name: PROGRAM_FLASH
+    range:
+      start: 0x0
+      end: 0x20000
+    cores:
+    - main
+    access:
+      write: false
+      boot: true
+  - !Generic
+    name: BootROM
+    range:
+      start: 0x3000000
+      end: 0x3002000
+    cores:
+    - main
+    access:
+      write: false
+  - !Ram
+    name: SRAMX0
+    range:
+      start: 0x4000000
+      end: 0x4002000
+    cores:
+    - main
+  - !Ram
+    name: SRAMX1
+    range:
+      start: 0x4002000
+      end: 0x4003000
+    cores:
+    - main
+  - !Ram
+    name: SRAM
+    range:
+      start: 0x20000000
+      end: 0x20006000
+    cores:
+    - main
+  flash_algorithms:
+  - mcxa15x_128
+flash_algorithms:
+- name: mcxa15x_128
+  description: MCXA1XX IAP 128kB Flash, 4096 bytes a call
+  default: true
+  instructions: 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
+  load_address: 0x20000008
+  pc_init: 0x11d
+  pc_uninit: 0x181
+  pc_program_page: 0x701
+  pc_erase_sector: 0x1d9
+  data_section_offset: 0x600
+  flash_properties:
+    address_range:
+      start: 0x0
+      end: 0x20000
+    page_size: 0x1000
+    erased_byte_value: 0xff
+    program_page_timeout: 3000
+    erase_sector_timeout: 3000
+    sectors:
+    - size: 0x2000
+      address: 0x0
