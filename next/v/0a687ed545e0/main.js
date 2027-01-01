@@ -2283,13 +2283,16 @@ function notRead(left) {
   return say('note.notRead', { files: left.length > 5 ? say('note.notReadMore', { files: names, n: left.length - 5 }) : names });
 }
 
+async function openOpened(opened) {
+  const next = await programOf(opened);
+  openProgram({ ...next, folder: opened.folder, disk: { files: opened.files, project: opened.project, mine: projectNow({ ...next, core: next.core ?? newestOf(next.board) }), copies: copiesOf(next) } });
+  if (opened.left.length) note(notRead(opened.left), 30);
+}
+
 $('open-folder').onclick = async () => {
   $('open-wrong').textContent = '';
   try {
-    const opened = await openSketch(chosenPlace());
-    const next = await programOf(opened);
-    openProgram({ ...next, folder: opened.folder, disk: { files: opened.files, project: opened.project, mine: projectNow({ ...next, core: next.core ?? newestOf(next.board) }), copies: copiesOf(next) } });
-    if (opened.left.length) note(notRead(opened.left), 30);
+    await openOpened(await openSketch(chosenPlace()));
   } catch (error) {
     if (!cancelled(error)) $('open-wrong').textContent = error.message;
   }
@@ -2662,6 +2665,7 @@ const agent = new AgentLink({
     if (!program.kept) edited(); // an example that somebody has saved is theirs
     return true;
   },
+  openFolder: async (folder) => openOpened(await readSketch(folder)),
   take: (texts) => ai.take(texts), undo: () => ai.undo(),
   check: () => checkSoon(0), open: () => ai.open({ agent: true }), board: forCommands,
 });

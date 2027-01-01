@@ -785,6 +785,24 @@
     }
   },
 
+  "desk": {
+    "title": "The AI is on another computer (experimental)",
+    "about": "From this computer, which has the board, the page connects to a folder on another computer in the same network. The AI can use the usual commands in the folder there.",
+    "first": "On the computer with the AI, open this page and get the program that waits for the connection.",
+    "get": "Download desk.py",
+    "second": "Run it there with the folder of the sketch (Python 3.9 or later).",
+    "folder": "FOLDER-OF-THE-SKETCH",
+    "third": "On the computer with the board, enter the address and the code that it shows. If the browser asks about access to the local network, allow it.",
+    "address": "Address",
+    "code": "Code",
+    "care": "What is in the folder is sent without encryption. Do not use this in a network that you share with strangers. Writing to the board needs your permission on this computer, as always.",
+    "wrongAddress": "Enter the address of a computer in the same network as it is shown there, such as 192.168.1.20.",
+    "forbidden": "The browser blocks access to the local network. Allow it for this site with the button to the left of the address bar.",
+    "notReached": "{address} cannot be reached. Check that desk.py is running, that both computers are in the same network, and that no firewall blocks it.",
+    "refused": "The code is not right. If desk.py has been started again, enter the new code.",
+    "taken": "Another page has connected to this folder."
+  },
+
   "publish": {
     "about": "This puts the sketch on GitHub as a gist. It has a short address, and can be changed later. You need a GitHub account.",
     "signIn": "Sign in with GitHub",

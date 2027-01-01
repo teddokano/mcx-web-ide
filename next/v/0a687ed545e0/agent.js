@@ -7,6 +7,7 @@ import { merge } from './answer.js';
 import { CALL_ON_WINDOWS, Commands, SCRIPT, SCRIPT_FOR_WINDOWS, Trouble } from './cli.js';
 import { pause } from './clock.js';
 import { readSketch, writeFiles } from './files.js';
+import { folderAt, folderOf } from './desk.js';
 import { PLACE as OTHER, folders } from './folders.js';
 import { list, say } from './lang.js';
 import { foldersIn } from './project.js';
@@ -15,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 
 const PLACE = '.mcx-web-ide'; // Arduino's tools leave alone what begins with a dot, and so does files.js
 const LAST = 20_000; // letters of what the board has sent
+const DESK = './desk.py'; // what shows a folder on another computer: desk.js
 const SOON = 250; // ms after something has changed there: there may be more to come
 const SLOWLY = 3000; // while the board goes on sending
 const TRIES = 4; // a program may take a file away for a moment to put another one in its place
@@ -40,8 +42,8 @@ async function gone(folder) {
   try { await folder.keys().next(); return false; } catch (error) { return error.name === 'NotFoundError'; }
 }
 
-/** Commands are called in another way there */
-const onWindows = () => /win/i.test(navigator.userAgentData?.platform ?? navigator.platform);
+/** Commands are called in another way there. platform: of a folder on another computer, see desk.js */
+const onWindows = (folder) => (folder?.platform ? folder.platform === 'windows' : /win/i.test(navigator.userAgentData?.platform ?? navigator.platform));
 
 export class AgentLink {
   #page;
@@ -70,7 +72,7 @@ export class AgentLink {
    * @param {{ program: () => object, main: () => string, projectOf: (program: object) => string | null, outcome: () => object | null,
    *   heard: () => { text: string, at: number }, onBoard: () => { same: boolean, at: number } | null, known: () => string[],
    *   save: (tell: (text: string) => void) => Promise<boolean>, take: (texts: Record<string, string | null>) => void,
-   *   takeProject: (read: { project: string, projectFile: string }) => Promise<void>, undo: () => void, check: () => void, open: () => void,
+   *   takeProject: (read: { project: string, projectFile: string }) => Promise<void>, openFolder: (folder: object) => Promise<void>, undo: () => void, check: () => void, open: () => void,
    *   board: object }} page
    * outcome: of the build of the program as it is now; take: has the files be so, null being none; check: builds it soon;
    * board: what the commands do that need no folder, see cli.js, and facts: for "status"
@@ -93,6 +95,8 @@ export class AgentLink {
     }, () => this.show());
     $('agent-may').onchange = () => { this.#commands.may = $('agent-may').checked; };
     $('agent-connect').onclick = () => (this.#state === 'lost' ? this.again() : this.connect());
+    $('desk-form').onsubmit = (event) => { event.preventDefault(); this.#far(); };
+    $('desk-get').onclick = () => this.#desk().catch((error) => { $('desk-wrong').textContent = error.message; });
     $('agent-cut').onclick = () => this.cut();
     $('agent-state').onclick = () => page.open();
     $('agent-does').onclick = () => this.#does?.();
@@ -141,6 +145,34 @@ export class AgentLink {
       this.#lose(error.message);
     }
     return this.on;
+  }
+
+  /** desk.py, with the commands of this release in it */
+  async #desk() {
+    const response = await fetch(new URL(DESK, import.meta.url));
+    if (!response.ok) throw new Error(`${DESK} ${response.status}`);
+    const text = (await response.text()).replace(/^SCRIPTS = \{\}$/m, () => `SCRIPTS = ${JSON.stringify({ ide: SCRIPT, 'ide.ps1': SCRIPT_FOR_WINDOWS })}`);
+    const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/x-python' })), download: DESK.slice(2) });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  }
+
+  /** The folder is on another computer */
+  async #far() {
+    $('desk-wrong').textContent = '';
+    $('desk-go').disabled = true;
+    try {
+      const folder = await folderAt($('desk-address').value, $('desk-code').value);
+      const program = this.#page.program();
+      // The same one once more, as after a new start there: what somebody has typed here meanwhile is kept
+      if (program.folder?.address === folder.address && program.folder.name === folder.name) program.folder = folder;
+      else await this.#page.openFolder(folder);
+      $('desk-code').value = '';
+      if (await this.again()) this.#page.open();
+      else $('desk-wrong').textContent = this.#why;
+    } catch (error) {
+      $('desk-wrong').textContent = error.message;
+    } finally { $('desk-go').disabled = false; }
   }
 
   async #start() {
@@ -217,11 +249,12 @@ export class AgentLink {
       for (const old of await folders('readonly', (s) => s.getAllKeys())) if (old !== id && old !== OTHER && !known.includes(old)) await folders('readwrite', (s) => s.delete(old));
       const kept = await folders('readonly', (s) => s.get(id));
       if (!kept || !here()) return;
-      Object.assign(this.#page.program(), kept);
-      const may = await kept.folder.queryPermission?.(write) ?? 'granted';
+      const folder = folderOf(kept.folder);
+      Object.assign(this.#page.program(), { ...kept, folder });
+      const may = await folder.queryPermission?.(write) ?? 'granted';
       if (!here()) return;
       if (may === 'granted') await this.#start();
-      else this.#lose(say('agent.notNow', { name: kept.folder.name }));
+      else this.#lose(say('agent.notNow', { name: folder.name }));
     } catch { /* without that storage it is for this time only */ }
   }
 
@@ -235,7 +268,7 @@ export class AgentLink {
   #remember() {
     const { id, folder, disk } = this.#page.program();
     this.#folder = folder;
-    return folders('readwrite', (s) => s.put({ folder, disk }, id)).catch(() => {});
+    return folders('readwrite', (s) => s.put({ folder: folder.kept ?? folder, disk }, id)).catch(() => {});
   }
 
   // ---- what changes in the folder
@@ -243,9 +276,9 @@ export class AgentLink {
   async #watch(folder) {
     const turn = this.#turn;
     const poll = () => { if (turn === this.#turn) this.#polling ??= setInterval(() => { this.#soon(0); this.#commands.look(); }, SLOWLY); };
-    if (!('FileSystemObserver' in window)) { poll(); return; }
+    if (!folder.observer && !('FileSystemObserver' in window)) { poll(); return; }
     const hidden = (path) => !path || path.some((part) => part.startsWith('.'));
-    this.#observer = new FileSystemObserver((records) => {
+    const tells = (records) => {
       if (turn !== this.#turn) return;
       if (records.some((r) => r.type === 'errored')) { this.#observer.disconnect(); poll(); }
       const asked = (path) => path?.[0] === PLACE && /^(?:ask|stop)-/.test(path[2] ?? '');
@@ -254,7 +287,8 @@ export class AgentLink {
       const copies = foldersIn(this.#page.program().project);
       if (paths.some((p) => copies.some((dir) => `${p.join('/')}/`.startsWith(`${dir}/`)))) this.#libraries = true;
       if (paths.length || records.some((r) => ['errored', 'unknown'].includes(r.type))) this.#soon();
-    });
+    };
+    this.#observer = folder.observer?.(tells) ?? new FileSystemObserver(tells);
     await this.#observer.observe(folder, { recursive: true }).catch(poll);
   }
 
@@ -273,7 +307,7 @@ export class AgentLink {
       now = await readSketch(this.#page.program().folder);
     } catch (error) {
       if (turn !== this.#turn) return false;
-      if (['NotAllowedError', 'SecurityError'].includes(error.name)) { this.#lose(say('agent.notAllowed')); return false; }
+      if (['NotAllowedError', 'SecurityError'].includes(error.name)) { this.#lose(error.told ? error.message : say('agent.notAllowed')); return false; }
       const { folder } = this.#page.program();
       if (await gone(folder)) { if (turn === this.#turn) this.#lose(say('agent.moved', { name: folder.name })); return false; }
       if (turn !== this.#turn) return false;
@@ -497,7 +531,7 @@ export class AgentLink {
       const texts = { '.gitignore': '*\n', ide: SCRIPT, 'README.md': this.#readme(), 'build.txt': await this.#build(), 'serial.txt': this.#serial() };
       if (turn !== this.#turn) return;
       const now = Object.entries(texts).filter(([name, text]) => this.#written[name] !== text);
-      if (onWindows() && this.#written['ide.ps1'] !== SCRIPT_FOR_WINDOWS) {
+      if (onWindows(folder) && this.#written['ide.ps1'] !== SCRIPT_FOR_WINDOWS) {
         // By itself: a browser may refuse to write a file of this kind, and the others are of use without it
         await writeFiles(folder, { [`${PLACE}/ide.ps1`]: SCRIPT_FOR_WINDOWS }).catch((error) => console.warn('ide.ps1:', error));
         this.#written['ide.ps1'] = SCRIPT_FOR_WINDOWS;
@@ -509,7 +543,7 @@ export class AgentLink {
       const moved = await gone(folder);
       if (turn !== this.#turn) return;
       if (moved) this.#lose(say('agent.moved', { name: folder.name }));
-      else if (['NotAllowedError', 'SecurityError'].includes(error.name)) this.#lose(say('agent.notAllowed'));
+      else if (['NotAllowedError', 'SecurityError'].includes(error.name)) this.#lose(error.told ? error.message : say('agent.notAllowed'));
       else { this.#why = say('agent.notWritten', { error: error.message }); this.show(); }
     }
   }
@@ -517,6 +551,7 @@ export class AgentLink {
   #readme() {
     const program = this.#page.program();
     const main = this.#page.main();
+    const windows = onWindows(program.folder);
     const part = (heading, ...text) => `## ${heading}\n\n${text.join('\n\n')}`;
     return `${[
       `# ${say('agent.readme.title', { title: program.title })}`,
@@ -524,9 +559,9 @@ export class AgentLink {
       part(say('agent.readme.how'), lines(
         say('agent.readme.files', { main, place: PLACE }), say('agent.readme.look'), say('agent.readme.commands'), say('agent.readme.goOn'), say('agent.readme.closed'),
         say('agent.readme.board'), say('agent.readme.serial'), say('agent.readme.stopped'), say('agent.readme.unsaved'), say('agent.readme.libraries', { file: program.projectFile }),
-      ), `\`\`\`${onWindows() ? 'powershell' : 'sh'}\n`
-        + ['status', 'board', 'examples', 'examples Wire', 'examples BlinkSerial', 'pins', 'build', 'upload', 'serial 5', 'serial 3 --times', 'send "on"', 'serial 10 --until "ready"', 'reset', 'help'].map((c) => `${onWindows() ? CALL_ON_WINDOWS : `sh ${PLACE}/ide`} ${c}\n`).join('')
-        + '```', say('agent.readme.wait'), ...(onWindows() ? [] : [say('agent.readme.example'), '```sh\n'
+      ), `\`\`\`${windows ? 'powershell' : 'sh'}\n`
+        + ['status', 'board', 'examples', 'examples Wire', 'examples BlinkSerial', 'pins', 'build', 'upload', 'serial 5', 'serial 3 --times', 'send "on"', 'serial 10 --until "ready"', 'reset', 'help'].map((c) => `${windows ? CALL_ON_WINDOWS : `sh ${PLACE}/ide`} ${c}\n`).join('')
+        + '```', say('agent.readme.wait'), ...(windows ? [] : [say('agent.readme.example'), '```sh\n'
         + `f=${main}; for i in $(seq 40); do grep -q "$(shasum -a 256 "$f" | cut -c1-12)" ${PLACE}/build.txt && ! grep -q '^result: building' ${PLACE}/build.txt && break; sleep 1; done; cat ${PLACE}/build.txt\n`
         + '```'])),
       part(say('ai.text.used'), lines(...usedBy(program))),
