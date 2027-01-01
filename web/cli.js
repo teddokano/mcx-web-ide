@@ -308,7 +308,7 @@ const help = (call) => `usage: ${call} COMMAND
                                  read yet. With --times each line begins with the time at which the page got it.
                                  "serial 0" only gives what is there: use it first to have nothing old in the next one
   view                           what the page shows beside the code: the serial monitor, the variables of the running
-                                 program, and which of them are in the graph
+                                 program, which of them are in the graph, and the values that are seen now
   view KEY=VALUE ...             change that. The rest stays as it is:
                                    serial=open|closed   plot=auto|on|off (the graph of numbers sent by serial)
                                    variables=table|graph|closed   lines=NAME,NAME ... or none (in the graph, 16 at most)

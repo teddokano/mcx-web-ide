@@ -38,7 +38,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 - **Serial monitor and plotter** over WebSerial, connected by themselves. The plotter draws lines
   such as `23.5,40` or `temp:23.5,hum:40`. What has come in can be saved as a table (CSV) or as text
 - **Variables of the running program**, as a table or as a graph of up to 16 of them, read through the debug probe: nothing has to be added
-  to the code, and the program goes on. Tried on the FRDM-MCXA153. Variables inside functions can be seen only if they are `static`
+  to the code, and the program goes on. Tried on all five kinds of boards. Variables inside functions can be seen only if they are `static`
 - **Libraries**: those that come with the core; others from a .zip or an address on GitHub. The search of Arduino's
   Library Manager is off on the published page for now (Arduino has been asked), and on when you run the page yourself
 - **Three views**. The page asks at first which to begin with; later, change it at the bottom of the page or in the menu: for beginners (the drawing, and what to do next), for

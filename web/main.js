@@ -2441,12 +2441,15 @@ const forCommands = {
     const waits = () => (watchOn && mayWatch() && watching.state === 'wait') || (screen.serial === 'open' && forCommands.deaf()?.soon);
     while (waits() && performance.now() < until && program.id === id) await new Promise((done) => { setTimeout(done, 100); });
     if (changes) keepScreen();
+    if (watchOn && watching.state === 'live') await new Promise((done) => { setTimeout(done, 250); }); // those that have just been chosen are read by then
+    const values = [...watching.seen ?? []].map(([v, { text: value }]) => `${called(v)} = ${value}`);
     const names = (watching.can ?? []).map(({ v, parts }) => (!parts ? called(v) : parts.length > 6 ? `${called(parts[0])} ... ${called(parts.at(-1))}` : parts.map(called).join(', ')));
     const why = !watchOn || watching.state === 'live' ? null : !boardHere ? 'the board is not plugged in' : document.hidden ? 'the page cannot be seen, and nothing is read then'
       : { notThis: 'the board has another program: "upload" first', noBuild: 'the code has errors: see "build"', failed: 'the board could not be read' }[watching.state] ?? 'not ready yet';
     const all = [
       screens.textOf(screenNow()),
       ...(watchOn ? [`variables: ${why ? `no values, ${why}` : 'they are read'}`] : []),
+      ...(watchOn && !why && values.length ? [`values now (in the table, of those in sight):\n  ${values.join('\n  ')}`] : []),
       ...(screen.serial === 'open' && listening === null ? [`serial monitor: not connected (${forCommands.deaf().why})`] : []),
       ...(names.length && (!changes || unknown.length) ? [`for "lines" there are: ${names.join(', ')}`] : []),
     ].join('\n');
