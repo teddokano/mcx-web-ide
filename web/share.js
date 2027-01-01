@@ -15,11 +15,16 @@ export const onlyHere = () => ['localhost', '127.0.0.1', '[::1]'].includes(locat
 
 const through = (bytes, stream) => new Response(new Blob([bytes]).stream().pipeThrough(stream));
 
-/** @returns {Promise<string>} the page's address with the sketch in it. Libraries from a .zip cannot go along */
-export async function linkTo({ name, files, board = USUAL_BOARD, core, options, libraries }) {
+/** What others need of a sketch, as checked() takes it. Libraries from a .zip cannot go along */
+export function plain({ name, files, board = USUAL_BOARD, core, options, libraries }) {
   const listed = libraries.filter((l) => !l.dir || l.github).map(({ name, version, dependency, github }) => ({ name, version, dependency, github }));
-  const text = JSON.stringify({ name, files, ...(board === USUAL_BOARD ? {} : { board }), core, options, libraries: listed });
-  const packed = await through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')).bytes();
+  return { name, files, ...(board === USUAL_BOARD ? {} : { board }), core, options, libraries: listed };
+}
+
+/** @returns {Promise<string>} the page's address with the sketch in it */
+export async function linkTo(sketch) {
+  const text = JSON.stringify(plain(sketch));
+  const packed = new Uint8Array(await through(new TextEncoder().encode(text), new CompressionStream('deflate-raw')).arrayBuffer()); // bytes() is only there from Chrome 132
   return `${home()}${MARK}${lettersOf(packed)}`;
 }
 
@@ -63,8 +68,8 @@ const isText = (v, limit = 200) => typeof v === 'string' && v.length > 0 && v.le
 export const isPlace = (v) => isText(v, 400) && /^[\w-]+\/[\w.-]+(\/[^\\\x00-\x1f]+)?@[0-9a-f]{40}$/.test(v) && !v.split(/[/@]/).includes('..');
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** Whatever somebody has put in a link: only what a sketch can be is taken from it */
-function checked({ name, files, board = USUAL_BOARD, core = null, options = {}, libraries = [] }) {
+/** Whatever somebody has put in a link: only what a sketch can be is taken from it @throws in words */
+export function checked({ name, files, board = USUAL_BOARD, core = null, options = {}, libraries = [] }) {
   if (!isText(name) || !READABLE.test(`${name}.ino`) || !isPlain(files)) throw new Error(say('link.notOne'));
   const main = `${name}.ino`;
   const kept = Object.entries(files).filter(([f, text]) => READABLE.test(f) && typeof text === 'string');
@@ -82,14 +87,22 @@ function checked({ name, files, board = USUAL_BOARD, core = null, options = {}, 
   };
 }
 
-/** @returns {Promise<object | null>} the sketch in the page's address, or null when there is none */
-export async function sketchInLink() {
-  if (!location.hash.startsWith(MARK)) return null;
-  const code = location.hash.slice(MARK.length);
-  history.replaceState(null, '', location.pathname + location.search); // else a reload would bring it back
+/** Whether an address is a link with a sketch in it, wherever its page is */
+export const hasSketch = (address) => address.includes(MARK);
+
+/** @returns {Promise<object>} the sketch in such a link @throws in words */
+export async function sketchIn(address) {
   try {
-    return checked(JSON.parse(await unpack(bytesOf(code))));
+    return checked(JSON.parse(await unpack(bytesOf(address.slice(address.indexOf(MARK) + MARK.length)))));
   } catch (error) {
     throw new Error(say('link.unreadable', { error: error.message }));
   }
+}
+
+/** @returns {Promise<object | null>} the sketch in the page's address, or null when there is none */
+export async function sketchInLink() {
+  const { hash } = location;
+  if (!hash.startsWith(MARK)) return null;
+  history.replaceState(null, '', location.pathname + location.search); // else a reload would bring it back
+  return sketchIn(hash);
 }

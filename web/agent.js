@@ -4,6 +4,8 @@
 // only when they save it. notes/AI.md
 import { element, factsOf, lines, picture, usedBy } from './ai.js';
 import { merge } from './answer.js';
+import { CALL_ON_WINDOWS, Commands, SCRIPT, SCRIPT_FOR_WINDOWS, Trouble } from './cli.js';
+import { pause } from './clock.js';
 import { readSketch, writeFiles } from './files.js';
 import { PLACE as OTHER, folders } from './folders.js';
 import { list, say } from './lang.js';
@@ -38,6 +40,9 @@ async function gone(folder) {
   try { await folder.keys().next(); return false; } catch (error) { return error.name === 'NotFoundError'; }
 }
 
+/** Commands are called in another way there */
+const onWindows = () => /win/i.test(navigator.userAgentData?.platform ?? navigator.platform);
+
 export class AgentLink {
   #page;
   #state = 'off'; // 'on', or 'lost': somebody has to press a button
@@ -59,16 +64,34 @@ export class AgentLink {
   #writing = Promise.resolve();
   #written = {};
   #does = null;
+  #commands;
 
   /**
    * @param {{ program: () => object, main: () => string, projectOf: (program: object) => string | null, outcome: () => object | null,
    *   heard: () => { text: string, at: number }, onBoard: () => { same: boolean, at: number } | null, known: () => string[],
    *   save: (tell: (text: string) => void) => Promise<boolean>, take: (texts: Record<string, string | null>) => void,
-   *   takeProject: (read: { project: string, projectFile: string }) => Promise<void>, undo: () => void, check: () => void, open: () => void }} page
-   * outcome: of the build of the program as it is now; take: has the files be so, null being none; check: builds it soon
+   *   takeProject: (read: { project: string, projectFile: string }) => Promise<void>, undo: () => void, check: () => void, open: () => void,
+   *   board: object }} page
+   * outcome: of the build of the program as it is now; take: has the files be so, null being none; check: builds it soon;
+   * board: what the commands do that need no folder, see cli.js, and facts: for "status"
    */
   constructor(page) {
     this.#page = page;
+    this.#commands = new Commands({
+      ...page.board,
+      status: () => this.#status(),
+      build: () => this.#built(),
+      board: async (name) => {
+        const { board } = page.program();
+        const text = await page.board.board(name);
+        if (page.program().board === board) return text;
+        this.#writing = this.#writing.then(() => this.#write());
+        await this.#writing;
+        return `${text}\n${PLACE}/README.md tells of this board from now on (pins, LEDs, limits): read it again.`; // an AI has read that of the other one
+      },
+      upload: async (permit) => { await this.#built(); return page.board.upload(permit); },
+    }, () => this.show());
+    $('agent-may').onchange = () => { this.#commands.may = $('agent-may').checked; };
     $('agent-connect').onclick = () => (this.#state === 'lost' ? this.again() : this.connect());
     $('agent-cut').onclick = () => this.cut();
     $('agent-state').onclick = () => page.open();
@@ -84,6 +107,8 @@ export class AgentLink {
   }
 
   get on() { return this.#state === 'on'; }
+  /** Whether the page waits for the person's answer */
+  get asks() { return this.#commands.asks; }
   get lost() { return this.#state === 'lost'; }
   get why() { return this.#why; }
 
@@ -127,8 +152,11 @@ export class AgentLink {
     // Two tabs would each write what they think: the last one that asks has it
     navigator.locks?.request(`mcx-web-ide.folder.${id}`, { steal: true }, () => new Promise((free) => { if (turn === this.#turn) this.#free = free; else free(); }))
       .catch(() => { if (turn === this.#turn) this.#lose(say('agent.otherTab')); });
+    await this.#commands.start(await folder.getDirectoryHandle(PLACE, { create: true }), id);
+    if (turn !== this.#turn) return;
     await this.#watch(folder);
     if (turn !== this.#turn) return;
+    this.#commands.look();
     this.show();
     await this.sync();
     this.tell(0);
@@ -142,6 +170,7 @@ export class AgentLink {
     clearTimeout(this.#soonTimer);
     clearTimeout(this.#tellTimer);
     this.#free?.();
+    this.#commands.stop();
     this.#written = {};
     this.#observer = this.#polling = this.#soonTimer = this.#tellTimer = this.#free = this.#took = null;
     this.#state = 'off';
@@ -169,7 +198,8 @@ export class AgentLink {
     await this.#writing;
     try {
       const place = await folder.getDirectoryHandle(PLACE);
-      for (const name of ['README.md', 'build.txt', 'serial.txt', '.gitignore']) await place.removeEntry(name).catch(() => {});
+      await Commands.remove(place);
+      for (const name of ['README.md', 'build.txt', 'serial.txt', 'ide', 'ide.ps1', '.gitignore']) await place.removeEntry(name).catch(() => {});
       await folder.removeEntry(PLACE); // not when somebody else has put something there
     } catch { /* it stays */ }
   }
@@ -212,12 +242,14 @@ export class AgentLink {
 
   async #watch(folder) {
     const turn = this.#turn;
-    const poll = () => { if (turn === this.#turn) this.#polling ??= setInterval(() => this.#soon(0), SLOWLY); };
+    const poll = () => { if (turn === this.#turn) this.#polling ??= setInterval(() => { this.#soon(0); this.#commands.look(); }, SLOWLY); };
     if (!('FileSystemObserver' in window)) { poll(); return; }
     const hidden = (path) => !path || path.some((part) => part.startsWith('.'));
     this.#observer = new FileSystemObserver((records) => {
       if (turn !== this.#turn) return;
       if (records.some((r) => r.type === 'errored')) { this.#observer.disconnect(); poll(); }
+      const asked = (path) => path?.[0] === PLACE && /^(?:ask|stop)-/.test(path[2] ?? '');
+      if (records.some((r) => r.type === 'unknown' || asked(r.relativePathComponents))) this.#commands.look();
       const paths = records.flatMap((r) => [r.relativePathComponents, r.relativePathMovedFrom]).filter((p) => !hidden(p));
       const copies = foldersIn(this.#page.program().project);
       if (paths.some((p) => copies.some((dir) => `${p.join('/')}/`.startsWith(`${dir}/`)))) this.#libraries = true;
@@ -296,6 +328,37 @@ export class AgentLink {
     await this.#page.takeProject({ project, projectFile });
     if (program === this.#page.program()) Object.assign(program.disk, { project, mine: this.#page.projectOf(program), copies: copiesOf(program) });
   }
+
+  // ---- the commands
+
+  /** Builds what is in the folder now @returns {Promise<string>} what has come of it; throws Trouble when it is not good */
+  async #built() {
+    for (let i = 0; !await this.sync(); i++) { // somebody is in the middle of a word, or a file is being replaced
+      if (i > 20 || !this.on) throw new Trouble('person', `The page cannot take over the files now. ${this.#why}`);
+      await pause(250);
+    }
+    if (this.#both.size) throw new Trouble('person', `Changed here and in the page: ${[...this.#both.keys()].join(', ')}. The person has to choose in the page first.`);
+    await this.#page.board.build();
+    const text = (await this.#build({ files: false })).trimEnd();
+    if (this.#page.outcome()?.code !== 0) throw new Trouble('code', text);
+    return text;
+  }
+
+  async #status() {
+    const known = await this.sync();
+    await this.#page.board.settled();
+    return [
+      `page: connected${known ? '' : ', but it cannot read the files now'}`,
+      ...this.#page.board.facts(),
+      `upload, reset and send: ${this.#commands.may ? 'allowed for this board' : 'not allowed yet for this board (the page will ask the person)'}`,
+      `last build: ${(await this.#build({ files: false })).trimEnd()}`,
+    ].join('\n');
+  }
+
+  /** What the board sends */
+  heard(text) { this.#commands.hears(text); this.tell(SLOWLY); }
+  /** The program on the board begins anew */
+  fresh() { this.#commands.fresh(); }
 
   // ---- saving
 
@@ -388,11 +451,21 @@ export class AgentLink {
     const { name } = program.folder;
     $('agent-first').textContent = say('agent.first', { name });
     const unsaved = this.on ? this.unsaved : [];
+    const { log, may } = this.#commands;
+    $('agent-may').checked = may;
+    $('agent-may').parentElement.hidden = this.lost;
+    $('agent-log').hidden = !log.length;
+    $('agent-done').replaceChildren(...log.toReversed().map(({ at, command, state }) => element('li', { textContent: say('agent.entry', { time: clock(at), command, state: say(`agent.states.${state}`) }) })));
+    const now = log.find((e) => e.state === 'goes');
+    const last = log.findLast((e) => e.state === 'ok' && e.command === 'upload');
+    const undo = this.#took && ['ai.undo', () => { this.#took = null; this.#page.undo(); }];
     const [kind, text, label, does] = this.lost ? ['bad', this.#why, 'agent.again', () => this.again()]
       : this.#why ? ['bad', this.#why, 'bar.save', () => this.#page.save()]
         : this.#both.size ? ['bad', say('agent.both', { files: list([...this.#both.keys()]) }), 'agent.choose', () => this.#choose()]
           : unsaved.length ? ['new', say('agent.unsaved', { files: list(unsaved) }), 'bar.save', () => this.#page.save()]
-            : this.#took ? ['', say('agent.took', { files: list(this.#took.files), time: clock(this.#took.at).slice(0, 5) }), 'ai.undo', () => { this.#took = null; this.#page.undo(); }]
+            : now ? ['', say('agent.does', { command: now.command })]
+            : last && last.at > (this.#took?.at ?? 0) ? ['', say('agent.uploaded', { time: clock(last.at).slice(0, 5) }), ...(undo || [])]
+            : this.#took ? ['', say('agent.took', { files: list(this.#took.files), time: clock(this.#took.at).slice(0, 5) }), ...undo]
               : ['', say('agent.waiting', { name })];
     this.#does = does;
     $('agent').dataset.kind = kind;
@@ -415,16 +488,20 @@ export class AgentLink {
       this.#writing = this.#writing.then(() => this.#write());
     }, wait);
   }
-  hears() { this.tell(SLOWLY); }
 
   async #write() {
     const turn = this.#turn;
     const { id, folder } = this.#page.program();
     if (!this.on || id !== this.#id) return;
     try {
-      const texts = { '.gitignore': '*\n', 'README.md': this.#readme(), 'build.txt': await this.#build(), 'serial.txt': this.#serial() };
+      const texts = { '.gitignore': '*\n', ide: SCRIPT, 'README.md': this.#readme(), 'build.txt': await this.#build(), 'serial.txt': this.#serial() };
       if (turn !== this.#turn) return;
       const now = Object.entries(texts).filter(([name, text]) => this.#written[name] !== text);
+      if (onWindows() && this.#written['ide.ps1'] !== SCRIPT_FOR_WINDOWS) {
+        // By itself: a browser may refuse to write a file of this kind, and the others are of use without it
+        await writeFiles(folder, { [`${PLACE}/ide.ps1`]: SCRIPT_FOR_WINDOWS }).catch((error) => console.warn('ide.ps1:', error));
+        this.#written['ide.ps1'] = SCRIPT_FOR_WINDOWS;
+      }
       if (!now.length) return;
       await writeFiles(folder, Object.fromEntries(now.map(([name, text]) => [`${PLACE}/${name}`, text])));
       if (turn === this.#turn) Object.assign(this.#written, Object.fromEntries(now));
@@ -445,18 +522,20 @@ export class AgentLink {
       `# ${say('agent.readme.title', { title: program.title })}`,
       say('agent.readme.about'),
       part(say('agent.readme.how'), lines(
-        say('agent.readme.files', { main, place: PLACE }), say('agent.readme.wait'), say('agent.readme.closed'), say('agent.readme.goOn'),
-        say('agent.readme.board'), say('agent.readme.serial'), say('agent.readme.unsaved'), say('agent.readme.libraries', { file: program.projectFile }),
-      ), say('agent.readme.example'), '```sh\n'
+        say('agent.readme.files', { main, place: PLACE }), say('agent.readme.look'), say('agent.readme.commands'), say('agent.readme.goOn'), say('agent.readme.closed'),
+        say('agent.readme.board'), say('agent.readme.serial'), say('agent.readme.stopped'), say('agent.readme.unsaved'), say('agent.readme.libraries', { file: program.projectFile }),
+      ), `\`\`\`${onWindows() ? 'powershell' : 'sh'}\n`
+        + ['status', 'board', 'examples', 'examples Wire', 'examples BlinkSerial', 'pins', 'build', 'upload', 'serial 5', 'serial 3 --times', 'send "on"', 'serial 10 --until "ready"', 'reset', 'help'].map((c) => `${onWindows() ? CALL_ON_WINDOWS : `sh ${PLACE}/ide`} ${c}\n`).join('')
+        + '```', say('agent.readme.wait'), ...(onWindows() ? [] : [say('agent.readme.example'), '```sh\n'
         + `f=${main}; for i in $(seq 40); do grep -q "$(shasum -a 256 "$f" | cut -c1-12)" ${PLACE}/build.txt && ! grep -q '^result: building' ${PLACE}/build.txt && break; sleep 1; done; cat ${PLACE}/build.txt\n`
-        + '```'),
+        + '```'])),
       part(say('ai.text.used'), lines(...usedBy(program))),
       part(say('ai.text.facts'), lines(...factsOf(program.board))),
     ].join('\n\n')}\n`;
   }
 
   /** In English in every language: these are words to look for */
-  async #build() {
+  async #build({ files: withFiles = true } = {}) {
     const { disk } = this.#page.program();
     const outcome = this.#page.outcome();
     const board = this.#page.onBoard();
@@ -471,7 +550,7 @@ export class AgentLink {
       ...(this.#both.size ? [`changed here and in the page, not taken over until the person chooses: ${[...this.#both.keys()].join(', ')}`] : []),
       `on the board: ${!board ? 'not known' : `${board.same ? 'this code' : 'an earlier code'}, written ${clock(board.at)}`}`,
       ...(flash ? [`flash: ${flash.used} of ${flash.size} bytes`, `ram: ${ram.used} of ${ram.size} bytes`] : []),
-      '', 'files (start of the SHA-256):', ...files,
+      ...(withFiles ? ['', 'files (start of the SHA-256):', ...files] : []),
       ...(outcome?.log ? ['', 'messages:', outcome.log] : []),
     ].join('\n')}\n`;
   }

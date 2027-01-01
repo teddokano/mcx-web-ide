@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<title>動いたまま値を見る — mcx-web-ide</title>
+<meta name="viewport" content="width=device-width">
+<!-- For development only: reads the variables of the sketch on the board while it runs. notes/WATCH.md -->
+<style>
+  body { font: 16px/1.7 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1d2330; background: #fff; }
+  h1 { font-size: 1.4rem; }
+  button { font: inherit; padding: .4rem 1rem; margin: 0 .5rem .5rem 0; }
+  table { border-collapse: collapse; min-width: 24rem; }
+  td, th { text-align: left; padding: .25rem 1.2rem .25rem 0; border-bottom: 1px solid #d8dde6; }
+  td:nth-child(3) { font: 1.2rem ui-monospace, monospace; min-width: 9rem; }
+  td.new { background: #fff3b0; }
+  pre { background: #f2f4f8; padding: .8rem; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<h1>動いたまま値を見る（試し用）</h1>
+<p>IDEのタブで開いているスケッチの変数を、プログラムを止めずに読みます。ボードには書き込みません。</p>
+<p><button id="start">見る</button><button id="stop" disabled>やめる</button><button id="measure" disabled>速さと影響を測る（約40秒）</button></p>
+<table><thead><tr><th>名前</th><th>種類</th><th>値</th></tr></thead><tbody id="values"></tbody></table>
+<p id="rate"></p>
+<pre id="log"></pre>
+<script type="module">
+import { BOARDS } from './boards.js';
+import { awake, pause } from './clock.js';
+import { attach, boardOfDevice, connect } from './flash.js';
+import { speak } from './lang.js';
+import { current } from './programs.js';
+
+const $ = (name) => document.getElementById(name);
+const log = (text) => { $('log').textContent += `${text}\n`; };
+await speak({ language: 'ja', usual: false });
+const builder = new Worker(new URL('./builder.js', import.meta.url), { type: 'module' });
+const build = (program) => new Promise((resolve) => {
+  builder.onmessage = ({ data }) => { if (data.type === 'done') resolve(data); };
+  const { board, core, options = {}, name, files, libraries = [] } = program;
+  builder.postMessage({ board: board ?? 'frdm_mcxa153', core: core ?? '1.0.2', options, name, files, libraries, tongue: { language: 'ja', usual: false } });
+});
+
+/** The variables of the sketch: those in the RAM whose names are in its text. The type is as it is written there */
+function variables(elf, files) {
+  const v = new DataView(elf.buffer, elf.byteOffset, elf.byteLength);
+  const u32 = (at) => v.getUint32(at, true);
+  const text = Object.values(files).join('\n');
+  const sections = Array.from({ length: v.getUint16(48, true) }, (_, i) => u32(32) + i * 40);
+  const symbols = sections.find((s) => u32(s + 4) === 2);
+  const names = u32(sections[u32(symbols + 24)] + 16);
+  const found = [];
+  for (let at = u32(symbols + 16); at < u32(symbols + 16) + u32(symbols + 20); at += 16) {
+    const [address, size] = [u32(at + 4), u32(at + 8)];
+    if ((elf[at + 12] & 15) !== 1 || !size || size > 64 || address < 0x20000000 || address >= 0x40000000) continue;
+    let end = names + u32(at);
+    while (elf[end]) end++;
+    const mangled = new TextDecoder().decode(elf.subarray(names + u32(at), end));
+    const name = /^_ZZ.*E\d+([A-Za-z_]\w*?)(?:_\d+)?$/.exec(mangled)?.[1] ?? /^_ZL\d+(\w+)$/.exec(mangled)?.[1] ?? mangled;
+    const type = new RegExp(`\\b((?:unsigned\\s+)?(?:int|long|short|char|byte|bool|boolean|float|double|u?int(?:8|16|32)_t))\\s+(?:\\w+\\s*(?:=[^,;]*)?,\\s*)*${name}\\b`).exec(text)?.[1];
+    if (type) found.push({ name, type, address, size });
+  }
+  return found.sort((a, b) => a.address - b.address);
+}
+function valueOf({ type, size }, bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const unit = { float: 4, double: 8 }[type] ?? (/char|byte|bool|8_t/.test(type) ? 1 : /short|16_t/.test(type) ? 2 : 4);
+  const one = (at) => {
+    if (type === 'float') return String(Number(v.getFloat32(at, true).toPrecision(6)));
+    if (type === 'double') return String(Number(v.getFloat64(at, true).toPrecision(10)));
+    if (/^bool/.test(type)) return v.getUint8(at) ? 'true' : 'false';
+    return String(v[`get${/^(?:unsigned|uint|byte)/.test(type) ? 'Uint' : 'Int'}${unit * 8}`](at, true));
+  };
+  const all = Array.from({ length: Math.min(8, Math.floor(size / unit)) }, (_, i) => one(i * unit));
+  return all.join(', ') + (size / unit > 8 ? ' …' : '');
+}
+
+let job = null; // { client, core, board, serial, list }
+async function open({ board, serial }) {
+  const client = await connect();
+  try {
+    return { client, core: (await attach(client, serial, board)).core(0) };
+  } catch (error) { client.close(); throw error; }
+}
+async function read(core, { address, size }) {
+  const from = address & ~3;
+  const words = await core.readMemory32(from, Math.ceil((address - from + size) / 4));
+  return new Uint8Array(words.buffer, words.byteOffset, words.byteLength).slice(address - from, address - from + size);
+}
+/** Whether it runs: bit 17 of DHCSR is set while it does not */
+const runs = async (core) => !((await core.readMemory32(0xe000edf0, 1))[0] & 1 << 17);
+
+async function start() {
+  const program = current();
+  if (!program) throw new Error('IDEのタブで、スケッチを開いてください');
+  const id = program.board ?? 'frdm_mcxa153';
+  const device = (await navigator.usb.getDevices()).find((d) => boardOfDevice(d) === id);
+  if (!device) throw new Error(`${BOARDS[id].name}が見つかりません。IDEのタブで一度書き込んでから、もう一度押してください`);
+  log(`「${program.title}」をビルドしています…`);
+  const made = await build(program);
+  if (made.code) throw new Error(`ビルドできません: ${made.log}`);
+  const list = variables(made.files[`${program.name}.ino.elf`], program.files);
+  const bin = made.files[`${program.name}.ino.bin`];
+  const where = { board: BOARDS[id], serial: device.serialNumber };
+  let since = performance.now();
+  const { client, core } = await open(where);
+  log(`つなぎました（${((performance.now() - since) / 1000).toFixed(2)}秒）。動いているか: ${await runs(core) ? 'はい' : 'いいえ'}`);
+  job = { ...where, client, core, list };
+  since = performance.now();
+  for (let at = 0; at < bin.length; at += 4096) {
+    const want = bin.subarray(at, at + 4096);
+    const got = await read(core, { address: at, size: want.length });
+    if (want.some((b, i) => b !== got[i])) throw new Error(`ボードに入っているものは、このスケッチと違います（0x${at.toString(16)}から）。IDEのタブで書き込んでください`);
+  }
+  const took = performance.now() - since;
+  log(`ボードの中身は、このスケッチと同じです（${bin.length}バイトを${(took / 1000).toFixed(2)}秒で読みました）。動いているか: ${await runs(core) ? 'はい' : 'いいえ'}`);
+  log(`変数: ${list.map(({ name, address, size }) => `${name} 0x${address.toString(16)} ${size}バイト`).join('、') || 'ありません'}`);
+  $('values').replaceChildren(...list.map(({ name, type }) => {
+    const row = document.createElement('tr');
+    for (const text of [name, type, '']) row.append(Object.assign(document.createElement('td'), { textContent: text }));
+    return row;
+  }));
+}
+
+let watching = false;
+async function watch() {
+  watching = true;
+  const cells = [...$('values').rows].map((r) => r.cells[2]);
+  let [n, since] = [0, performance.now()];
+  while (watching) {
+    const next = pause(100);
+    for (const [i, one] of job.list.entries()) {
+      const text = valueOf(one, await read(job.core, one));
+      cells[i].classList.toggle('new', text !== cells[i].textContent);
+      cells[i].textContent = text;
+    }
+    n++;
+    if (performance.now() - since > 1000) { $('rate').textContent = `1秒に${(n * 1000 / (performance.now() - since)).toFixed(1)}回、全部を読んでいます`; [n, since] = [0, performance.now()]; }
+    await next;
+  }
+}
+let watched = Promise.resolve();
+
+/** Each way for some seconds. The sketch for it says which one it was, as the page writes that to its "phase" */
+async function measure() {
+  watching = false;
+  await watched;
+  const phase = job.list.find(({ name }) => name === 'phase');
+  if (!phase) throw new Error('測定用のスケッチではありません（変数phaseがありません）');
+  const mark = (n) => job.core.writeMemory32(phase.address, new Uint32Array([n]));
+  const some = job.list.filter(({ name }) => name !== 'phase');
+  const [first] = some;
+  const SECONDS = 6;
+  const results = [];
+  const repeat = async (name, n, once) => {
+    await mark(n);
+    const times = [];
+    let errors = 0;
+    for (const end = performance.now() + SECONDS * 1000; performance.now() < end;) {
+      const t = performance.now();
+      try { await once(); } catch { errors++; }
+      times.push(performance.now() - t);
+      if (n === 2) await pause(Math.max(0, 100 - times.at(-1)));
+    }
+    times.sort((a, b) => a - b);
+    const at = (p) => Number(times[Math.floor((times.length - 1) * p)].toFixed(2));
+    results.push({ phase: n, name, perSecond: Number((times.length / SECONDS).toFixed(1)), middle: at(0.5), most99: at(0.99), most: at(1), errors });
+    log(JSON.stringify(results.at(-1)));
+  };
+  await mark(1);
+  job.client.close();
+  log('つながずに待っています…');
+  await pause(SECONDS * 1000);
+  Object.assign(job, await open(job));
+  await mark(0);
+  log('つないだだけで待っています…');
+  await pause(SECONDS * 1000);
+  await repeat('全部の変数を、1秒に10回', 2, async () => { for (const one of some) await read(job.core, one); });
+  await repeat('1つの変数を、続けて', 3, () => read(job.core, first));
+  await repeat('全部の変数を、続けて', 4, async () => { for (const one of some) await read(job.core, one); });
+  await repeat('1KBをまとめて、続けて', 5, () => job.core.readMemory32(0x20000000, 256));
+  await mark(6);
+  const running = await runs(job.core);
+  log(`終わりました。動いているか: ${running ? 'はい' : 'いいえ'}`);
+  await fetch('/out/watch.json', { method: 'PUT', body: JSON.stringify({ at: new Date().toISOString(), running, variables: some.length, results }) });
+  watched = watch();
+}
+
+const close = () => { watching = false; job?.client.close(); job = null; $('start').disabled = false; $('stop').disabled = $('measure').disabled = true; };
+const go = (what) => async () => {
+  $('start').disabled = $('measure').disabled = true;
+  try {
+    await awake(what);
+    $('stop').disabled = $('measure').disabled = false;
+  } catch (error) { log(`うまくいきません: ${error.message}`); console.error(error); close(); }
+};
+$('start').onclick = go(async () => { await start(); watched = watch().catch((error) => { log(`読めなくなりました: ${error.message}`); close(); }); });
+$('measure').onclick = go(measure);
+$('stop').onclick = async () => { watching = false; await watched; close(); log('やめました。スケッチは動き続けます'); };
+addEventListener('pagehide', close);
+</script>
+</html>

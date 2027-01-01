@@ -47,6 +47,7 @@ subprocess.run([sys.executable, root / 'tools/check_lang.py'], check=True)  # no
 
 LEAVE = {'toolchain/llvm-resources.tar', 'config.js', 'index.html', 'releases.json', 'signed-in.html',  # the first: for another CPU, and 35 MB
          'trial.html',  # for trying a new board: notes/BOARDS.md
+         'watch.html',  # for trying to read variables while the sketch runs: notes/WATCH.md
          'classic.html', 'classic.css', 'classic.js', 'classic-layout.js'}  # the page as it was: notes/BEGINNER_UI.md
 files = {}
 for p in sorted(web.rglob('*')):

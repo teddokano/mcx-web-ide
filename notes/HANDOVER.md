@@ -11,6 +11,7 @@
 使う人に向けた、しくみの解説（メニューの「このページのしくみ」）: `web/how.html`（英語。日本語は`how.ja.html`、中国語は`how.zh.html`）。
 A156、N236、N947への対応と、ボードの足し方: [BOARDS.md](BOARDS.md)。
 AIとの連携（チャットのAI、パソコンのAI）: [AI.md](AI.md)。
+これからの予定と、ユーザーの判断を待つもの: [ROADMAP.md](ROADMAP.md)。人と機械で試す表: [TRIALS.md](TRIALS.md)。
 リリース番号と、前のバージョンの残し方: [RELEASES.md](RELEASES.md)。GitHubからのライブラリの追加とスケッチを開く機能、Gistに公開する試作（このMacだけ）: [GITHUB.md](GITHUB.md)。
 
 ## ユーザーが決めたこと

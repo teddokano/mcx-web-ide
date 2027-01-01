@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,11 +33,13 @@ def compressed(path):
     out = cache / ('_'.join(path.relative_to(root / 'web').parts) + ('.br' if brotli else '.gz'))
     if not out.exists() or out.stat().st_mtime < path.stat().st_mtime:
         cache.mkdir(parents=True, exist_ok=True)
+        part = out.with_name(f'{out.name}.{threading.get_ident()}')  # another request must not get half of it
         if brotli:
             # -n: it would give its output the file's own time, less the fraction, and never look fresh
-            subprocess.run([brotli, '-n', '-f', '-q', '9', '-o', out, path], check=True)
+            subprocess.run([brotli, '-n', '-f', '-q', '9', '-o', part, path], check=True)
         else:
-            out.write_bytes(gzip.compress(path.read_bytes(), 9))
+            part.write_bytes(gzip.compress(path.read_bytes(), 9))
+        part.replace(out)
     return out, 'br' if brotli else 'gzip'
 
 

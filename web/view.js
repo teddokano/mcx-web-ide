@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const KEY = 'mcx-web-ide.view';
 
 /** The buttons that can be there, in their order. The menu has all of them */
-const BUTTONS = ['verify', 'run', 'state', 'new', 'save', 'examples', 'libraries', 'search', 'tidy', 'ai', 'monitor'];
+const BUTTONS = ['verify', 'run', 'again', 'state', 'new', 'save', 'examples', 'libraries', 'search', 'tidy', 'ai', 'watch', 'monitor'];
 /** Those that can be in the bar on the left instead of at the top */
 const RAIL = ['bar-new', 'open', 'bar-save', 'bar-examples', 'bar-libraries', 'bar-search', 'bar-tidy', 'bar-ai'];
 
@@ -29,7 +29,7 @@ const MODES = {
     has: {
       words: 'usual', icons: true, rail: true, below: true, size: 14, dense: true, board: false, meaning: false, tries: false, check: true,
       tabs: true, line: true, output: true, monitor: true, serial: true, inside: true, graph: false, keys: true,
-      bar: ['verify', 'run', 'state', 'new', 'save', 'examples', 'libraries', 'search', 'tidy', 'ai', 'monitor'],
+      bar: ['verify', 'run', 'again', 'state', 'new', 'save', 'examples', 'libraries', 'search', 'tidy', 'ai', 'watch', 'monitor'],
     },
   },
   custom: {},
@@ -146,13 +146,16 @@ function arrange() {
   $('go').hidden = runAbove;
   if (runAbove) $('bar-state').before($('run'));
   else $('go').append($('run'));
-  for (const name of BUTTONS) if (name !== 'run') $(`bar-${name}`).hidden = !bar.includes(name);
+  if (bar.includes('again')) $('bar-state').before($('again'));
+  else $('guide-head').append($('again'));
+  $('watch-close').hidden = bar.includes('watch');
+  for (const name of BUTTONS) if (!['run', 'again'].includes(name)) $(`bar-${name}`).hidden = !bar.includes(name);
   // What has a button of its own at the top is not in 'open' once more
   $('new').hidden = bar.includes('new');
   $('first-examples').hidden = bar.includes('examples');
   $('dock').hidden = $('dock-grip').hidden = !below;
-  if (below) $('dock').append($('guide'), $('talk-grip'), $('talk'));
-  else $('desk').append($('guide'), $('board-grip'), $('talk'));
+  if (below) $('dock').append($('guide'), $('talk-grip'), $('panes'));
+  else $('desk').append($('guide'), $('board-grip'), $('panes'));
   const tools = RAIL.map($);
   if (rail) $('bar-prefs').before(...tools);
   else $('bar-state').after(...tools);
@@ -486,7 +489,7 @@ function show() {
       type: 'checkbox', checked: view.bar.includes(name),
       onchange: () => setOwn({ bar: BUTTONS.filter((b) => (b === name ? box.checked : view.bar.includes(b))) }),
     });
-    return element('label', { className: 'tick' }, box, ` ${say(['run', 'state', 'examples', 'monitor'].includes(name) ? `view.button.${name}` : `bar.${name}`)}`);
+    return element('label', { className: 'tick' }, box, ` ${say(['run', 'again', 'state', 'examples', 'watch', 'monitor'].includes(name) ? `view.button.${name}` : `bar.${name}`)}`);
   });
   const anew = (mode) => element('button', { type: 'button', textContent: say('view.anewAs', { mode: say(`view.mode.${mode}`) }), onclick: () => { set({ own: structuredClone(MODES[mode].has), talk: null }); show(); } });
   $('own').replaceChildren(

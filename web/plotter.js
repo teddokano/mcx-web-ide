@@ -3,7 +3,7 @@
 // separated by commas, tabs or spaces.
 import { amount, say } from './lang.js';
 
-const SERIES = 8; // so many colours has each theme in style.css, in an order for the colour-blind
+export const SERIES = 8; // so many colours has each theme in style.css, in an order for the colour-blind
 const LIMIT = 5000; // points kept
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 
@@ -21,15 +21,17 @@ export function parseLine(line) {
 }
 
 /** Round numbers for the axis, about as many as asked for, which is two or more. There are always two at least */
-function ticks(low, high, count) {
+export function ticks(low, high, count) {
   const rough = (high - low) / count;
   const power = 10 ** Math.floor(Math.log10(rough));
   const steps = [1, 2, 5, 10].map((m) => m * power);
   const enough = steps.findIndex((s) => s >= rough);
   const marks = (step) => {
     const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    // Tiny ones as 1.5e-9, no wider than they say something
+    const written = (v) => (digits <= 6 ? v.toFixed(digits) : Math.abs(v) < step / 2 ? '0' : v.toExponential(Math.min(20, Math.max(0, Math.floor(Math.log10(Math.abs(v)) + 1e-9) + digits))));
     const list = [];
-    for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) list.push([i * step, (i * step).toFixed(Math.min(digits, 20))]);
+    for (let i = Math.ceil(low / step - 1e-9); i * step <= high + step * 1e-9; i++) list.push([i * step, written(i * step)]);
     return list;
   };
   const list = marks(steps[enough]);
@@ -37,7 +39,7 @@ function ticks(low, high, count) {
 }
 
 /** Those of the page as it is now; classic.html has none */
-function colours() {
+export function colours() {
   const page = getComputedStyle(document.documentElement);
   const of = (name, other) => page.getPropertyValue(`--${name}`).trim() || other;
   return { series: of('series', '#257de0 #f47230 #00b894 #f2a600 #ee7fac #008a17 #6a4ce2 #ec4647').split(' '), words: of('quiet', '#666'), lines: of('line', '#e7e7e7'), pointer: of('edge', '#999'), paper: of('paper', '#fff') };

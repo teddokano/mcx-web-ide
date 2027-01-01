@@ -5,3 +5,6 @@ try {
   document.documentElement.dataset.theme = mine?.find((t) => t.id === now)?.base ?? now;
   for (const [name, value] of Object.entries(styles?.[now] ?? {})) document.documentElement.style.setProperty(name, value);
 } catch { /* damaged, or not allowed to: the usual ones */ }
+
+// The browser may offer a window of its own before main.js is there to hear of it: kept for it
+addEventListener('beforeinstallprompt', (e) => { window.ownWindowOffer = e; }, { once: true });

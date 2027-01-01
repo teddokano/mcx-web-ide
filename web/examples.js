@@ -9,6 +9,8 @@ const $ = (id) => document.getElementById(id);
 /** The folders of the core's examples. The rest of its groups are its libraries */
 const CORE = ['Arduino_incompatible_API', 'Arduino_compatible_API', 'release_check'];
 
+export const isCoreGroup = (name) => CORE.includes(name);
+
 export const FIRST_SKETCH = 'BlinkSerial';
 
 export const firstSketch = async (name, board) => ({ name, files: await lessonFiles(name, board) });

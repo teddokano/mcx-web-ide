@@ -1,5 +1,6 @@
 // Writes a sketch to the board over WebUSB, with probe-rs compiled to WebAssembly (probe-web).
 import { BOARDS, USUAL_BOARD } from './boards.js';
+import { awake, pause } from './clock.js';
 import { lockOf, mustStayOpen } from './dap.js';
 import { Told, say } from './lang.js';
 
@@ -41,7 +42,7 @@ export const boardOfDevice = (device) => (isMcuLink(device) && Object.keys(BOARD
 /** @returns {Promise<{ board: string, serial: string }[]>} those that are plugged in, of the ones allowed before; board: as in boards.js */
 export async function boardsHere() {
   const devices = 'usb' in navigator ? await navigator.usb.getDevices() : [];
-  return devices.map((d) => ({ board: boardOfDevice(d), serial: d.serialNumber ?? '' })).filter(({ board }) => board);
+  return devices.map((d) => ({ board: boardOfDevice(d), serial: d.serialNumber ?? '', product: d.productName ?? '' })).filter(({ board }) => board);
 }
 
 // kHz of the wires between the MCU-Link and the chip. probe-rs takes 1 MHz if it is not told; reading the
@@ -57,7 +58,7 @@ async function describeChip(client, board) {
 }
 
 /** What the .elf puts into the flash, and where */
-function flashParts(elf) {
+export function flashParts(elf) {
   const view = new DataView(elf.buffer, elf.byteOffset, elf.byteLength);
   const u32 = (at) => view.getUint32(at, true);
   const parts = [];
@@ -108,7 +109,8 @@ async function check(session, elf, onProgress) {
  * @returns {Promise<{ connect: number, erase: number, program: number, verify: number }>} the seconds each has taken.
  *   If it fails as the chip is locked, the error has { locked: true }: eraseAll() of dap.js opens it
  */
-export async function writeSketch(job) {
+export const writeSketch = (job) => awake(() => write(job));
+async function write(job) {
   for (let left = job.board?.tries ?? 1; ; left--) {
     try {
       return await writeOnce(job);
@@ -117,7 +119,7 @@ export async function writeSketch(job) {
       if (left <= 1) throw error;
       console.warn('once more, as writing failed:', error);
       job.onRetry?.(error);
-      await new Promise((resolve) => { setTimeout(resolve, 300); });
+      await pause(300);
     }
   }
 }
@@ -132,10 +134,10 @@ async function lookAtLock(serial) {
   if (state === 'closed') throw new Told(say('flash.closed'));
 }
 
-const connect = async () => (await import('./probe/wasm/index.js')).Client.connect({ kind: 'webusb' });
+export const connect = async () => (await import('./probe/wasm/index.js')).Client.connect({ kind: 'webusb' });
 
 /** @returns the session, with the chip that is meant */
-async function attach(client, serial, board, onFound = () => {}) {
+export async function attach(client, serial, board, onFound = () => {}) {
   const probes = await client.listProbes();
   const probe = probes.find((p) => p.serial_number === serial);
   if (!probe) throw new Told(say('flash.notFound'));
@@ -161,7 +163,8 @@ const RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 4608
  *   speed that the sketch has set; false: there is nothing to listen on
  * @returns {Promise<boolean>} false: they have not been sent, as the sketch does not use its serial port
  */
-export async function nudge({ board, serial, listen }) {
+export const nudge = (job) => awake(() => send(job));
+async function send({ board, serial, listen }) {
   const { baud: at = 0x10, data = 0x1c, clock = 12e6 } = board.uartKind ?? {};
   for (let left = board.tries ?? 1; ; left--) {
     const client = await connect();
@@ -175,13 +178,35 @@ export async function nudge({ board, serial, listen }) {
           if (!await listen(RATES.find((r) => Math.abs(rate / r - 1) < 0.03) ?? Math.round(rate))) return false;
           for (let i = 0; i < 4; i++) {
             await core.writeMemory32(board.uart + data, new Uint32Array(1));
-            await new Promise((resolve) => { setTimeout(resolve, 20); }); // it has room for one, at the least
+            await pause(20); // it has room for one, at the least
           }
           return true;
         }
         if (performance.now() > until) return false;
-        await new Promise((resolve) => { setTimeout(resolve, 200); });
+        await pause(200);
       }
+    } catch (error) {
+      if (left <= 1 || error instanceof Told) throw error;
+    } finally {
+      client.close();
+    }
+  }
+}
+
+/** Has the program that is on the board begin anew */
+export const restart = (job, before = () => {}) => awake(() => reset(job, before));
+async function reset({ board, serial }, before) {
+  for (let left = board.tries ?? 1; ; left--) {
+    const client = await connect();
+    try {
+      const core = (await attach(client, serial, board)).core(0);
+      // core.reset() alone leaves it stopped (seen on the A153)
+      await core.resetAndHalt(1000);
+      before();
+      await core.run();
+      const [state] = await core.readMemory32(0xe000edf0, 1); // DHCSR
+      if (state & 1 << 17) throw new Error('the chip has stayed stopped');
+      return;
     } catch (error) {
       if (left <= 1 || error instanceof Told) throw error;
     } finally {

@@ -91,10 +91,10 @@ export class AiDialog {
   #about = null; // the program that the question and the answer are about
 
   /**
-   * @param {{ program: () => object, main: () => string, built: () => { wrong: boolean, log: string } | null, heard: () => string,
+   * @param {{ program: () => object, main: () => string, built: () => { wrong: boolean, log: string } | null, stopped: () => string, heard: () => string,
    *   wrongName: (file: string) => string, put: (texts: Record<string, string | null>, how?: { quietly: boolean }) => void,
    *   note: (text: string, seconds?: number, way?: [string, () => void]) => void }} page
-   * built: what the build of the program as it is now has said; put: has the files be so, null being none
+   * built: what the build of the program as it is now has said; stopped: where and why it has stopped on the board, or ''; put: has the files be so, null being none
    */
   constructor(page) {
     this.#page = page;
@@ -140,7 +140,10 @@ export class AiDialog {
 
   #tell(id, text, wrong = false) { $(id).textContent = text; $(id).classList.toggle('wrong', wrong); }
 
-  #usual() { return say(this.#page.built()?.wrong ? 'ai.mend' : 'ai.explain'); }
+  #usual() {
+    const stopped = this.#page.stopped();
+    return this.#page.built()?.wrong ? say('ai.mend') : stopped ? say('ai.stopped', { stopped }) : say('ai.explain');
+  }
 
   #text() {
     const heard = lastOf(this.#page.heard());

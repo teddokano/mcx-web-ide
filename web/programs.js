@@ -2,7 +2,7 @@
 // opening one never loses another
 import { language, say } from './lang.js';
 
-const KEY = 'mcx-web-ide.programs';
+export const KEY = 'mcx-web-ide.programs';
 const NOW = 'mcx-web-ide.current';
 
 /**
@@ -52,6 +52,9 @@ export const remove = (id) => write((all) => { delete all[id]; });
 
 /** Back again, after remove() */
 export const restore = ({ folder, disk, ...rest }) => write((all) => { all[rest.id] = rest; });
+
+/** As it is kept now: another tab may have changed it @returns {Program | null} */
+export const stored = (id) => read()[id] ?? null;
 
 /** @returns {Program[]} the latest first */
 export const list = () => Object.values(read()).filter((p) => p.kept).sort((a, b) => b.updated - a.updated);

@@ -91,12 +91,15 @@ void setup() {
 <p>The browser does not tell which board a port belongs to. So the page has the board send a few signal characters, by way of the debug port, and takes the port where they arrive. That is how you see the text of the board you chose, however many are plugged in.</p>
 <p>Lines of names and numbers, such as <code>x:0.1,y:0.2</code>, can be drawn as a graph.</p>
 
+<p>When a program cannot go on, the core sends the reason and the <b>address</b> where it stopped, and blinks the red LED. The page finds the line of your code for that address in a table that the compiler has put into the <code>.elf</code>. The table is used in the browser only, and is not written to the board.</p>
+
 <h2>6. Help with writing</h2>
 <ul>
 <li><b>The editor</b> is an ordinary text field of the browser, with the same text in color laid behind it</li>
 <li><b>Mistakes</b>: for the common errors of the compiler, the page has plainer words. It is the real compiler that finds them</li>
 <li><b>Auto format</b> is done by clang-format, as WebAssembly too</li>
 <li><b>Asking an AI</b> only puts your question, the code and the errors into one text. The page sends nothing to any AI</li>
+<li><b>Working with an AI on your computer</b> goes through files in the folder that you have connected. When the AI runs a command, a file with the request comes into <code>.mcx-web-ide</code> there. The page reads it, builds or writes to the board, and puts the result into another file</li>
 </ul>
 
 <h2>What is kept where, and what goes out</h2>
@@ -106,7 +109,7 @@ void setup() {
 <tr><td>Libraries that you have added, and what was compiled of them; which folder to save in, and its path if you have pasted it</td><td>In the browser (IndexedDB)</td></tr>
 <tr><td>The compiler and the core</td><td>In the browser (Cache API)</td></tr>
 </table>
-<p>If you clear the browser’s data, these go too. Save the sketches that matter in a folder as well.</p>
+<p>If you clear the browser’s data, these go too. Save the sketches that matter in a folder as well, or export all of them to one file with the button under “Open”.</p>
 <p>The page uses the network only:</p>
 <ul>
 <li>to load the page, the compiler and the core from where the page is hosted</li>

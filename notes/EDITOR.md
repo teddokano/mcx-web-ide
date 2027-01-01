@@ -4,6 +4,7 @@
 
 - `web/editor.js`: ふつうの`textarea`の下に、色を付けた同じ文字を重ねる。元に戻す・日本語入力はブラウザーのものがそのまま働く。
   Tabで字下げ（選んだ行はまとめて、Shift+Tabで戻す）、Ctrl/⌘+/で行をコメントにする・戻す、Enterで字下げを引き継ぐ。Escのあとの Tab は次のボタンへ移る
+- まとめて入れるとき（`execCommand('insertText')`）、Chromeは1行ごとに`input`を出す。そのたびに描くと行数の2乗で遅く、1500行で約30秒止まった（0.1.2まで）。`#insert()`は、終わってから1回だけ描く（ビルドも入れて約2秒。2027-01-02）
 - `web/files.js`: スケッチのフォルダー（`名前/名前.ino`と、隣のファイル。種類は`web/kinds.js`）を開く・保存する。File System Access APIを使うので、PCのChromeとEdgeだけ
 - 画面全体は、12月31日に新しくした: [BEGINNER_UI.md](BEGINNER_UI.md)。下の「見た目」と「画面の作り」は、前の画面（`web/classic.html`）の記録
 

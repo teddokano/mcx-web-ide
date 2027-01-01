@@ -1,5 +1,6 @@
 // The serial monitor, over WebSerial
 import { USUAL_BOARD } from './boards.js';
+import { pause } from './clock.js';
 import { say } from './lang.js';
 
 const NXP = 0x1fc9;
@@ -17,6 +18,9 @@ const allowed = async () => (await navigator.serial?.getPorts() ?? []).filter((p
 /** Whether there is one that may be that of a board which has none yet */
 export const someLeft = async () => (await allowed()).some((p) => ![...chosen.values()].includes(p));
 
+/** How many there are, of boards that are plugged in */
+export const portsHere = async () => (await allowed()).length;
+
 /** The port that can be opened for this board without asking, or null */
 export async function portFor(board) {
   const ports = await allowed();
@@ -32,6 +36,9 @@ export function keepPort(board, port) {
   doubted.delete(board);
   try { localStorage.setItem(LAST, board); } catch { /* only for the next time */ }
 }
+
+/** It is that board's after all, as it has been before allow() */
+export function givePortBack({ port, of }) { if (of !== null && !chosen.has(of)) chosen.set(of, port); }
 
 /** It was not that of the board, it seems */
 export function forgetPort(board) {
@@ -142,7 +149,7 @@ class Search {
       const before = found.length;
       found = [...this.#lines].filter(([, said]) => isIt(said));
       if (before) break; // one more look, for another that has begun as well
-      await new Promise((resolve) => { setTimeout(resolve, 150); });
+      await pause(150);
     }
     const [line, said] = found.length === 1 ? found[0] : [null, []];
     if (line) this.#lines.delete(line);
@@ -156,7 +163,7 @@ class Search {
     let found = [];
     for (let i = 0; i < 6; i++) {
       const before = found.length;
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      await pause(100);
       found = [...this.#lines].filter(zeros);
       if (before) break;
     }
@@ -227,11 +234,12 @@ export class SerialMonitor {
     }
   }
 
-  /** The browser shows its list of ports: call it from a click. @returns the one that has been chosen */
+  /** The browser shows its list of ports: call it from a click. @returns {{ port, of }} the one that has been chosen, and the board it has been taken for up to now */
   async allow() {
     const port = await navigator.serial.requestPort({ filters: [{ usbVendorId: NXP }] });
-    for (const [board, its] of chosen) if (its === port) chosen.delete(board);
-    return port;
+    const of = [...chosen].find(([, its]) => its === port)?.[0] ?? null;
+    chosen.delete(of); // it is asked anew
+    return { port, of };
   }
 
   /** Goes on with what a search has found, for this board */

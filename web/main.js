@@ -2,21 +2,24 @@
 // done without being asked (saving, checking, connecting), or shown when it is needed. view.js has it
 // look another way for those who know more; lang.js has all that it says
 import { AgentLink, copiesOf } from './agent.js';
+import { Trouble } from './cli.js';
+import { pause } from './clock.js';
 import { AiDialog } from './ai.js';
 import { askName } from './ask.js';
+import { packAll, unpackAll } from './backup.js';
 import { isKept } from './assets.js';
 import { BOARDS, USUAL_BOARD } from './boards.js';
-import { BoardView, bare, givenNames, placesOn, smallBoard } from './board.js';
+import { BoardView, bare, givenNames, partsIn, placesOn, smallBoard } from './board.js';
 import { LIBRARY_LIST } from './config.js';
 import { count } from './count.js';
 import { MENUS, boards, coreInfo, newestOf, optionsFor, versionsOf } from './cores.js';
 import { eraseAll } from './dap.js';
 import { Editor } from './editor.js';
-import { ExampleList, askBoard, forBoards } from './examples.js';
+import { ExampleList, about, askBoard, forBoards, isCoreGroup } from './examples.js';
 import { characterAt, explain, misplaced, repair } from './explain.js';
-import { NAME, openSketch, readSketch, saveSketch, withKind, wrongFile, wrongName } from './files.js';
+import { NAME, openSketch, readSketch, saveSketch, withKind, wrongFile, wrongName, writeFiles } from './files.js';
 import { FindBar } from './find.js';
-import { boardIn, boardOfDevice, boardsHere, chooseBoard, deviceWith, nudge, writeSketch } from './flash.js';
+import { boardIn, boardOfDevice, boardsHere, chooseBoard, deviceWith, nudge, restart, writeSketch } from './flash.js';
 import { format } from './format.js';
 import { addressOf, hasSetup, sketchesAt } from './github.js';
 import { inOwnWindow, key, mac, pressed, walk } from './keys.js';
@@ -29,11 +32,18 @@ import { canHave, chosenPlace, openPlace, placeShort, placeText, setPlace, start
 import * as programs from './programs.js';
 import { boardOf, coreOf, optionsOf, placesIn, withBoard, withCore, withLibraries, withOptions, withPlaces } from './project.js';
 import { PublishDialog } from './publish.js';
-import { showRelease, startRelease } from './release.js';
-import { SerialMonitor, forgetPort, keepPort, portFor, someLeft } from './serial.js';
+import { Record, download } from './record.js';
+import { releaseNow, showRelease, startRelease } from './release.js';
+import { ReportDialog } from './report.js';
+import { forgetPort, givePortBack, keepPort, portFor, portsHere, SerialMonitor, someLeft } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
-import { isPlace, linkTo, onlyHere, sketchInLink } from './share.js';
+import { hasSketch, isPlace, linkTo, onlyHere, sketchIn, sketchInLink } from './share.js';
+import { Stops } from './stop.js';
 import { knows, modeTitle, offerTheme, openView, setTalk, showsOrder, startView, toggleRail, toggleVerbose, view, viewMode } from './view.js';
+import * as screens from './screen.js';
+import { Trace } from './trace.js';
+import { flashEnd, hasLevel, levelOf, partsOf, textOfLevel, textOfNumber, variablesOf } from './variables.js';
+import { Watcher } from './watch.js';
 import { wordsFor } from './words.js';
 
 const $ = (id) => document.getElementById(id);
@@ -84,19 +94,49 @@ const keyOf = (p) => {
 };
 
 function edited() {
-  if (!program.kept) {
-    navigator.storage?.persist?.(); // so that the browser does not clear it by itself when room is short
-    program.title = programs.freeTitle(program.title);
-    $('title').value = program.title;
-    program.kept = true;
+  if (!taking) {
+    if (!program.kept) {
+      navigator.storage?.persist?.(); // so that the browser does not clear it by itself when room is short
+      program.title = programs.freeTitle(program.title);
+      $('title').value = program.title;
+      program.kept = true;
+    }
+    program.updated = Date.now();
+    keep();
   }
-  program.updated = Date.now();
-  keep();
   mistake = null;
   failed = null;
   showAll();
   checkSoon();
 }
+
+let taking = false; // while what comes in is from another tab: it is kept already
+/**
+ * The same program is in another tab too, as a new one begins with the last: what has been changed there is so here as
+ * well. Else whoever goes on here would undo it. Nothing is written for it, or that could undo what has been typed there since
+ */
+function takeFromOtherTab() {
+  const other = program && programs.stored(program.id);
+  if (!other || running || !(other.updated > program.updated)) return;
+  const { folder, disk, name, board, files } = program;
+  if (other.name !== name || (other.board ?? USUAL_BOARD) !== board) {
+    openProgram({ ...other, ...(other.name === name ? { folder, disk } : {}) });
+  } else {
+    const names = new Set([...Object.keys(files), ...Object.keys(other.files)]);
+    const texts = Object.fromEntries([...names].filter((f) => files[f] !== other.files[f]).map((f) => [f, other.files[f] ?? null]));
+    const { files: _, ...rest } = other;
+    Object.assign(program, rest, { board });
+    taking = true;
+    try {
+      if (Object.keys(texts).length) putFiles(texts, { quietly: true });
+      else showAll();
+    } finally { taking = false; }
+  }
+  showTitle();
+  note(say('note.otherTab'));
+}
+addEventListener('storage', (e) => { if (e.key === programs.KEY) takeFromOtherTab(); });
+for (const event of ['focus', 'pageshow']) addEventListener(event, takeFromOtherTab); // it may have slept meanwhile
 
 function openProgram(next) {
   const before = program?.board;
@@ -111,6 +151,7 @@ function openProgram(next) {
   chosen = null;
   report = null;
   verified = null;
+  lookAsBefore();
   clearTalk();
   keep();
   showKept();
@@ -126,6 +167,12 @@ function editFiles(first) {
   $('editor').replaceChildren();
   Object.keys(program.files).forEach(addEditor);
   showFile(first);
+}
+
+/** In the list of tabs, where somebody sees it who has another page or app in front */
+function showAsks() {
+  const title = say('page.title', { board: BOARDS[program.board].name });
+  document.title = agent.asks ? `● ${say('agent.asksTitle')} — ${title}` : title;
 }
 
 /** An example that nobody has changed is called as the view has it */
@@ -168,7 +215,7 @@ function putFiles(texts, { quietly = false } = {}) {
     if (at === document.body || !at) document.activeElement?.blur();
     else at.focus({ preventScroll: true });
     // When nobody is here, and has left nothing half done, they are to see it when they come
-    const next = document.hasFocus() || !there.length || agent.unsaved.includes(seen) ? seen : there[0];
+    const next = document.hasFocus() || !there.length || taking || agent.unsaved.includes(seen) ? seen : there[0];
     showFile(next);
     if (next === there[0] && !document.hasFocus()) editors[next].reveal(places[0], places[0]);
     edited();
@@ -308,6 +355,7 @@ function showMeaning() {
 
 const builder = new Worker(new URL('./builder.js', import.meta.url), { type: 'module' });
 const waiting = []; // for the answers, in the order of the questions
+const places = []; // the same, for those of whereIs()
 let built = null; // the last result, with its key
 let outcome = null; // the same, also when it did not come to a build
 let building = null;
@@ -316,11 +364,14 @@ let onStep = null;
 let saying = ''; // what the build that is going on has said so far
 
 builder.onmessage = ({ data }) => {
+  if (data.type === 'where') { places.shift()(data.places); return; }
   if (data.type === 'download') fetched = [data.done, data.total];
   if (data.type === 'done') { fetched = null; saying = ''; waiting.shift().resolve(data); }
   else if (data.type === 'said') { saying += data.text; if (running && view.output) showLog(output()); }
   else onStep?.(data);
 };
+/** Of an address in the program: see where() in builder.js */
+const whereIs = (elf, address) => new Promise((resolve) => { places.push(resolve); builder.postMessage({ where: { elf, address } }); });
 builder.onerror = (e) => waiting.shift()?.resolve({ step: 'crash', code: -1, log: e.message, files: {} });
 
 function build() {
@@ -436,7 +487,9 @@ async function check() {
   const key = keyOf(program);
   const result = await build();
   if (key !== keyOf(program) || running || !view.check) return; // without that it was only for an AI
-  mistake = ['crash', 'prepare'].includes(result.step) ? null : mistakeIn(result);
+  const wrong = ['crash', 'prepare'].includes(result.step) ? null : mistakeIn(result);
+  if (!wrong && mistake?.stop) return; // it can be built, and yet there it has stopped
+  mistake = wrong;
   checkedAt = Date.now();
   if (mistake?.file && cursorLine() === mistake.line && shown === mistake.file && document.activeElement?.closest('#editor')) {
     // Still writing this line? Then the message can wait a little
@@ -490,7 +543,7 @@ async function checkKept() {
 
 let running = false;
 let boardHere = false;
-let units = []; // { board, serial } of all that are plugged in, as far as the browser tells
+let units = []; // { board, serial, product } of all that are plugged in, as far as the browser tells
 let unit = null; // the serial number of the one that is used: there may be two of the same board
 const UNITS = 'mcx-web-ide.units';
 let usedUnits = {}; // board -> the one of them that was used last
@@ -543,6 +596,7 @@ function guide(kind, text, detail = '', ways = [], where = '') {
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
   $('try').replaceChildren(Object.assign(document.createElement('b'), { textContent: say('guide.try') }), advice ? say(advice, placesOn(program.board)) : '');
+  $('no-board').hidden = !(kind === 'rest' && !boardHere && !otherHere && !ranBefore) && 'usb' in navigator; // for those who may have none
   $('desk').classList.toggle('first', kind === 'rest' && showsOrder() && !ranBefore && !boardHere && !otherHere && 'usb' in navigator); // 1, 2, 3
 }
 
@@ -671,7 +725,7 @@ function nextWays() {
 function showBoard() {
   const first = showsOrder() && !boardHere && !ranBefore && 'usb' in navigator;
   board.show({ board: program.board, files: program.files, first, plug: boardHere ? null : say(first ? 'board.plugFirst' : 'board.plug') });
-  document.title = say('page.title', { board: BOARDS[program.board].name });
+  showAsks();
   const words = (tag, textContent) => Object.assign(document.createElement(tag), { textContent });
   $('bar-state').replaceChildren(words('span', nameOf(program.board, unit)), ' ', words('small', say(boardHere ? 'bar.connected' : 'bar.unconnected')));
   $('bar-state').classList.toggle('connected', boardHere);
@@ -693,6 +747,7 @@ const hasCore = () => versionsOf(program.board).includes(program.core);
 
 /** @param {string | null} [plugged] the board that has just been plugged in */
 async function lookForBoard(plugged = null) {
+  if (!program) return; // plugged in before there is one: it is looked for at the end of the start
   const { board } = program;
   const all = (await boardsHere().catch(() => [])).filter((u) => versionsOf(u.board).length);
   if (board !== program.board) return; // it is being looked for already
@@ -703,7 +758,7 @@ async function lookForBoard(plugged = null) {
   if (next !== null && unit !== null && next !== unit) leavePort();
   unit = next;
   boardHere = unit !== null;
-  if (!boardHere) tuned = false;
+  if (!boardHere) { tuned = false; forgetStop(); watchSure = null; if (!watcher) watching = { state: 'wait' }; }
   otherHere = boardHere || board === picked ? null : here.includes(plugged) ? plugged : here.length === 1 ? here[0] : null;
   if (otherHere && !running && (otherHere === plugged || (!knows() && !program.kept)) && await follow(otherHere)) return;
   showAll();
@@ -725,16 +780,18 @@ function otherBoard() {
   otherHere = null;
   unit = null;
   leavePort();
-  lookForBoard(); // and then showTalk() goes on with the port of this one
+  looking = lookForBoard(); // and then showTalk() goes on with the port of this one
 }
 
 function leavePort() {
+  if ($('invite').matches(':popover-open')) $('invite').hidePopover();
   portKnown = false;
   wanted = false;
   tuned = false;
   trouble = null;
-  stopSearch().then(() => monitor.close());
+  leaving = stopSearch().then(() => monitor.close());
   clearTalk();
+  agent.fresh();
 }
 
 /** Has the program be for another board, with the version of the core that it had if there is that */
@@ -789,8 +846,12 @@ function showStep(data) {
 function setRunning(on) {
   running = on;
   if (!on && untranslated) translate();
+  if (!on) { tellStop(); takeFromOtherTab(); }
+  if (!on && !watcher) watching = { state: 'wait' }; // what did not go may go now
+  followWatch();
   if (!on && agent.on) checkSoon(0); // something may have come in the meantime
   for (const id of ['run', 'bar-verify', 'menu-verify']) $(id).disabled = on;
+  $('again').disabled = $('menu-again').disabled = on || !boardHere;
 }
 
 /** Only builds it, and says how that went */
@@ -819,6 +880,7 @@ async function run({ again = false } = {}) {
   if (running || !hasCore()) return;
   clearTimeout(checkTimer);
   setRunning(true);
+  forgetStop();
   failed = null;
   report = null;
   tuned = false;
@@ -837,6 +899,7 @@ async function run({ again = false } = {}) {
     onStep = showStep;
     showStep();
     const key = keyOf(program);
+    const files = codeFiles();
     const result = await build();
     onStep = null;
     report = { result, more: '' };
@@ -845,6 +908,7 @@ async function run({ again = false } = {}) {
     progress(0, null);
     showPart(say('guide.connect'));
     await tuning; // it uses the board too
+    await followWatch();
     const place = placeNow();
     const search = await listenAhead();
     let first = true;
@@ -858,6 +922,7 @@ async function run({ again = false } = {}) {
       onProgress(operation, done, total) {
         if (first) { first = false; quietFrom = performance.now() + 300; clearTalk(); search?.stopped(); } // the old program has stopped
         search?.still();
+        if (operation === 'Verify') agent.fresh(); // it is still stopped: what comes from now on is from this one
         if (heardAt > quietFrom) wrongPort = listening !== null; // it cannot be this board's
         showWriting(operation, done, total);
       },
@@ -865,11 +930,11 @@ async function run({ again = false } = {}) {
     });
     const parts = Object.entries({ connect: took.connect, erase: took.erase, write: took.program, check: took.verify });
     report.more = say('output.written', { time: seconds(performance.now() - since), parts: list(parts.map(([what, s]) => say('output.partTime', { part: say(`guide.${what}`), n: s.toFixed(1) }))) });
-    onBoard = { id, board, serial, key, usage: result.usage, at: Date.now() };
+    onBoard = { id, board, serial, key, usage: result.usage, at: Date.now(), elf: result.files[`${program.name}.ino.elf`], files };
     ranBefore = id;
     localStorage.setItem('mcx-web-ide.ran', id);
     takeAdvice();
-    if (wrongPort) { forgetPort(place); portKnown = false; wanted = false; await monitor.close(); clearTalk(); } // the next time it is looked for
+    if (wrongPort) { forgetPort(place); portKnown = false; wanted = false; await monitor.close(); clearTalk(); agent.fresh(); } // the next time it is looked for
     if (search) findPort(search, place);
   } catch (error) {
     stopSearch();
@@ -881,7 +946,7 @@ async function run({ again = false } = {}) {
     else fail(() => cancelled(error) ? {
       text: say('guide.notChosen'), detail: say('guide.notChosenDetail'),
     } : { // What the page has no words for is only for the output
-      text: say('guide.notWritten'), detail: error instanceof Told ? error.message : say('guide.notWrittenDetail'), ways: [[say('bar.chooseBoard'), () => showBoards($('ways').querySelector('button') ?? $('run'))]], log: `${error.kind ?? ''} ${error.stack ?? error}` });
+      text: say('guide.notWritten'), detail: error instanceof Told ? error.message : say('guide.notWrittenDetail'), ways: [[say('bar.chooseBoard'), () => showBoards($('ways').querySelector('button') ?? $('run'))], [say('report.title'), () => helper.open()]], log: `${error.kind ?? ''} ${error.stack ?? error}` });
     if (failed?.log) report = { result: report?.result ?? null, more: failed.log };
   } finally {
     setRunning(false);
@@ -900,6 +965,7 @@ async function eraseLocked(serial) {
   progress(0, null);
   let state = null;
   try {
+    await followWatch();
     state = await eraseAll(await deviceWith(serial));
     if (state !== 'open') fail(() => ({ text: say('guide.notWritten'), detail: say(state === 'closed' ? 'flash.closed' : 'flash.stillLocked') }));
   } catch (error) {
@@ -915,7 +981,7 @@ async function eraseLocked(serial) {
 function cannotBuild(result, again) {
   if (result.step === 'prepare') { fail(() => ({ text: say('guide.noLibrary'), detail: result.says, ways: [[say('guide.seeLibraries'), () => libraries.open()]] })); return; }
   if (result.step === 'crash') {
-    fail(() => ({ text: say('guide.noTools'), detail: result.says ?? say('guide.noToolsDetail'), log: result.log }));
+    fail(() => ({ text: say('guide.noTools'), detail: result.says ?? say('guide.noToolsDetail'), ways: [[say('report.title'), () => helper.open()]], log: result.log }));
     return;
   }
   mistake = mistakeIn(result);
@@ -940,6 +1006,55 @@ function told(result, again) {
   };
 }
 
+// ---- when it has stopped by itself: see stop.js
+
+const stops = new Stops();
+let stopTold = false; // since the program has begun
+
+/** Shows where that is in the code, and what it means */
+async function tellStop() {
+  const stop = stops.found;
+  if (!stop || stopTold || running || !boardHere) return;
+  const of = onBoard?.id === program.id && onBoard.serial === unit ? onBoard : null;
+  if (!of && ranBefore !== program.id) return; // it is some other program's
+  stopTold = true;
+  const { id } = program;
+  const frames = of && stop.address !== null ? await whereIs(of.elf, stop.address) : [];
+  if (running || program.id !== id || (of && onBoard !== of)) return;
+  const place = frames.find(({ file }) => of.files.includes(file));
+  const same = of?.key === keyOf(program); // else the lines are others by now
+  const inside = !place && frames[0]?.name !== '??' ? frames[0]?.name : null;
+  if (place && same) {
+    const { file, line } = place;
+    const lines = program.files[file].split('\n');
+    const start = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
+    const text = lines[line - 1] ?? '';
+    mistake = { stop: true, file, line, says: say('stop.here'), place: [start + text.search(/\S|$/), start + Math.max(1, text.replace(/\s*(?:\/\/.*)?$/, '').length)] };
+    showFile(file);
+    showMistake();
+  }
+  const wrong = mistake;
+  fail(() => {
+    if (wrong?.stop) wrong.says = say('stop.here');
+    return {
+      stop: [`The program has stopped: ${stop.message}`, place ? `It was in ${stop.about ? 'or a little before ' : ''}line ${place.line} of ${place.file}${same ? '' : ', as it was when it was written to the board'}.` : inside ? `It was in ${inside}, which is not in the sketch.` : !of && stop.address !== null ? 'To know the line, write it to the board again.' : 'The board does not tell where in the sketch it was.'].filter(Boolean).join('\n'),
+      text: !place ? say('stop.somewhere') : place.file === mainFile() ? say(stop.about ? 'stop.near' : 'stop.at', place) : say(stop.about ? 'stop.nearIn' : 'stop.atIn', place),
+      detail: together(say(`stop.${stop.kind}`, { message: stop.message }), inside ? say('stop.inside', { name: inside }) : of && !place ? say('stop.nowhere') : '', place && !same ? say('stop.before') : '', !of && stop.address !== null ? say('stop.again') : ''),
+      ways: [...(place && same ? [[say('guide.goThere'), () => lookAt(wrong)]] : []), [say('bar.ai'), () => ai.open()], [say('talk.again'), () => $('again').click()]],
+    };
+  });
+  showGuide();
+  // After that, which may take some of the editor's room. The cursor stays: it may be long after the start, and somebody at it
+  if (place && same) editors[place.file].reveal(...wrong.place);
+}
+
+/** It begins anew, or something else does */
+function forgetStop() {
+  stopTold = false;
+  if (failed?.stop) failed = null;
+  if (mistake?.stop) { mistake = null; showMistake(); }
+}
+
 /** What is chosen in the browser's list is the board from then on, for all of the page */
 async function chooseAgain() {
   $('menu').hidePopover();
@@ -947,10 +1062,13 @@ async function chooseAgain() {
     const { serialNumber } = await chooseBoard({ again: true, board: BOARDS[program.board] });
     useUnit(program.board, serialNumber);
     failed = null;
+    looking = lookForBoard();
+    invite();
+    return;
   } catch (error) {
     const board = boardIn(error);
     if (board && error.serial) useUnit(board, error.serial);
-    if (versionsOf(board).length && await follow(board)) return;
+    if (versionsOf(board).length && await follow(board)) { if (board === program.board) invite(); return; }
     if (!cancelled(error)) fail(() => ({ text: say('guide.wrongBoard'), detail: error.message }));
   }
   lookForBoard();
@@ -1015,7 +1133,11 @@ let tuned = false; // whether the port has been looked for since something has c
 let tuning = Promise.resolve();
 let seeking = false; // while that goes on
 let trouble = null; // why there is none: its key in lang/
-let allowedNow = null; // the port that has just been chosen in the browser's list
+let looking = Promise.resolve(); // for the board, after the program has been given another one
+let leaving = Promise.resolve(); // the port of the one before
+let allowedNow = null; // the port that has just been chosen in the browser's list, as allow() in serial.js gives it
+let invited = null; // the board that has just been chosen in the browser's list, while its port is looked for
+let notIts = null; // the board, with its unit, whose port that was
 
 const talks = () => /\bSerial\b/.test(bareCode());
 const hears = () => /\bSerial\s*\.\s*(?:read|available|parse|find|peek)/.test(bareCode());
@@ -1048,34 +1170,57 @@ function showSpeeds() {
   }
 }
 
+const record = new Record();
+/** The first line that comes now may lack its start */
+const begins = () => { plotter.begin(); record.begin(); stops.clear(); };
 const monitor = new SerialMonitor({
   onText(text) {
     heardAt = performance.now();
     plotter.feed(text);
-    put(stamped(text.replaceAll('\r', '')));
+    record.feed(text);
+    if (stops.feed(text)) tellStop();
+    arrived += stamped(text.replaceAll('\r', ''));
     lately = (lately + text).slice(-400);
     const lines = (lineStart + text).split(/\r?\n/);
     lineStart = lines.pop().slice(-1000);
     for (const line of lines) if (line.trim()) numbers = parseLine(line) ? numbers + 1 : 0;
-    showTalk();
-    toEnd();
-    agent.hears();
+    agent.heard(text);
+    if (pace === null) showHeard();
   },
-  onClose() { listening = null; showSpeeds(); showTalk(); },
+  onClose() { putArrived(); listening = null; showSpeeds(); showTalk(); },
 });
+
+// A board can send hundreds of pieces a second, and to show each by itself would take all the time that there is:
+// the first is shown at once, those that follow together
+let arrived = ''; // not in the monitor yet
+let pace = null; // the timer, while there may be more
+function putArrived() {
+  const text = arrived;
+  arrived = '';
+  put(text);
+}
+function showHeard() {
+  const began = performance.now();
+  putArrived();
+  showTalk();
+  toEnd();
+  const took = performance.now() - began;
+  pace = setTimeout(() => { pace = null; if (arrived) showHeard(); }, Math.max(50, took * 4)); // most of the time is left for the rest of the page
+}
 
 let heardAt = 0;
 let kept = 0; // characters in the monitor
 let lately = ''; // the last ones from the board
 /** Adds to what is there, so that a selection in it stays; the oldest goes when there is too much */
 function put(text, sent = false) {
+  if (arrived) putArrived(); // it came before
   if (!text) return;
   const box = $('heard');
   if (sent) box.append(Object.assign(document.createElement('span'), { className: 'sent', textContent: text }));
   else if (box.lastChild?.nodeType === Node.TEXT_NODE) box.lastChild.appendData(text);
   else box.append(text);
   kept += text.length;
-  while (kept > LIMIT) {
+  if (kept > LIMIT * 1.1) while (kept > LIMIT) { // not a little each time
     const first = box.firstChild;
     const length = first.textContent.length;
     const cut = first.nodeType === Node.TEXT_NODE ? Math.min(kept - LIMIT, length) : length;
@@ -1109,12 +1254,14 @@ function clearTalk() {
   following = true;
   atStart = true;
   $('heard').replaceChildren();
+  arrived = '';
   kept = 0;
   lately = '';
   lineStart = '';
   numbers = 0;
   plotter.clear();
-  plotter.begin();
+  record.clear();
+  begins();
   showTalk();
 }
 
@@ -1125,13 +1272,20 @@ function showTalk() {
   // Before the first run there is nothing to see in it
   const needed = text || listening !== null || (talks() && (ran || running || (boardHere && ranBefore === program.id)));
   $('talk').hidden = !(view.talk ?? (view.monitor || needed));
-  $('board-grip').hidden = $('talk').hidden || view.below || !view.board;
-  $('talk-grip').hidden = $('talk').hidden;
+  $('panes').hidden = $('talk').hidden && !watchOn;
+  $('board-grip').hidden = $('panes').hidden || view.below || !view.board;
+  $('talk-grip').hidden = $('panes').hidden;
   if (view.serial && speedShown !== speedInCode()) showSpeeds();
   $('bar-monitor').setAttribute('aria-pressed', !$('talk').hidden);
   $('talk').classList.toggle('live', listening !== null);
   $('clear').hidden = !text && !view.serial; // with more buttons beside it, it keeps its place
   $('clear').disabled = !text;
+  $('record').hidden = $('clear').hidden;
+  $('record').disabled = !text;
+  $('again').hidden = !view.bar.includes('again') && !(boardHere && (ran || !$('panes').hidden)); // for a beginner once there is something to begin anew
+  $('again').disabled = $('menu-again').disabled = !boardHere || running;
+  showWatch();
+  followWatch();
   const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
   $('graph').hidden = numbers < 3 && !graph;
@@ -1142,8 +1296,11 @@ function showTalk() {
   const waiting = listening !== null || searching || seeking;
   $('listen').hidden = waiting || !boardHere || !['choosePort', 'notItsPort', 'busy'].includes(trouble) || portKnown;
   $('talk-note').hidden = text && $('listen').hidden && (waiting || trouble !== 'busy');
-  $('talk-note').firstElementChild.textContent = say(!('serial' in navigator) ? 'talk.notHere' : waiting ? 'talk.waiting'
-    : boardHere && trouble ? `talk.${trouble}` : wanted && !boardHere ? 'talk.lost' : 'talk.nothing');
+  $('talk-note').firstElementChild.textContent = !('serial' in navigator) ? say('talk.notHere') : waiting ? say('talk.waiting')
+    : (boardHere && whyNoPort()) || say(wanted && !boardHere ? 'talk.lost' : 'talk.nothing');
+  const named = $('listen').hidden ? null : nameOfPort();
+  $('port-name').hidden = !named;
+  if (named) $('port-name').replaceChildren(say('talk.portName'), el('code', ...named));
   $('send').hidden = !(listening !== null ? view.serial || hears() : view.serial && !view.inside);
   $('monitor').hidden = !text && !(view.inside && !$('send').hidden);
   for (const e of $('send').elements) e.disabled = listening === null;
@@ -1190,7 +1347,19 @@ async function listenAhead() {
 
 // While the monitor is open, it has the port of the board that the program is for. Nobody has to ask for it
 
-const wantsPort = () => 'serial' in navigator && boardHere && !running && listening === null && !searching && !$('talk').hidden;
+const el = (name, ...children) => { const e = document.createElement(name); e.append(...children); return e; };
+/** In words, or null */
+const whyNoPort = () => (!trouble ? null : trouble === 'notItsPort' && notIts ? say('talk.portOf', { board: nameOf(...notIts.split('/')) }) : say(`talk.${trouble}`));
+/** What the browser's list calls it: the system makes that up, so only where it is known. The end of it may be cut off there, and one of a kind is told from another by the first letters of the number */
+function nameOfPort() {
+  const product = units.find((u) => u.board === program.board && u.serial === unit)?.product;
+  const system = navigator.userAgentData?.platform ?? navigator.platform;
+  if (!product || !/mac|linux/i.test(system)) return null;
+  const short = product.replace(/ \(.*/, '');
+  return /mac/i.test(system) ? [`${short} … (cu.usbmodem`, el('b', unit), '…'] : [`${short} …`];
+}
+
+const wantsPort = () => 'serial' in navigator && boardHere && !running && listening === null && !searching && (!$('talk').hidden || invited === placeNow());
 
 function tune() {
   if (tuned || !wantsPort()) return;
@@ -1213,27 +1382,34 @@ async function tuneNow() {
   if (!portKnown) {
     if (!picked && !await someLeft()) { trouble = 'choosePort'; return; }
     const speed = chosenSpeed() ?? speedInCode();
+    nudging = true;
+    await followWatch();
     const { found, rate, sent, busy } = await monitor.find((ready) => nudge({ board: BOARDS[board], serial, listen: ready }))
-      .catch((error) => { console.warn('the board has not been asked:', error); return { found: null, sent: null, busy: false }; });
+      .catch((error) => { console.warn('the board has not been asked:', error); return { found: null, sent: null, busy: false }; })
+      .finally(() => { nudging = false; followWatch(); });
     if (useless()) { await found?.line.close(); tuned = false; return; }
-    if (found && rate === speed) {
+    if (found && rate === speed && !$('talk').hidden) {
       listensAt(speed);
-      plotter.begin();
+      begins();
       monitor.take(found, place);
       return;
     }
     if (found) {
       await found.line.close();
       keepPort(place, found.line.port);
-    } else if (picked && !sent) keepPort(place, picked); // it cannot be checked
+      portKnown = true;
+    } else if (picked && !sent) keepPort(place, picked.port); // it cannot be checked
     else {
+      if (picked) givePortBack(picked);
+      notIts = picked?.of ?? null;
       trouble = busy ? 'busy' : picked ? 'notItsPort' : sent === false ? null : 'choosePort'; // false: the sketch sends nothing at all
       return;
     }
   }
+  if ($('talk').hidden) { tuned = false; return; } // it is known from now on, and that is all
   try {
     await listen();
-    plotter.begin();
+    begins();
   } catch (error) {
     console.warn('the port cannot be opened:', error);
     trouble = 'busy';
@@ -1257,10 +1433,56 @@ async function findPort(search, place) {
   if (found) {
     listensAt(speed);
     monitor.take(found, place);
-    plotter.begin();
+    begins();
   }
   showTalk();
 }
+
+/**
+ * A board has been chosen in the browser's list. That was for writing to it: its port has to be chosen as well, in another
+ * list, so that is best done now too. Whoever does not finds the button in the monitor, when it is needed
+ */
+async function invite() {
+  if (!('serial' in navigator)) return;
+  await looking;
+  if (!boardHere) return;
+  const place = placeNow();
+  if (!await settlePort(place)) return;
+  // One whose program has no Serial cannot be asked which port it has: then there is one missing if there are fewer of them than boards
+  if (trouble !== 'choosePort' && !(trouble === null && await portsHere() < units.length)) return;
+  if (place !== placeNow() || running) return;
+  $('invite-title').textContent = say('talk.invite', { board: nameOf(program.board, unit) });
+  $('invite-about').textContent = say('talk.inviteAbout');
+  const named = nameOfPort();
+  $('invite-name').hidden = !named;
+  if (named) $('invite-name').replaceChildren(say('talk.portName'), el('code', ...named));
+  $('invite').showPopover();
+}
+/** @returns {Promise<boolean>} whether it still has none */
+async function settlePort(place) {
+  await leaving; // the port of the board before is closed
+  invited = place;
+  tuned = false;
+  await tuning;
+  showTalk();
+  tune();
+  await tuning;
+  invited = null;
+  return place === placeNow() && !portKnown && listening === null;
+}
+$('invite-later').onclick = () => $('invite').hidePopover();
+$('invite-choose').onclick = async () => {
+  const place = placeNow();
+  try {
+    allowedNow = await monitor.allow();
+  } catch (error) {
+    if (!cancelled(error)) $('invite-about').textContent = say('note.notReceived', { error: error.message });
+    return;
+  }
+  if (await settlePort(place)) $('invite-about').textContent = whyNoPort() ?? say('talk.inviteAbout');
+  else if ($('invite').matches(':popover-open')) { $('invite').hidePopover(); note(say('talk.invited', { board: nameOf(program.board, unit) }), 6); }
+  showTalk();
+};
 
 $('listen').onclick = async () => {
   try {
@@ -1274,16 +1496,21 @@ $('listen').onclick = async () => {
 };
 
 /** As others have it: opening the monitor takes the port, and closing it leaves the port to other apps */
-async function toggleTalk() {
-  $('menu').hidePopover();
-  const open = $('talk').hidden;
+async function openTalk(open) {
   tuned = false;
   setTalk(open);
   showTalk();
   if (open) return;
   wanted = false;
+  showTalk();
   await stopSearch();
   await monitor.close();
+}
+function toggleTalk() {
+  $('menu').hidePopover();
+  const done = openTalk($('talk').hidden);
+  keepScreen();
+  return done;
 }
 $('bar-monitor').onclick = $('menu-monitor').onclick = toggleTalk;
 navigator.serial?.addEventListener('connect', () => {
@@ -1292,22 +1519,428 @@ navigator.serial?.addEventListener('connect', () => {
   showTalk();
 });
 $('clear').onclick = clearTalk;
-$('graph').onclick = () => { graphWanted = $('plot').hidden; showTalk(); };
+
+/** The program on the board begins anew. @param {() => void} [before] once it has been stopped */
+async function resetBoard(before = () => {}) {
+  const serial = unit;
+  setRunning(true);
+  try {
+    await tuning; // it uses the board too
+    await followWatch();
+    await lookForPort();
+    if (portKnown && !$('talk').hidden) await listen().catch(() => {});
+    await restart({ board: BOARDS[program.board], serial }, () => { before(); stops.clear(); forgetStop(); });
+  } finally {
+    setRunning(false);
+    showGuide();
+    showTalk();
+  }
+}
+$('again').onclick = $('menu-again').onclick = async () => {
+  $('menu').hidePopover();
+  if (running || !boardHere) return;
+  try {
+    // What has come before stays, as with the button on the board. The new begins on a line of its own
+    await resetBoard(() => { if (kept && !atStart) put('\n'); atStart = true; lineStart = ''; begins(); agent.fresh(); });
+    note(say('note.boardReset'), 5);
+  } catch (error) {
+    note(say('note.notReset', { error: error.message }), 20);
+  }
+};
+
+$('records').onbeforetoggle = ({ newState }) => {
+  if (newState !== 'open') return;
+  const { rows } = record;
+  $('record-table').disabled = !rows;
+  $('record-table').querySelector('small').textContent = rows ? say('record.tableAbout', { n: amount(rows) }) : say('record.tableNone');
+  $('record-text').querySelector('small').textContent = say('record.textAbout', { n: amount(record.count) });
+  $('record-cut').hidden = !record.cut;
+};
+for (const [id, kind, type, text] of [
+  ['record-table', 'csv', 'text/csv', () => record.table()],
+  ['record-text', 'txt', 'text/plain', () => record.text({ times: view.serial && $('stamp').checked })],
+]) $(id).onclick = () => { $('records').hidePopover(); download(`${program.name}-${record.since}.${kind}`, text(), type); };
+
+// ---- the variables, while it runs: watch.js
+
+let watchOn = false; // somebody wants to see them
+let watcher = null; // while they are read: { reader, place, elf }
+let watching = { state: 'wait' }; // what there is to say: wait, live, notThis, noBuild, failed
+let watchSure = null; // that this is on the board, as it has been read there: { place, key, elf, files }
+let nudging = false; // the board is asked for its port, which needs the same USB
+let watchGoing = Promise.resolve();
+const watched = () => `${program.id}/${placeNow()}`; // not the code: it would be asked for at every letter typed
+const mayWatch = () => watchOn && boardHere && !running && !nudging && !document.hidden;
+
+/** What is on the board, as far as this page knows it */
+function boardHas() {
+  if (onBoard?.id === program.id && onBoard.serial === unit) return onBoard;
+  return watchSure?.place === placeNow() && watchSure.id === program.id ? watchSure : null;
+}
+
+/** Begins or ends, as things are now. @returns {Promise<void>} when that is done: then the board is free, if it has to be */
+function followWatch() {
+  return watchGoing = watchGoing.then(watchStep).catch((error) => { console.error(error); });
+}
+async function watchStep() {
+  const ended = watcher && (!mayWatch() || watcher.place !== placeNow() || watcher.elf !== boardHas()?.elf);
+  if (ended) {
+    const { reader } = watcher;
+    watcher = null;
+    await reader.close();
+    watching = { state: 'wait' };
+    showWatch();
+  }
+  if (watcher || !mayWatch() || watching.for === watched()) return; // the last: it is known that it does not go
+  const tell = (state, more = {}) => { watching = { state, ...more, ...(state === 'wait' ? {} : { for: watched() }) }; showWatch(); };
+  tell('wait');
+  let has = boardHas();
+  const place = placeNow();
+  const { id } = program;
+  if (!has) {
+    const files = codeFiles();
+    const made = await build();
+    if (!mayWatch() || place !== placeNow() || program.id !== id) return;
+    if (made.code !== 0) { tell('noBuild'); return; }
+    has = { id, place, key: made.key, elf: made.files[`${program.name}.ino.elf`], files };
+  }
+  const reader = new Watcher();
+  try {
+    if (!await reader.open({ board: BOARDS[program.board], serial: unit, elf: has.elf })) { // by reading: another tab or app may have written since
+      watchSure = null;
+      if (has !== onBoard) tell('notThis');
+      else { onBoard = null; watching = { state: 'wait' }; showGuide(); showTalk(); }
+      return;
+    }
+    if (has !== onBoard) watchSure = has;
+    const { variables, ram } = variablesOf(has.elf, (path) => { const f = path.replace(/^\/?(?:work\/[^/]+\/)?/, ''); return has.files.includes(f) ? f : null; });
+    const same = has.key === keyOf(program);
+    const lineOf = ({ file, line }) => (program.files[file] ?? '').split('\n')[line - 1] ?? '';
+    const locals = variables.filter((v) => v.mayBeLocal && !(same && /\bstatic\b/.test(lineOf(v))));
+    const order = (v) => [v.file === mainFile() ? 0 : 1, v.file, v.line];
+    const list = variables.filter((v) => !locals.includes(v)).sort((a, b) => { const [x, y] = [order(a), order(b)]; return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2]; });
+    watcher = { reader, place, elf: has.elf };
+    if (traceOf !== id) { trace.clear(); lines.clear(); traceOf = id; }
+    watching = { state: 'live', list, can: drawable(list), seen: new Map(), locals: locals.length > 0 };
+    if (wish) grant();
+    showWatch();
+    const live = watcher;
+    reader.start({
+      wanted: wantedNow,
+      places: [ram, [0, flashEnd(has.elf)]],
+      onValues(seen) { if (watcher === live) { watching.seen = seen; showValues(); } },
+      onRead(v, time, bytes) { if (graphed && watcher === live && lines.has(ticksAs(v))) trace.push(ticksAs(v), time, levelOf(v.shape, bytes)); },
+      onEnd(error) { console.warn('the variables:', error); if (watcher === live) { watcher = null; tell('failed', { error }); } },
+    });
+  } catch (error) {
+    await reader.close();
+    if (mayWatch()) tell('failed', { error });
+  }
+}
+
+function showWatch() {
+  $('bar-watch').setAttribute('aria-pressed', watchOn);
+  $('watch').hidden = !watchOn;
+  $('watch-grip').hidden = !watchOn || $('talk').hidden;
+  if (!watchOn) return;
+  const { state, error, list = [] } = watching;
+  const old = state === 'live' && boardHas()?.key !== keyOf(program);
+  const says = !boardHere ? say('watch.noBoard') : state === 'live' ? (!list.length ? say('watch.none') : old ? say('watch.old') : '')
+    : state === 'failed' ? say(/in.use/.test(`${error?.kind} ${error?.message}`) ? 'watch.busy' : 'watch.failed') : say(`watch.${state}`);
+  if ($('watch-says').textContent !== says) $('watch-says').textContent = says;
+  $('watch-says').hidden = !says;
+  $('watch-again').hidden = !['failed', 'notThis', 'noBuild'].includes(state) || !boardHere;
+  $('watch-locals').hidden = state !== 'live' || !watching.locals || graphed;
+  const more = moreNow();
+  const table = $('watch').querySelector('table');
+  const none = state !== 'live' || !list.some((v) => v.shape && v.address !== undefined);
+  const graph = graphed && !none;
+  table.hidden = state !== 'live' || !list.length || graph;
+  $('watch-graph').hidden = none;
+  $('watch-graph').textContent = say(graph ? 'watch.table' : 'watch.graph');
+  $('watch-head').querySelector('label').hidden = viewMode() !== 'experienced' || graph;
+  $('watch-clear').hidden = !more || table.hidden;
+  $('watch-plot').hidden = !graph;
+  $('watch-list').classList.toggle('only-says', graph);
+  $('watch-span').hidden = $('watch-pause').hidden = $('watch-wipe').hidden = !graph;
+  $('watch-pace').hidden = !graph || viewMode() !== 'experienced';
+  if (!graph) $('watch-apart').hidden = true; // else: showLines()
+  trace.on = graph;
+  if (graph) showLines();
+  const key = `${language()} ${more}`;
+  if (state !== 'live' || (watching.drawn === key)) return;
+  watching.drawn = key;
+  watching.rows = new Map();
+  inSight?.disconnect();
+  watching.near = new Set(list); // until it is known which ones can be seen
+  inSight = new IntersectionObserver((all) => { for (const { target, isIntersecting } of all) if (isIntersecting) watching.near?.add(target.of); else watching.near?.delete(target.of); }, { root: $('watch-list') });
+  const body = el('tbody', ...list.map((v) => {
+    const name = el('th');
+    name.scope = 'row';
+    const live = v.shape && v.address !== undefined;
+    name.append(v.name);
+    if (v.within) name.append(' ', el('small', say('watch.within', { name: v.within })));
+    const cell = el('td');
+    const ends = more ? [el('td'), el('td')] : [];
+    if (v.always !== undefined) cell.append(v.always, ' ', el('small', say('watch.always')));
+    else if (v.why) cell.append(el('small', say(`watch.${v.why}`)));
+    const often = el('td');
+    const times = el('span');
+    if (live) {
+      const quick = el('button', say('watch.quick'));
+      quick.title = say('watch.quickWhy');
+      quick.setAttribute('aria-pressed', ticks.has(ticksAs(v)));
+      quick.onclick = () => { if (!ticks.delete(ticksAs(v))) ticks.add(ticksAs(v)); quick.setAttribute('aria-pressed', ticks.has(ticksAs(v))); keepScreen(); };
+      often.append(times, quick);
+    }
+    const row = el('tr', name, cell, ...ends, ...(more ? [often] : []), el('td', v.type));
+    if (live) { watching.rows.set(v, { row, cell, ends, times }); row.of = v; inSight.observe(row); }
+    row.classList.toggle('still', !live);
+    return row;
+  }));
+  const heads = more ? [el('thead', el('tr', ...['name', 'value', 'least', 'most', 'often', 'type'].map((what) => Object.assign(el('th', say(`watch.${what}`)), { scope: 'col', title: ['least', 'most'].includes(what) ? say('watch.ofRead') : '' }))))] : [];
+  table.classList.toggle('more', more);
+  table.replaceChildren(...heads, body);
+  showValues();
+}
+let inSight = null;
+const ticks = new Set(); // names of those that are to be read as often as it goes: they stay when it is written again
+const ticksAs = (v) => `${v.file}/${v.within ?? ''}/${v.name}`;
+const MORE = 'mcx-web-ide.watchMore';
+$('watch-more').checked = localStorage.getItem(MORE) === 'yes';
+$('watch-more').onchange = () => { try { localStorage.setItem(MORE, $('watch-more').checked ? 'yes' : 'no'); } catch { /* only for the next time */ } showWatch(); keepScreen(); };
+/** The least, the most, and how often: only for somebody who has asked for it */
+const moreNow = () => viewMode() === 'experienced' && $('watch-more').checked;
+$('watch-clear').onclick = () => watcher?.reader.forget();
+
+/** What to read: those in sight, and always those that are to be read often */
+function wantedNow() {
+  if (graphed) {
+    const drawn = drawnNow();
+    return { variables: drawn, quick: moreNow() ? drawn.filter((v) => ticks.has(ticksAs(v.of ?? v))) : [], even: drawn };
+  }
+  const all = [...watching.rows?.keys() ?? []];
+  const quick = moreNow() ? all.filter((v) => ticks.has(ticksAs(v))) : [];
+  return { variables: all.filter((v) => watching.near.has(v) || quick.includes(v)), quick, even: [] };
+}
+
+function showValues() {
+  if (graphed) for (const chip of $('watch-legend').querySelectorAll('[aria-pressed]')) { const text = lines.has(ticksAs(chip.of)) ? watching.seen.get(chip.of)?.text ?? '' : ''; if (chip.lastChild.textContent !== text) chip.lastChild.textContent = text; keepWide(chip); }
+  const rated = performance.now() - (watching.rated ?? 0) >= 500;
+  if (rated) watching.rated = performance.now();
+  if (rated && graphed) { const pace = paceNow(); $('watch-pace').textContent = pace ? say('watch.times', { n: amount(Math.round(pace.least)) }) : ''; }
+  for (const [v, { cell, ends, times }] of watching.rows ?? []) {
+    const seen = watching.seen.get(v);
+    if (!seen) continue;
+    const { text, least, most, rate } = seen;
+    const changed = cell.textContent !== '' && cell.textContent !== text;
+    if (changed) { cell.classList.add('new'); cell.changed = performance.now(); } else if (performance.now() - (cell.changed ?? 0) > 400) cell.classList.remove('new');
+    if (cell.textContent !== text) { cell.textContent = text; cell.title = text; }
+    ends.forEach((end, i) => { const n = [least, most][i]; const t = n === null ? '' : textOfNumber(v.shape, n); if (end.textContent !== t) { end.textContent = t; end.title = t; } });
+    if (rated) times.textContent = rate ? say('watch.times', { n: amount(Math.round(rate)) }) : '';
+  }
+}
+// As a graph, instead of the table
+
+const trace = new Trace({ canvas: $('watch-canvas'), tip: $('watch-tip') });
+let traceOf = null; // the id of the program whose variables these are
+let graphed = false;
+let apart = false; // each with a scale of its own
+const lines = new Map(); // which are drawn: ticksAs() and the number of the colour, which stays with it
+const SPAN = 'mcx-web-ide.watchSpan';
+
+function pickLine(v, on) {
+  if (!on) { lines.delete(ticksAs(v)); return; }
+  const used = [...lines.values()];
+  const free = Array.from({ length: Trace.most }, (_, n) => n).find((n) => !used.includes(n));
+  if (free !== undefined) lines.set(ticksAs(v), free);
+}
+
+const EACH = 64; // of one array or struct, so many can be chosen
+const opened = new Set(); // ticksAs() of the arrays and structs whose parts are shown to choose from
+/** What a graph can show: a variable itself, or the parts of an array or a struct */
+const drawable = (list) => list.filter((v) => v.address !== undefined && v.shape).flatMap((v) => {
+  if (hasLevel(v.shape)) return [{ v }];
+  const { parts, more } = partsOf(v, EACH);
+  return parts.length ? [{ v, parts, more }] : [];
+});
+const drawnNow = () => (watching.can ?? []).flatMap(({ v, parts }) => parts ?? [v]).filter((v) => lines.has(ticksAs(v)));
+
+/** How often those in the graph are really read: it depends on the board and on how many they are */
+function paceNow() {
+  const all = drawnNow().map((v) => watching.seen?.get(v)).filter((seen) => seen?.rate);
+  const rates = all.map(({ rate }) => rate);
+  return all.length ? { count: all.length, least: Math.min(...rates), most: Math.max(...rates), longest: Math.max(...all.map(({ longest }) => longest)) } : null;
+}
+
+const label = (v) => (v.within ? `${v.name} (${v.within})` : v.name);
+/** The names, to press; what is drawn has its colour and its value */
+const widest = new Map(); // ticksAs() and the letters of its longest value: a name must not move away from under the pointer
+function keepWide({ key, lastChild: value }) {
+  const { length } = value.textContent;
+  if (!length) return;
+  if (length > (widest.get(key) ?? 0)) widest.set(key, length);
+  const width = `${widest.get(key)}ch`;
+  if (value.style.minWidth !== width) value.style.minWidth = width;
+}
+let legendOf = []; // what they were made of: they stay while that does, also for a press that takes its time
+function showLines() {
+  const { can } = watching;
+  const now = [can, language(), trace.key(0).style.color, apart, trace.paused, [...lines].join(), [...opened].join()];
+  if (now.every((one, i) => one === legendOf[i])) return;
+  legendOf = now;
+  const drawn = drawnNow();
+  const full = drawn.length >= Trace.most;
+  const again = (key) => { const { scrollTop } = $('watch-legend'); showWatch(); $('watch-legend').scrollTop = scrollTop; [...$('watch-legend').children].find((chip) => chip.key === key)?.focus(); };
+  const one = (v) => {
+    const slot = lines.get(ticksAs(v));
+    const key = slot === undefined ? el('i') : trace.key(slot);
+    const chip = Object.assign(el('button', key, label(v), el('b', slot === undefined ? '' : watching.seen.get(v)?.text ?? '')), { of: v, key: ticksAs(v) });
+    chip.setAttribute('aria-pressed', slot !== undefined);
+    keepWide(chip);
+    chip.disabled = full && slot === undefined;
+    chip.title = chip.disabled ? say('plot.most', { count: Trace.most }) : '';
+    chip.onclick = () => { pickLine(v, slot === undefined); again(ticksAs(v)); keepScreen(); };
+    return chip;
+  };
+  $('watch-legend').replaceChildren(...can.flatMap(({ v, parts, more }) => {
+    if (!parts) return [one(v)];
+    const key = `${ticksAs(v)}/`;
+    const open = opened.has(key);
+    const group = Object.assign(el('button', label(v)), { key, className: 'group' });
+    group.setAttribute('aria-expanded', open);
+    group.title = say(open ? 'watch.fold' : 'watch.unfold');
+    group.onclick = () => { if (!opened.delete(key)) opened.add(key); again(key); };
+    return [group, ...parts.filter((part) => open || lines.has(ticksAs(part))).map(one), ...(open && more ? [el('small', say('watch.first', { n: EACH }))] : [])];
+  }));
+  if (!can.length) $('watch-legend').textContent = say('watch.noNumbers');
+  trace.lines = drawn.map((v) => ({ name: ticksAs(v), label: label(v), slot: lines.get(ticksAs(v)), binary: v.shape.kind === 'bool', text: (level) => textOfLevel(v.shape, level) }));
+  $('watch-apart').hidden = drawn.length < 2;
+  $('watch-apart').textContent = say(apart ? 'watch.together' : 'watch.apart');
+  $('watch-pause').textContent = say(trace.paused ? 'talk.resume' : 'talk.pause');
+}
+$('watch-graph').onclick = () => {
+  graphed = !graphed;
+  if (graphed && !drawnNow().length) pickOne();
+  showWatch();
+  if (!view.below) $('watch').scrollIntoView({ block: 'nearest' });
+  keepScreen();
+};
+/** To begin with, one that changes */
+function pickOne() {
+  const whole = (watching.can ?? []).filter(({ parts }) => !parts).map(({ v }) => v);
+  const first = whole.find((v) => { const seen = watching.seen.get(v); return seen && seen.least !== seen.most; }) ?? whole[0] ?? watching.can?.[0]?.parts[0];
+  if (first) pickLine(first, true);
+}
+$('watch-apart').onclick = () => { apart = trace.apart = !apart; showWatch(); keepScreen(); };
+$('watch-wipe').onclick = () => { trace.clear(); showWatch(); }; // one value far off makes all others flat until it has left
+$('watch-pause').onclick = () => { trace.paused = !trace.paused; showWatch(); };
+$('watch-span').value = localStorage.getItem(SPAN) ?? '10';
+if (!$('watch-span').value) $('watch-span').value = '10';
+trace.span = Number($('watch-span').value);
+$('watch-span').onchange = () => { trace.span = Number($('watch-span').value); try { localStorage.setItem(SPAN, $('watch-span').value); } catch { /* only for the next time */ } keepScreen(); };
+
+function openWatch(on) {
+  watchOn = on;
+  watching = { state: 'wait' };
+  showTalk();
+  if (on && !view.below) $('watch').scrollIntoView({ block: 'nearest' });
+}
+$('bar-watch').onclick = () => { openWatch(!watchOn); keepScreen(); };
+$('watch-close').onclick = () => { openWatch(false); keepScreen(); };
+$('menu-watch').onclick = () => { $('menu').hidePopover(); openWatch(true); keepScreen(); };
+
+// What is shown, kept for each sketch: screen.js. The names of variables wait here until it is known which there are
+let wish = null; // { lines?, fast? } names, as in Screen
+let unknown = []; // those of the last one that the sketch does not have
+
+/** The name for a file and for the commands: with the file only if there are two of them */
+function called(v) {
+  const whole = v.of ?? v;
+  const twice = watching.list.some((other) => other !== whole && label(other) === label(whole));
+  return twice ? `${label(v)} [${v.file}]` : label(v);
+}
+const choosable = () => (watching.can ?? []).flatMap(({ v, parts }) => parts ?? [v]);
+function grant() {
+  const { lines: drawn, fast } = wish;
+  wish = null;
+  unknown = [];
+  const find = (those, names) => names.flatMap((name) => { const v = those.find((one) => called(one) === name); if (!v) unknown.push(name); return v ?? []; });
+  if (drawn) {
+    const its = find(choosable(), drawn);
+    lines.clear();
+    for (const v of its) pickLine(v, true);
+  } else if (graphed && !drawnNow().length) pickOne();
+  if (fast) {
+    const its = find(watching.list.filter((v) => v.address !== undefined && v.shape), fast);
+    ticks.clear();
+    for (const v of its) ticks.add(ticksAs(v));
+    watching.drawn = null;
+  }
+}
+
+/** @returns {screens.Screen} */
+function screenNow() {
+  const before = screens.remembered(program);
+  const live = watching.state === 'live' && !wish;
+  return {
+    serial: $('talk').hidden ? 'closed' : 'open',
+    plot: graphWanted === null ? 'auto' : graphWanted ? 'on' : 'off',
+    variables: !watchOn ? 'closed' : graphed ? 'graph' : 'table',
+    lines: live ? drawnNow().sort((a, b) => lines.get(ticksAs(a)) - lines.get(ticksAs(b))).map(called) : wish?.lines ?? before?.lines ?? [],
+    scales: apart ? 'separate' : 'shared',
+    span: Number($('watch-span').value),
+    details: $('watch-more').checked ? 'on' : 'off',
+    fast: live ? watching.list.filter((v) => ticks.has(ticksAs(v))).map(called) : wish?.fast ?? before?.fast ?? [],
+  };
+}
+const keepScreen = () => { if (program) screens.remember(program, screenNow()); };
+
+/** All but the serial monitor @param {screens.Screen} next what is missing in it stays */
+function lookLike(next) {
+  if (next.plot) graphWanted = { auto: null, on: true, off: false }[next.plot];
+  if (next.scales) apart = trace.apart = next.scales === 'separate';
+  if (next.span) { $('watch-span').value = String(next.span); trace.span = next.span; }
+  if (next.details) $('watch-more').checked = next.details === 'on';
+  if (next.variables) {
+    graphed = next.variables === 'graph';
+    const on = next.variables !== 'closed';
+    if (on !== watchOn) { watchOn = on; watching = { state: 'wait' }; }
+  }
+  if (next.lines || next.fast || next.variables === 'graph') wish = { ...wish, ...(next.lines && { lines: next.lines }), ...(next.fast && { fast: next.fast }) };
+  if (wish && watching.state === 'live') grant();
+}
+/** When a sketch is opened. Whether the serial monitor is open is not a matter of one sketch: view.js keeps that */
+function lookAsBefore() {
+  const before = screens.remembered(program);
+  wish = null;
+  ticks.clear();
+  if (!before) return;
+  if (!watcher || watcher.elf !== boardHas()?.elf) watching = { state: 'wait' };
+  lookLike({ ...before, lines: before.lines ?? [] });
+}
+$('watch-again').onclick = () => { watching = { state: 'wait' }; showTalk(); };
+document.addEventListener('visibilitychange', followWatch); // others may want the board meanwhile
+
+$('graph').onclick = () => { graphWanted = $('plot').hidden; showTalk(); keepScreen(); };
 $('plot-points').onchange = () => { plotter.shown = Number($('plot-points').value); };
 $('plot-pause').onclick = () => {
   plotter.paused = !plotter.paused;
   showTalk();
 };
+/** In the monitor it stays among the board's words, in another colour */
+function showSent(line) {
+  if (!view.inside) return;
+  put(time() + line || ' ', true);
+  showTalk();
+  toEnd();
+}
 $('send').onsubmit = async (event) => {
   event.preventDefault();
   if (listening === null) return;
   const line = $('input').value;
   $('input').value = '';
-  if (view.inside) { // it stays among the board's words, in another colour
-    put(time() + line || ' ', true);
-    showTalk();
-    toEnd();
-  }
+  showSent(line);
   await monitor.send(`${line}${view.serial ? $('ending').value : '\n'}`).catch((error) => note(say('note.notSent', { error: error.message }), 20));
 };
 // In the monitor itself: a click anywhere, or just typing, goes to its last line
@@ -1390,7 +2023,8 @@ async function showShelf() {
   $('github-sketches').hidden = true;
   const mine = await Promise.all(programs.list().map(inThisLanguage));
   const changed = await Promise.all(mine.map(isChanged));
-  $('mine').hidden = !mine.length;
+  $('mine').hidden = $('pack').hidden = !mine.length;
+  $('pack-note').textContent = '';
   $('none').hidden = mine.length > 0 || !$('first-examples').hidden;
   $('mine').querySelector('.cards').replaceChildren(...mine.map((p, i) => {
     const one = card(p.files, p.board ?? USUAL_BOARD, p.title, `${changed[i] ? `${say('shelf.changed')} · ` : ''}${p.id === program.id ? say('shelf.now') : programs.whenText(p.updated)}`, () => { if (p.id !== program.id) openProgram(p); $('shelf').close(); });
@@ -1407,7 +2041,7 @@ async function showShelf() {
     one.append(remove);
     return one;
   }));
-  $('shelf').showModal();
+  if (!$('shelf').open) $('shelf').showModal();
   if ($('first-examples').hidden) return;
   $('lessons').replaceChildren(...await Promise.all(BOARDS[program.board].lessons.map(async (name) =>
     card(await lessonFiles(name, program.board).catch(() => ({})), program.board, say(`lessons.${name}.title`), say(`lessons.${name}.about`), () => openLesson(name)))));
@@ -1421,6 +2055,34 @@ async function showShelf() {
     return one;
   })));
 }
+/** All of them in one file, and back: they are only in this browser */
+$('pack').onclick = async () => {
+  try {
+    const all = programs.list();
+    download(`mcx-web-ide-${new Date().toLocaleDateString('sv')}.zip`, await packAll(all, projectNow), 'application/zip');
+    const left = [...new Set(all.flatMap((p) => p.libraries.filter((l) => l.dir && !l.github).map((l) => l.name)))];
+    $('pack-note').textContent = together(say('backup.packed', { n: all.length }), left.length ? say('note.linkWithout', { names: list(left) }) : '');
+  } catch (error) {
+    $('pack-note').textContent = say('backup.notPacked', { error: error.message });
+  }
+};
+$('unpack').onchange = async () => {
+  const [file] = $('unpack').files;
+  $('unpack').value = ''; // the same one may be chosen again
+  if (!file) return;
+  let text;
+  try {
+    const textOf = ({ files }) => JSON.stringify(Object.entries(files).sort(([a], [b]) => (a < b ? -1 : 1)));
+    const all = await unpackAll(new Uint8Array(await file.arrayBuffer()));
+    const next = all.filter((p) => !programs.list().some((q) => q.title === p.title && textOf(q) === textOf(p)));
+    for (const p of next) programs.restore(programs.make({ ...p, title: programs.freeTitle(p.title) }));
+    text = together(say('backup.unpacked', { n: next.length }), next.length < all.length ? say('backup.same', { n: all.length - next.length }) : '');
+    await showShelf();
+  } catch (error) {
+    text = say('backup.notUnpacked', { error: error.message });
+  }
+  $('pack-note').textContent = text;
+};
 $('rail-toggle').onclick = toggleRail;
 $('verbose').onclick = toggleVerbose;
 $('open').onclick = showShelf;
@@ -1575,8 +2237,10 @@ async function reading(what) {
 $('github').onsubmit = (e) => {
   e.preventDefault();
   $('github-sketches').hidden = true;
-  const address = addressOf($('github-address').value);
-  if (!address) { $('open-wrong').textContent = $('github-address').value.trim() && say('github.notAddress'); return; }
+  const text = $('github-address').value.trim();
+  if (hasSketch(text)) { reading(async () => openShared(await sketchIn(text))); return; }
+  const address = addressOf(text) ?? addressInLink(text);
+  if (!address) { $('open-wrong').textContent = text && say('shelf.notAddress'); return; }
   reading(() => openFromGitHub(address));
 };
 
@@ -1683,9 +2347,201 @@ $('share').onclick = async () => {
 const ai = new AiDialog({
   program: () => program, main: mainFile, put: putFiles, note,
   built: () => (built?.key === keyOf(program) && !['crash', 'prepare'].includes(built.step) ? { wrong: built.code !== 0, log: messagesIn(built) } : null),
+  stopped: () => (failed?.stop ? `${failed.text}: ${failed.detail}` : ''),
   heard: () => $('heard').textContent,
   wrongName: (file) => wrongFile(file, Object.keys(program.files)),
 });
+
+const helper = new ReportDialog({
+  now: () => ({
+    release: releaseNow(), view: viewMode(), program, board: boardHere ? 'plugged in' : otherHere ? `another one is plugged in: ${BOARDS[otherHere].name}` : 'not plugged in',
+    says: [$('guide-text').textContent, $('guide-detail').textContent].filter(Boolean).join(' / '),
+    output: report ? output() : failed?.log ?? '', heard: $('heard').textContent, secrets: units.map((u) => u.serial),
+  }),
+});
+$('menu-help').onclick = () => { $('menu').hidePopover(); helper.open(); };
+
+/** What an AI can have done by its commands: as the buttons do it, but nothing that asks the person */
+const forCommands = {
+  place: placeNow, name: () => nameOf(program.board, unit), sketch: () => program.title, asks: showAsks,
+  places: async () => (await boardsHere().catch(() => [])).filter((u) => versionsOf(u.board).length).map((u) => `${u.board}/${u.serial}`),
+  async settled() { await leaving; await looking; },
+  async board(name) {
+    const word = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const ids = Object.keys(BOARDS).filter((id) => versionsOf(id).length);
+    if (name) {
+      const [kind, its] = name.split('#'); // the second part, for one of several of a kind: the end of its serial number
+      const found = ids.filter((id) => word(BOARDS[id].name).endsWith(word(kind) || '-'));
+      if (found.length !== 1) throw new Trouble('usage', `No such board: ${name}. There are: ${ids.map((id) => BOARDS[id].name).join(', ')}`);
+      const [board] = found;
+      await notRunning();
+      if (its !== undefined) {
+        const those = (await boardsHere().catch(() => [])).filter((u) => u.board === board && word(u.serial).endsWith(word(its) || '-'));
+        if (those.length !== 1) throw new Trouble('board', `There is no such ${BOARDS[board].name} (#${its}) plugged in, or more than one. See "board".`);
+        useUnit(board, those[0].serial);
+      }
+      if (board === program.board) await lookForBoard();
+      else {
+        // As if the sketch.yaml in the folder said so. The files stay as they are there
+        Object.assign(program, { board, core: versionsOf(board).includes(program.core) ? program.core : newestOf(board), options: optionsFor(board, program.options) });
+        verified = null;
+        failed = null;
+        picked = board;
+        otherBoard();
+        edited();
+      }
+      await forCommands.settled();
+    } else await lookForBoard();
+    return [
+      ...ids.flatMap((id) => {
+        const its = units.filter((u) => u.board === id).map((u) => u.serial).sort();
+        if (!its.length) return `${id === program.board ? '*' : ' '} ${BOARDS[id].name}: not plugged in, or not yet chosen by the person in the page`;
+        return its.map((serial) => `${id === program.board && serial === unit ? '*' : ' '} ${nameOf(id, serial).replace(' #', '#')}: plugged in`);
+      }),
+      '(* is the one in use)',
+    ].join('\n');
+  },
+  facts: () => [
+    `sketch: ${mainFile()}`,
+    `board: ${nameOf(program.board, unit)}, core ${program.core}, ${boardHere ? 'plugged in' : otherHere ? `not plugged in, but there is a ${BOARDS[otherHere].name}` : 'not plugged in, or not yet chosen by the person in the page'}`,
+    ...(/^\s*fqbn:/m.test(program.project ?? '') && !boardOf(program.project, Object.keys(BOARDS)) ? [`${program.projectFile}: names no board that is known here (fqbn: nxp:mcx:...); see "board"`] : []),
+    ...(failed?.stop ? [failed.stop] : []),
+    `serial monitor: ${listening === null ? `not connected (${forCommands.deaf().why})` : `${listening} baud`}`,
+    ...[watchOn && graphed && watching.state === 'live' ? paceNow() : null].filter(Boolean).map(({ count, least, most, longest }) => `graph of variables: ${count}, each read ${least.toFixed(1)} to ${most.toFixed(1)} times a second, at most ${longest.toFixed(0)} ms apart`),
+  ],
+  async build() { if (hasCore()) { started = true; await build(); } },
+  async view(words) {
+    const [, what, name = ''] = /^(save|load)(?:\s+(.*))?$/.exec(words.trim()) ?? [];
+    if (what && !/^[\w-][\w. -]*$/.test(name)) throw new Trouble('usage', `view ${what} takes a name, for a file in the folder of the sketch`);
+    const file = name.endsWith('.view') ? name : `${name}.view`; // JSON, but a .json would be a file of the sketch, with a tab
+    const there = async () => {
+      const handle = await program.folder.getFileHandle(file).catch((error) => { if (error.name === 'NotFoundError') return null; throw error; });
+      return handle && (await handle.getFile()).text();
+    };
+    const read = (text) => { try { return screens.sound(JSON.parse(text)); } catch { return { screen: {}, wrong: ['It is not JSON.'] }; } };
+    if (what === 'save') {
+      const old = await there();
+      if (old !== null && read(old).wrong.length) throw new Trouble('usage', `Not saved: there is a ${file} already, and it is something else.`);
+      await writeFiles(program.folder, { [file]: `${screens.textOf(screenNow())}\n` });
+      return `saved: ${file}`;
+    }
+    const text = what ? await there() : '';
+    if (text === null) throw new Trouble('usage', `There is no ${file} in the folder of the sketch.`);
+    const { screen, wrong } = what ? read(text) : words.trim() ? screens.fromWords(words) : { screen: {}, wrong: [] };
+    if (wrong.length) throw new Trouble('usage', `Nothing has been changed.\n${wrong.join('\n')}`);
+    const changes = Object.keys(screen).length > 0;
+    const { id } = program;
+    unknown = [];
+    if (changes) {
+      if (screen.serial && (screen.serial === 'open') === $('talk').hidden) await openTalk(screen.serial === 'open');
+      lookLike(screen);
+      showTalk();
+    }
+    const until = performance.now() + 20_000;
+    const waits = () => (watchOn && mayWatch() && watching.state === 'wait') || (screen.serial === 'open' && forCommands.deaf()?.soon);
+    while (waits() && performance.now() < until && program.id === id) await new Promise((done) => { setTimeout(done, 100); });
+    if (changes) keepScreen();
+    const names = (watching.can ?? []).map(({ v, parts }) => (!parts ? called(v) : parts.length > 6 ? `${called(parts[0])} ... ${called(parts.at(-1))}` : parts.map(called).join(', ')));
+    const why = !watchOn || watching.state === 'live' ? null : !boardHere ? 'the board is not plugged in' : document.hidden ? 'the page cannot be seen, and nothing is read then'
+      : { notThis: 'the board has another program: "upload" first', noBuild: 'the code has errors: see "build"', failed: 'the board could not be read' }[watching.state] ?? 'not ready yet';
+    const all = [
+      screens.textOf(screenNow()),
+      ...(watchOn ? [`variables: ${why ? `no values, ${why}` : 'they are read'}`] : []),
+      ...(screen.serial === 'open' && listening === null ? [`serial monitor: not connected (${forCommands.deaf().why})`] : []),
+      ...(names.length && (!changes || unknown.length) ? [`for "lines" there are: ${names.join(', ')}`] : []),
+    ].join('\n');
+    if (unknown.length) throw new Trouble('usage', `The sketch has no such variable, or it has no number to draw: ${unknown.join(', ')}. The rest has been done.\n${all}`);
+    return all;
+  },
+  async upload(permit) {
+    const serial = await boardForCommands(permit);
+    const before = onBoard;
+    await run({ again: true });
+    if (onBoard !== before && onBoard.serial === serial) return [report?.more, 'The program runs.'].filter(Boolean).join('\n');
+    throw new Trouble('board', ['Not written.', failed?.text, failed?.detail, report?.more?.replace(/^\s+at .*\n?/gm, '').trim()].filter(Boolean).join('\n'));
+  },
+  async reset(permit) {
+    await boardForCommands(permit);
+    try {
+      await resetBoard(() => { clearTalk(); agent.fresh(); });
+    } catch (error) {
+      throw new Trouble('board', `The board has not been reset. ${error instanceof Told ? error.message : error}`);
+    }
+    return 'The program has begun anew.';
+  },
+  async examples(words) {
+    const { board } = program;
+    const found = (group, sketches) => Object.entries(sketches).map(([name, files]) => ({ group, name, files, about: about(files[`${name}.ino`] ?? '') }));
+    const all = [
+      ...await Promise.all(BOARDS[board].lessons.map(async (name) => ({ group: 'first examples', name, files: await lessonFiles(name, board), about: say(`examples.first.${name}`) }))),
+      ...(await libraries.examples()).flatMap(({ name, sketches }) => found(`library ${name}, added to this sketch`, sketches)),
+      ...Object.entries((await coreInfo(program.core, board).catch((error) => { throw new Trouble('person', `The examples have not been loaded. ${error.message}`); })).examples)
+        .flatMap(([group, sketches]) => found(isCoreGroup(group) ? `core, ${group}` : `library ${group}, comes with the core`, sketches)),
+    ];
+    const name = words.trim().toLowerCase().replace(/\.ino$/, '');
+    const those = all.filter((e) => e.name.toLowerCase() === name);
+    if (those.length) return those.map((e) => `${e.name} (${e.group})\n${Object.entries(e.files).map(([file, text]) => `\n==== ${file}\n${text.trimEnd()}\n`).join('')}`).join('\n');
+    const asked = name.split(/\s+/).filter(Boolean);
+    const has = (text) => asked.every((w) => text.toLowerCase().includes(w));
+    const fit = all.filter((e) => has(`${e.group} ${e.name} ${e.about} ${Object.values(e.files).join(' ')}`));
+    if (!fit.length) throw new Trouble('usage', `No example has ${JSON.stringify(words.trim())} in its name, its description or its code. "examples" alone lists all ${all.length}.`);
+    return [
+      `${fit.length} of ${all.length} examples${asked.length ? `, with ${JSON.stringify(words.trim())} in the name, the description or the code` : ''}. "examples NAME" gives the code of one.`,
+      `The first ones need only the ${BOARDS[board].name}. Those of the core and its libraries are for all boards, and some need wires or parts: see their comments.`,
+      ...[...new Set(fit.map((e) => e.group))].flatMap((group) => ['', `${group}:`, ...fit.filter((e) => e.group === group)
+        .map((e) => `  ${e.name}${e.about ? `: ${e.about.length > 110 ? `${e.about.slice(0, 109)}…` : e.about}` : ''}`)]),
+    ].join('\n');
+  },
+  async pins() {
+    const { board, files } = program;
+    const text = await fetch(`./pins/${board}.md`).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
+      .catch((error) => { throw new Trouble('person', `The list of the pins has not been loaded. ${error.message}`); });
+    const used = partsIn(files, board).map(({ id, names }) => (names.length === 1 && names[0] === id ? id : `${id} (${names.join(', ')})`));
+    return `in use: ${BOARDS[board].name}\nnamed in the sketch now: ${used.join(', ') || 'none'}\n\n${text.trimEnd()}`;
+  },
+  async send(permit, text) {
+    await boardForCommands(permit);
+    for (let i = 0; listening === null; i++) { // right after an upload the port is still being looked for
+      const { why, soon } = forCommands.deaf();
+      if (!soon || i > 80) throw new Trouble('board', `Not sent. ${why}`);
+      await pause(100);
+    }
+    try { await monitor.send(`${text}\n`); } catch (error) { throw new Trouble('board', `Not sent. ${error.message}`); }
+    showSent(text);
+    return `Sent: ${JSON.stringify(text)} and a line feed. What the board answers comes with "serial".`;
+  },
+  deaf() {
+    if (listening !== null) return null;
+    const soon = running || Boolean(searching) || seeking;
+    return { soon, why: !('serial' in navigator) ? 'This browser cannot use serial ports.'
+      : !boardHere ? 'The board is not plugged in, or the person has not yet chosen it in the page.'
+        : soon ? 'The port of the board has not been found.'
+          : $('talk').hidden ? 'The serial monitor of the page is closed. It opens with an upload of a sketch that uses Serial, or when the person opens it.'
+            : trouble === 'busy' ? 'Another program uses the serial port of the board.'
+              : 'The page has no serial port for the board. Ask the person to choose it there, below the board.' };
+  },
+};
+
+async function notRunning() {
+  for (let i = 0; running; i++) {
+    if (i > 600) throw new Trouble('person', 'The page is busy with something else.');
+    await pause(100);
+  }
+}
+
+/** Waits for what somebody has begun in the page @returns {Promise<string>} the board's serial number */
+async function boardForCommands(permit) {
+  await notRunning();
+  await forCommands.settled();
+  if (!boardHere) await lookForBoard();
+  if (!boardHere) throw new Trouble('board', otherHere ? `The sketch is for the ${BOARDS[program.board].name}, but the ${BOARDS[otherHere].name} is plugged in. Ask the person.` : 'The board is not plugged in, or the person has not yet chosen it in the page: they have to press the button there once.');
+  await permit();
+  await notRunning(); // the person may have begun something meanwhile
+  await forCommands.settled();
+  if (!boardHere) throw new Trouble('board', 'The board is no longer plugged in.');
+  await permit();
+  return unit;
+}
 
 const agent = new AgentLink({
   program: () => program, main: mainFile, projectOf: projectNow, outcome: outcomeNow, takeProject,
@@ -1698,7 +2554,7 @@ const agent = new AgentLink({
     return true;
   },
   take: (texts) => ai.take(texts), undo: () => ai.undo(),
-  check: () => checkSoon(0), open: () => ai.open({ agent: true }),
+  check: () => checkSoon(0), open: () => ai.open({ agent: true }), board: forCommands,
 });
 
 new PublishDialog({
@@ -1710,12 +2566,17 @@ new PublishDialog({
   },
 });
 
+/** @param {object} shared what somebody has given as a link */
+function openShared(shared) {
+  openProgram(programs.make({ ...shared, title: programs.freeTitle(shared.name), kept: true }));
+  note(say('note.linkOpened'), 20);
+}
+
 async function openLink() {
   try {
     const shared = await sketchInLink();
     if (!shared) return false;
-    openProgram(programs.make({ ...shared, title: programs.freeTitle(shared.name), kept: true }));
-    note(say('note.linkOpened'), 20);
+    openShared(shared);
     return true;
   } catch (error) {
     note(error.message, 20);
@@ -1723,12 +2584,16 @@ async function openLink() {
   }
 }
 
-/** #github=<owner>/<repository>/tree/<branch>/<folder> and #gist=<number>, for a link in somebody's README */
+const TO_GITHUB = /#(github|gist)=(.+)$/;
+/** Of #github=<owner>/<repository>/tree/<branch>/<folder> and #gist=<number>, for a link in somebody's README: as addressOf() */
+function addressInLink(link) {
+  const [, where, rest] = TO_GITHUB.exec(link) ?? [];
+  return where ? addressOf(`https://${where === 'gist' ? 'gist.' : ''}github.com/${rest}`) : null;
+}
 async function openLinkToGitHub() {
-  const [, where, rest] = /^#(github|gist)=(.+)$/.exec(location.hash) ?? [];
-  if (!where) return;
+  if (!TO_GITHUB.test(location.hash)) return;
+  const address = addressInLink(location.hash);
   history.replaceState(null, '', location.pathname + location.search); // else a reload would bring it back
-  const address = addressOf(`https://${where === 'gist' ? 'gist.' : ''}github.com/${rest}`);
   note(say('github.reading'), 60);
   try {
     if (!address) throw new Error(say('github.notFound'));
@@ -1777,8 +2642,8 @@ document.addEventListener('keydown', (e) => {
   if (!e.repeat || name.startsWith('findN') || name.startsWith('findP')) DOES[name]();
 }, { capture: true });
 
-// In a window of its own, all of these reach the page. The browser says when it can make one
-let offer = null;
+// In a window of its own, all of these reach the page. The browser says when it can make one, perhaps before this runs: early.js
+let offer = window.ownWindowOffer ?? null;
 const showOffer = () => { $('own-window').hidden = !offer || !view.keys || inOwnWindow(); };
 addEventListener('beforeinstallprompt', (e) => { offer = e; showOffer(); });
 addEventListener('appinstalled', () => { offer = null; showOffer(); });
@@ -1832,14 +2697,16 @@ function grip(id, name, { of, least, most, across = false, after = across }) {
 grip('divider', 'side', { of: 'desk', least: 300, most: () => window.innerWidth * 0.6, across: true });
 grip('board-grip', 'board', { of: 'board', least: 120, most: () => window.innerHeight * 0.6 });
 grip('dock-grip', 'dock', { of: 'dock', least: 90, most: () => window.innerHeight * 0.7, after: true });
-grip('talk-grip', 'talk', { of: 'talk', least: 240, most: () => window.innerWidth * 0.75, across: true });
+grip('talk-grip', 'talk', { of: 'panes', least: 240, most: () => window.innerWidth * 0.75, across: true });
 grip('editor-grip', 'editor', { of: 'editor', least: 160, most: () => window.innerHeight * 3 });
+grip('watch-grip', 'watch', { of: 'watch', least: 80, most: () => $('panes').offsetHeight - 110, after: true });
 
 // ---- start
 
 /** What the view does not say by itself, as it stays there all the time */
 function showFixed() {
   for (const handle of document.querySelectorAll('.grip')) handle.title = say(handle.dataset.across === 'true' ? 'grip.width' : 'grip.height');
+  for (const option of $('watch-span').options) option.textContent = option.value < 60 ? say('watch.spanSeconds', { n: option.value }) : say('watch.spanMinutes', { n: option.value / 60 });
   for (const option of $('plot-points').options) option.textContent = say('plot.lines', { count: option.value });
   $('own-window').lastElementChild.textContent = say('menu.windowKeys', { a: key('T'), b: key('N') });
 }
@@ -1867,7 +2734,10 @@ function inAnotherLanguage() {
   built = outcome = building = report = failed = mistake = null;
   for (const editor of Object.values(editors)) { editor.mark([]); editor.showNotes([]); }
   plotter.repaint();
+  trace.repaint();
   translate();
+  stopTold = false;
+  tellStop();
 }
 
 startView(() => {
@@ -1888,8 +2758,9 @@ startView(() => {
   showOffer();
   toEnd();
   if (running && view.output) showLog(output());
-}, () => plotter.repaint());
+}, () => { plotter.repaint(); trace.repaint(); showWatch(); });
 showFixed();
+showOffer();
 takeDraft();
 startRelease(() => running);
 await startPlace();

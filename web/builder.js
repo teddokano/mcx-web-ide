@@ -254,7 +254,8 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   const c = cFlags(cxx);
   const compile = (label, from, to, extra = [], detail = '') => {
     const isC = /\.(c|S)$/.test(from);
-    return step(label, [isC ? 'clang' : 'clang++', ...extra, ...(isC ? c : cxx), '-MD', '-MF', `${to}.d`, '-o', `${to}.o`, from], { detail, of: from });
+    // For the sketch, which address is of which line, and its variables: see where(), and variables.js. It changes nothing of what is written to the board
+    return step(label, [isC ? 'clang' : 'clang++', ...(label === 'compile' ? ['-g'] : []), ...extra, ...(isC ? c : cxx), '-MD', '-MF', `${to}.d`, '-o', `${to}.o`, from], { detail, of: from });
   };
 
   const menus = Object.entries(sdk.options).map(([menu, value]) => `${menu}=${options[menu] ?? value}`).join(',');
@@ -338,7 +339,9 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
     objects.push(...[...used.bundled].sort().flatMap((l) => sdk.libraries[l].objects));
     tell(`${used.bundled.size ? `\n${say('builder.bundled', { names: list([...used.bundled].sort()) })}\n` : ''}\n${say('builder.linking')}\n`);
     // Without --print-memory-usage: it counts up to the stack at the end of the RAM, 92% for any sketch
-    result.code = await step('link', ['ld.lld', '-o', `/${elf}`, ...sdk.ldflags.flatMap((f) => (f === '{objects}' ? objects : f))]);
+    // The functions that it leaves out keep their lines, as if they were at address 0 and on: where() would find those
+    // for the core's own code. This puts them out of the way, and changes nothing of what is written to the board
+    result.code = await step('link', ['ld.lld', '-z', 'dead-reloc-in-nonalloc=.debug_*=0xffffffff', '-o', `/${elf}`, ...sdk.ldflags.flatMap((f) => (f === '{objects}' ? objects : f))]);
     const [, region, over] = /will not fit in region '(\w+)': overflowed by (\d+) bytes/.exec(log) ?? [];
     if (region) complain(/FLASH/i.test(region) ? 'flash' : 'ram', 'builder.over', { bytes: over });
   }
@@ -365,9 +368,34 @@ async function build({ board, core, options = {}, name, files, libraries = [] })
   return result;
 }
 
+/**
+ * Which place in the program an address is of
+ * @param {{ elf: Uint8Array, address: number }} question
+ * @returns {Promise<{ name: string, file: string | null, line: number }[]>} the function, and then those that it has been put into by the compiler;
+ * file: as in the sketch, null for the core and the libraries
+ */
+async function where({ elf, address }) {
+  tools ??= startTools().catch((error) => { tools = null; throw error; });
+  const session = await tools;
+  await session.writeFile('work/where.elf', elf);
+  let text = '';
+  const stream = (bytes) => { if (bytes !== null) text += decoder.decode(bytes); };
+  await session.run(['addr2line', '-e', '/work/where.elf', '-f', '-C', '-i', `0x${(address & ~1).toString(16)}`], { stdout: stream, stderr() {} });
+  const lines = text.trim().split('\n');
+  return lines.flatMap((name, i) => {
+    if (i % 2) return [];
+    const [, path, line] = /^(.*):(\d+)/.exec(lines[i + 1] ?? '') ?? [];
+    return [{ name, file: path && Number(line) ? direct(path).replace(/^\/(?:work\/[^/]+\/)?/, '') : null, line: Number(line) || 0 }];
+  });
+}
+
 // One after another: the files of a build must stay until it ends
 let last = Promise.resolve();
 self.onmessage = ({ data }) => {
+  if (data.where) {
+    last = last.then(() => where(data.where)).catch(() => []).then((places) => postMessage({ type: 'where', places }));
+    return;
+  }
   last = last.then(() => speak(data.tongue ?? { language: 'ja', usual: false })).then(() => build(data)).catch((error) => (
     { type: 'done', step: 'crash', code: -1, log: String(error?.stack ?? error), says: error instanceof Told ? error.message : null, files: {}, times: {}, libraries: [] }
   )).then((result) => postMessage(result));

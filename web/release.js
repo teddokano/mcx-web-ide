@@ -32,6 +32,7 @@ async function read() {
 
 const number = () => $('release').querySelector('button'); // next to the name, which leads to the source
 const mine = () => RELEASE ?? releases[0]?.number ?? '';
+export const releaseNow = mine;
 const old = () => releases.length > 0 && releases[0].number !== mine();
 
 /** In the language of the page, which may have changed */

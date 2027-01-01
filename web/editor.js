@@ -37,6 +37,8 @@ export class Editor {
   #leaving = false;
   #notes = [];
   #plain;
+  #changed;
+  #told = null; // while #insert() is at it: whether the browser has told of it
 
   /** @param {(at: number) => void} [job.onCursor] when the cursor has moved @param {boolean} [job.plain] it is no code */
   constructor({ value, label, onInput, onCursor, plain = false }) {
@@ -50,11 +52,12 @@ export class Editor {
     this.#text.setAttribute('aria-label', label);
     this.#text.value = value;
     this.#text.setSelectionRange(0, 0); // not at the end, where the browser has it
-    this.#text.addEventListener('input', () => {
+    this.#changed = () => {
       this.#marks.clear(); // the lines have moved
       this.#draw();
       onInput(this.value);
-    });
+    };
+    this.#text.addEventListener('input', () => { if (this.#told === null) this.#changed(); else this.#told = true; });
     this.#text.addEventListener('keydown', (e) => this.#key(e));
     this.#text.addEventListener('beforeinput', (e) => this.#closeBrace(e));
     this.#text.addEventListener('blur', () => { this.#leaving = false; });
@@ -259,8 +262,21 @@ export class Editor {
     if (this.#matches.length) { this.#matches = []; this.#paintMatches(); } // they are not where they were
   }
 
-  // execCommand, for all its age, is what keeps the browser's undo working
-  #insert(text) { document.execCommand('insertText', false, text); }
+  /**
+   * execCommand, for all its age, is what keeps the browser's undo working. The browser tells of every single line that it
+   * puts in: all is drawn only once, at the end. With 1500 lines that took half a minute
+   */
+  #insert(text) {
+    const inside = this.#told !== null; // from #closeBrace()
+    if (!inside) this.#told = false;
+    try { document.execCommand('insertText', false, text); } finally {
+      if (!inside) {
+        const told = this.#told;
+        this.#told = null;
+        if (told) this.#changed();
+      }
+    }
+  }
 
   /** A } that opens a line goes one step back */
   #closeBrace(e) {
