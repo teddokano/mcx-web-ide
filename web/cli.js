@@ -313,6 +313,8 @@ const help = (call) => `usage: ${call} COMMAND
                                    serial=open|closed   plot=auto|on|off (the graph of numbers sent by serial)
                                    variables=table|graph|closed   lines=NAME,NAME ... or none (in the graph, 16 at most)
                                    scales=shared|separate   span=5|10|30|60|300 (seconds)
+                                   panes=stacked|side   first=serial|variables (above, or on the left)
+                                   build=open|folded (what the build says; it opens by itself when something is wrong)
                                    details=on|off   fast=NAME,NAME ... or none (read as often as possible)
                                  Names with brackets need quotation marks: "lines=count,path[0].x,rounds (loop)"
   view save NAME                 keep it in the file NAME.view in the folder of the sketch

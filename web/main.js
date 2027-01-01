@@ -592,6 +592,7 @@ function guide(kind, text, detail = '', ways = [], where = '') {
   $('result').firstElementChild.hidden = mark.hidden;
   $('result').firstElementChild.classList.remove('turning');
   showResult();
+  showPanes();
   $('part').hidden = true;
   showLog(view.output ? output() : kind === 'bad' ? failed?.log ?? '' : '');
   $('try').hidden = !(view.tries && advice && (kind === 'ok' || kind === 'changed'));
@@ -1274,7 +1275,6 @@ function showTalk() {
   $('talk').hidden = !(view.talk ?? (view.monitor || needed));
   $('panes').hidden = $('talk').hidden && !watchOn;
   $('board-grip').hidden = $('panes').hidden || view.below || !view.board;
-  $('talk-grip').hidden = $('panes').hidden;
   if (view.serial && speedShown !== speedInCode()) showSpeeds();
   $('bar-monitor').setAttribute('aria-pressed', !$('talk').hidden);
   $('talk').classList.toggle('live', listening !== null);
@@ -1285,6 +1285,7 @@ function showTalk() {
   $('again').hidden = !view.bar.includes('again') && !(boardHere && (ran || !$('panes').hidden)); // for a beginner once there is something to begin anew
   $('again').disabled = $('menu-again').disabled = !boardHere || running;
   showWatch();
+  showPanes();
   followWatch();
   const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
@@ -1850,6 +1851,106 @@ $('bar-watch').onclick = () => { openWatch(!watchOn); keepScreen(); };
 $('watch-close').onclick = () => { openWatch(false); keepScreen(); };
 $('menu-watch').onclick = () => { $('menu').hidePopover(); openWatch(true); keepScreen(); };
 
+// How the serial monitor, the variables and what the build says share the room below the code
+
+const NARROW = matchMedia('(max-width: 859px)'); // as in style.css
+const arranged = { side: false, swapped: false, folded: false };
+let unfolded = null; // what has gone wrong opens the build's words; true or false: what somebody has then chosen
+function takePanes({ panes, first, build: words }) {
+  if (panes) arranged.side = panes === 'side';
+  if (first) arranged.swapped = first === 'variables';
+  if (words) { arranged.folded = words === 'folded'; unfolded = null; }
+}
+takePanes(screens.lastPanes());
+/** In the column on the right there is no room for two side by side */
+const sideBySide = () => arranged.side && view.below && !NARROW.matches;
+function showPanes() {
+  const bad = $('guide').dataset.kind === 'bad';
+  if (!bad) unfolded = null;
+  const folded = view.below && (bad ? unfolded === false : arranged.folded);
+  const both = !$('talk').hidden && !$('watch').hidden;
+  const side = sideBySide();
+  $('dock').classList.toggle('folded', folded);
+  $('dock').classList.toggle('bare', folded && $('panes').hidden);
+  $('dock-grip').hidden = !view.below || (folded && $('panes').hidden);
+  $('talk-grip').hidden = $('panes').hidden || folded;
+  $('fold').hidden = !view.below;
+  $('fold').textContent = say(folded ? 'guide.unfold' : 'guide.fold');
+  $('fold').dataset.icon = folded ? 'unfold' : 'fold';
+  $('fold').setAttribute('aria-expanded', !folded);
+  $('panes').classList.toggle('side', side);
+  $('panes').classList.toggle('swapped', arranged.swapped);
+  $('pair').classList.toggle('side', side);
+  $('pair').classList.toggle('swapped', arranged.swapped);
+  $('arrange').hidden = !view.below && !['watch', 'monitor'].every((name) => view.bar.includes(name));
+  $('menu-swap').hidden = !both || !$('arrange').hidden;
+  $('watch-grip').dataset.across = side;
+  $('watch-grip').setAttribute('aria-orientation', side ? 'vertical' : 'horizontal');
+  $('watch-grip').title = say(side ? 'grip.width' : 'grip.height');
+}
+function changePanes(next) {
+  Object.assign(arranged, next);
+  showPanes();
+  keepScreen();
+  screens.rememberPanes(screenNow());
+}
+$('menu-swap').onclick = () => { $('menu').hidePopover(); changePanes({ swapped: !arranged.swapped }); };
+const mayBeside = () => view.below && !NARROW.matches;
+
+// The two buttons at the top stand as the panes do. One of them dragged to a side of the other puts its pane there
+for (const [id, isWatch] of [['bar-monitor', false], ['bar-watch', true]]) {
+  const handle = $(id);
+  handle.onpointerdown = (e) => {
+    if (e.button !== 0 || $('arrange').hidden) return;
+    const box = $('pair').getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    let next = null;
+    handle.setPointerCapture(e.pointerId); // from the beginning: one quick move, and it is outside
+    handle.onpointermove = (move) => {
+      if (!next && Math.hypot(move.clientX - e.clientX, move.clientY - e.clientY) < 8) return;
+      handle.classList.add('dragged');
+      const [right, down] = [move.clientX - x, move.clientY - y];
+      const side = mayBeside() && Math.abs(right) > Math.abs(down);
+      next = { ...(mayBeside() && { side }), swapped: ((side ? right : down) < 0) === isWatch };
+      $('pair').classList.toggle('side', side);
+      $('pair').classList.toggle('swapped', next.swapped);
+    };
+    const end = (up) => {
+      handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+      handle.classList.remove('dragged');
+      if (!next) return;
+      if (up.type === 'pointerup') {
+        changePanes(next);
+        addEventListener('click', (click) => { click.stopPropagation(); click.preventDefault(); }, { capture: true, once: true, signal: AbortSignal.timeout(50) }); // it was no click
+      } else showPanes();
+    };
+    handle.onpointerup = handle.onpointercancel = end;
+  };
+}
+/** The same as pictures to choose from, for the keyboard too */
+$('arrangements').onbeforetoggle = (e) => {
+  if (e.newState !== 'open') return;
+  const words = { serial: say('bar.monitor'), variables: say('watch.heading') };
+  const icon = (name) => { const i = document.createElement('i'); i.dataset.icon = name; return i; };
+  $('arrangements').firstElementChild.replaceChildren(...[[false, false], [false, true], [true, false], [true, true]].map(([side, swapped]) => {
+    const picture = Object.assign(document.createElement('span'), { className: `pair${side ? ' side' : ''}${swapped ? ' swapped' : ''}` });
+    picture.append(icon('monitor'), icon('watch'));
+    const [first, second] = swapped ? [words.variables, words.serial] : [words.serial, words.variables];
+    const choice = button('', () => { $('arrangements').hidePopover(); changePanes({ side, swapped }); });
+    choice.append(picture, Object.assign(document.createElement('span'), { textContent: side ? say('arrange.side', { first, second }) : say('arrange.stacked', { first, second }) }));
+    choice.role = 'menuitemradio';
+    choice.ariaChecked = String(sideBySide() === side && arranged.swapped === swapped);
+    choice.disabled = side && !mayBeside();
+    return choice;
+  }));
+  $('arrangements').lastElementChild.textContent = say(mayBeside() ? 'arrange.drag' : 'arrange.noRoom');
+};
+$('fold').onclick = () => {
+  const folded = $('dock').classList.contains('folded');
+  if ($('guide').dataset.kind === 'bad') { unfolded = folded; showPanes(); } else changePanes({ folded: !folded });
+};
+NARROW.onchange = showPanes;
+
 // What is shown, kept for each sketch: screen.js. The names of variables wait here until it is known which there are
 let wish = null; // { lines?, fast? } names, as in Screen
 let unknown = []; // those of the last one that the sketch does not have
@@ -1892,12 +1993,16 @@ function screenNow() {
     span: Number($('watch-span').value),
     details: $('watch-more').checked ? 'on' : 'off',
     fast: live ? watching.list.filter((v) => ticks.has(ticksAs(v))).map(called) : wish?.fast ?? before?.fast ?? [],
+    panes: arranged.side ? 'side' : 'stacked',
+    first: arranged.swapped ? 'variables' : 'serial',
+    build: arranged.folded ? 'folded' : 'open',
   };
 }
 const keepScreen = () => { if (program) screens.remember(program, screenNow()); };
 
 /** All but the serial monitor @param {screens.Screen} next what is missing in it stays */
 function lookLike(next) {
+  takePanes(next);
   if (next.plot) graphWanted = { auto: null, on: true, off: false }[next.plot];
   if (next.scales) apart = trace.apart = next.scales === 'separate';
   if (next.span) { $('watch-span').value = String(next.span); trace.span = next.span; }
@@ -2440,7 +2545,7 @@ const forCommands = {
     const until = performance.now() + 20_000;
     const waits = () => (watchOn && mayWatch() && watching.state === 'wait') || (screen.serial === 'open' && forCommands.deaf()?.soon);
     while (waits() && performance.now() < until && program.id === id) await new Promise((done) => { setTimeout(done, 100); });
-    if (changes) keepScreen();
+    if (changes) { keepScreen(); screens.rememberPanes(screenNow()); }
     if (watchOn && watching.state === 'live') await new Promise((done) => { setTimeout(done, 250); }); // those that have just been chosen are read by then
     const values = [...watching.seen ?? []].map(([v, { text: value }]) => `${called(v)} = ${value}`);
     const names = (watching.can ?? []).map(({ v, parts }) => (!parts ? called(v) : parts.length > 6 ? `${called(parts[0])} ... ${called(parts.at(-1))}` : parts.map(called).join(', ')));
@@ -2448,6 +2553,7 @@ const forCommands = {
       : { notThis: 'the board has another program: "upload" first', noBuild: 'the code has errors: see "build"', failed: 'the board could not be read' }[watching.state] ?? 'not ready yet';
     const all = [
       screens.textOf(screenNow()),
+      ...(arranged.side && !sideBySide() ? ['panes: one above the other all the same, as there is no room in this view or window'] : []),
       ...(watchOn ? [`variables: ${why ? `no values, ${why}` : 'they are read'}`] : []),
       ...(watchOn && !why && values.length ? [`values now (in the table, of those in sight):\n  ${values.join('\n  ')}`] : []),
       ...(screen.serial === 'open' && listening === null ? [`serial monitor: not connected (${forCommands.deaf().why})`] : []),
@@ -2667,19 +2773,21 @@ try { sizes = JSON.parse(localStorage.getItem(SIZES)) ?? {}; } catch { /* damage
  * @param {string} name of the variable in style.css
  * @param {{ of: string, least: number, most: () => number, across?: boolean, after?: boolean }} job of: what gets larger;
  * across: its width; after: it is below the grip, or right of it
+ * @param {() => object} [other] what is different just now: as `job`, and `name`
  */
-function grip(id, name, { of, least, most, across = false, after = across }) {
-  const set = (size) => {
+function grip(id, usual, job, other = () => ({})) {
+  const its = () => ({ across: false, after: other().across ?? job.across ?? false, name: usual, ...job, ...other() });
+  const set = (size, { name, least, most } = its()) => {
     if (size === null) { delete sizes[name]; document.documentElement.style.removeProperty(`--${name}`); return; }
-    sizes[name] = Math.round(Math.min(Math.max(least, size), most()));
+    const room = most();
+    sizes[name] = Math.round(Math.max(least, room < least ? size : Math.min(size, room))); // no room: it is not shown yet
     document.documentElement.style.setProperty(`--${name}`, `${sizes[name]}px`);
   };
   const keepSizes = () => { try { localStorage.setItem(SIZES, JSON.stringify(sizes)); } catch { /* only for the next time */ } };
-  const now = () => (across ? $(of).offsetWidth : $(of).offsetHeight);
-  const at = (e) => (across ? e.pageX : e.pageY) * (after ? -1 : 1);
-  const [less, more] = across ? ['ArrowRight', 'ArrowLeft'] : after ? ['ArrowDown', 'ArrowUp'] : ['ArrowUp', 'ArrowDown'];
+  const now = () => (its().across ? $(job.of).offsetWidth : $(job.of).offsetHeight);
+  const at = (e) => (its().across ? e.pageX : e.pageY) * (its().after ? -1 : 1);
   const handle = $(id);
-  handle.dataset.across = across;
+  handle.dataset.across = its().across;
   handle.onpointerdown = (e) => {
     if (e.button !== 0) return;
     e.preventDefault(); // no text gets selected on the way
@@ -2690,19 +2798,25 @@ function grip(id, name, { of, least, most, across = false, after = across }) {
   };
   handle.ondblclick = () => { set(null); keepSizes(); };
   handle.onkeydown = (e) => {
+    const { across, after } = its();
+    const pair = across ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+    const [less, more] = after ? pair.reverse() : pair;
     if (e.key !== less && e.key !== more) return;
     e.preventDefault();
     set(now() + (e.key === more ? 30 : -30));
     keepSizes();
   };
-  if (sizes[name]) set(sizes[name]);
+  if (sizes[usual]) set(sizes[usual], { name: usual, ...job });
 }
 grip('divider', 'side', { of: 'desk', least: 300, most: () => window.innerWidth * 0.6, across: true });
 grip('board-grip', 'board', { of: 'board', least: 120, most: () => window.innerHeight * 0.6 });
 grip('dock-grip', 'dock', { of: 'dock', least: 90, most: () => window.innerHeight * 0.7, after: true });
 grip('talk-grip', 'talk', { of: 'panes', least: 240, most: () => window.innerWidth * 0.75, across: true });
 grip('editor-grip', 'editor', { of: 'editor', least: 160, most: () => window.innerHeight * 3 });
-grip('watch-grip', 'watch', { of: 'watch', least: 80, most: () => $('panes').offsetHeight - 110, after: true });
+grip('watch-grip', 'watch', { of: 'watch', least: 80, most: () => $('panes').offsetHeight - 110 }, () => ({
+  after: !arranged.swapped, ...(sideBySide() && { name: 'watch-side', across: true, least: 220, most: () => $('panes').offsetWidth - 240 }),
+}));
+if (sizes['watch-side']) document.documentElement.style.setProperty('--watch-side', `${sizes['watch-side']}px`);
 
 // ---- start
 

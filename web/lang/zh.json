@@ -165,6 +165,8 @@
     "noBoard": ["还没有开发板？", "没有开发板："],
     "noBoardPlay": ["可以用浏览器里的开发板试一试（MCX Playground，英文）", "试用MCX Playground（英文）"],
     "progress": "进度",
+    "fold": "折叠",
+    "unfold": "显示编译信息",
     "messages": "编译过程中的信息",
     "toResult": "查看详细结果",
     "output": ["详细输出", "输出"],
@@ -336,6 +338,14 @@
     "copied": ["已复制。请打开GitHub页面并粘贴。", "已复制。请粘贴到GitHub Issue。"]
   },
 
+  "arrange": {
+    "title": "串口监视器和变量的排列",
+    "stacked": "上：{first}，下：{second}",
+    "side": "左：{first}，右：{second}",
+    "drag": "也可以拖动上方的两个按钮来改变",
+    "noRoom": "在当前界面或宽度下只能上下排列",
+    "swap": "交换文字与变量的上下位置"
+  },
   "talk": {
     "graph": ["用图表查看", "显示绘图仪"],
     "text": ["只看文字", "隐藏绘图仪"],

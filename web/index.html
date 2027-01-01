@@ -32,7 +32,8 @@
     <button id="bar-search" data-icon="search" class="bar" hidden data-say="bar.search"></button>
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden data-say="bar.tidy"></button>
     <button id="bar-ai" data-icon="ai" class="bar" hidden data-say="bar.ai"></button>
-    <div id="last"><button id="bar-watch" data-icon="watch" class="bar" hidden data-say="watch.title"></button><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
+    <div id="last"><div id="pair" class="pair"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="bar-watch" data-icon="watch" class="bar" hidden data-say="watch.title"></button></div><button id="arrange" data-icon="fold" popovertarget="arrangements" aria-haspopup="menu" hidden data-say="arrange.title"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
+    <div id="arrangements" class="menu" role="menu" data-say-aria-label="arrange.title" popover><div></div><p></p></div>
     <div id="boards" class="menu" role="menu" data-say-aria-label="page.board" popover></div>
     <div id="menu" class="menu" popover>
       <button id="menu-verify" data-for="known"><span data-say="menu.verify"></span><kbd data-keys="verify"></kbd></button>
@@ -56,6 +57,7 @@
       <button id="choose"><span data-say="bar.chooseBoard"></span><small></small></button>
       <button id="menu-again" data-say="talk.again"></button>
       <button id="menu-watch" data-say="watch.title"></button>
+      <button id="menu-swap" hidden data-say="arrange.swap"></button>
       <button id="menu-monitor" data-for="known"><span data-say="bar.monitor"></span><kbd data-keys="monitor"></kbd></button>
       <hr data-for="known">
       <p class="group" data-for="plain" data-say="menu.group.settings"></p>
@@ -109,6 +111,7 @@
       <p id="part" hidden></p>
       <button id="verbose" data-icon="verbose" hidden data-say="guide.messages"></button>
       <button id="again" data-icon="again" class="bar" hidden data-say="talk.again"></button>
+      <button id="fold" data-icon="fold" aria-controls="guide" hidden></button>
     </div>
     <p id="try" hidden></p>
     <div id="ways"></div>

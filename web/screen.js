@@ -12,9 +12,12 @@ const CHOICES = {
   variables: ['table', 'graph', 'closed'],
   scales: ['shared', 'separate'],
   details: ['on', 'off'],
+  panes: ['stacked', 'side'],
+  first: ['serial', 'variables'],
+  build: ['open', 'folded'],
 };
 const NAMES = { lines: 16, fast: Infinity };
-export const KEYS = ['serial', 'plot', 'variables', 'lines', 'scales', 'span', 'details', 'fast'];
+export const KEYS = ['serial', 'plot', 'variables', 'lines', 'scales', 'span', 'details', 'fast', 'panes', 'first', 'build'];
 
 /**
  * @typedef {object} Screen each may be missing: then it stays as it is
@@ -26,6 +29,9 @@ export const KEYS = ['serial', 'plot', 'variables', 'lines', 'scales', 'span', '
  * @property {number} [span] seconds
  * @property {'on' | 'off'} [details]
  * @property {string[]} [fast] names of those that are read as often as it goes
+ * @property {'stacked' | 'side'} [panes] the serial monitor and the variables: one above the other, or side by side
+ * @property {'serial' | 'variables'} [first] which of the two is above, or on the left
+ * @property {'open' | 'folded'} [build] what the build has to say
  */
 
 /** @returns {{ screen: Screen, wrong: string[] }} what can be used of it, and what is wrong with the rest */
@@ -64,6 +70,15 @@ function all() {
 }
 /** One from a folder is another program each time it is opened: it is known by its name */
 const keysOf = ({ id, name, folder }) => (folder ? [id, `folder:${name}`] : [id]);
+
+/** How the panes are arranged, also for a sketch that has not been opened before */
+const PANES = 'mcx-web-ide.panes';
+export function lastPanes() {
+  try { const { panes, first, build } = sound(JSON.parse(localStorage.getItem(PANES)) ?? {}).screen; return { panes, first, build }; } catch { return {}; }
+}
+export function rememberPanes({ panes, first, build }) {
+  try { localStorage.setItem(PANES, JSON.stringify({ panes, first, build })); } catch { /* only until the next reload */ }
+}
 
 export function remember(program, screen) {
   const at = Date.now();

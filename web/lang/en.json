@@ -165,6 +165,8 @@
     "noBoard": "No board yet?",
     "noBoardPlay": ["Try one inside the browser (MCX Playground)", "Try MCX Playground"],
     "progress": "Progress",
+    "fold": "Fold",
+    "unfold": "Show what the build says",
     "messages": "Messages during the build",
     "toResult": "Go to the details",
     "output": ["Details", "Output"],
@@ -336,6 +338,14 @@
     "copied": ["Copied. Open the GitHub page and paste it there.", "Copied. Paste it into a GitHub issue."]
   },
 
+  "arrange": {
+    "title": "Arrange the Serial Monitor and the variables",
+    "stacked": "{first} above, {second} below",
+    "side": "{first} left, {second} right",
+    "drag": "Or drag one of the two buttons above to a side of the other",
+    "noRoom": "In this view or width: only one above the other",
+    "swap": "Swap the text and the variables"
+  },
   "talk": {
     "graph": ["See it as a graph", "Show Plotter"],
     "text": ["Text only", "Hide Plotter"],
