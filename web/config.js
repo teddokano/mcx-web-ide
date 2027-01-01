@@ -14,3 +14,6 @@ export const RELEASE = null;
 
 /** From this folder to where the page and its earlier releases are. null: there are none here */
 export const SITE = null;
+
+/** The commit that it has been made from, when it is no release but the trial of the next one, in next/. null: it is none */
+export const TRIAL = null;

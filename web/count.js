@@ -6,9 +6,9 @@
 const COUNTER = 'mcx-web-ide';
 const HOME = 'https://teddokano.github.io/mcx-web-ide/';
 
-/** Only the published page counts: no copy of somebody else, none on one's own computer, no test, no frame */
+/** Only the published page counts: no copy of somebody else, none on one's own computer, no trial of the next release, no test, no frame */
 export const isCounted = ({ code = COUNTER, address = location.href, framed = parent !== window, automatic = navigator.webdriver } = {}) =>
-  Boolean(code) && address.startsWith(HOME) && !framed && !automatic;
+  Boolean(code) && address.startsWith(HOME) && !address.startsWith(`${HOME}next/`) && !framed && !automatic;
 
 /** @param {{ code?: string, language: string, mode: string, from?: string }} visit from: the page before this one */
 export function dotOf({ code = COUNTER, language, mode, from = document.referrer }) {
