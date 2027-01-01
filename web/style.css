@@ -590,6 +590,9 @@ summary { cursor: pointer; }
 :is(#ai, #report) :is(.quiet, details) { font-size: .9em; }
 #ai details .quiet { font-size: inherit; }
 #agent-about { padding-top: .6rem; }
+#desk-about ol { margin: .4rem 0; padding-left: 1.4rem; }
+#desk-about input { background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; color: inherit; font: inherit; padding: .35rem .5rem; width: 10.5rem; }
+#desk-get { border-color: var(--edge); }
 #agent-about .does:has(> #agent-connect[hidden]) { margin: 0; }
 :is(#ai, #both, #allow, #invite, #report) .primary { background: var(--accent); color: var(--on-accent); flex: none; font-weight: 600; padding: .5rem 1.2rem; }
 :is(#ai, #both, #allow, #invite, #report) .primary:hover:enabled { background: var(--accent-hover); }

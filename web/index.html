@@ -247,6 +247,14 @@
       <details id="agent-log"><summary data-say="agent.log"></summary><ol id="agent-done"></ol></details>
     </div>
     <div class="does"><button id="agent-connect" class="primary"></button><p id="agent-wrong" class="wrong" role="alert"></p></div>
+    <details id="desk-about">
+      <summary data-say="desk.title"></summary>
+      <p class="quiet" data-say="desk.about"></p>
+      <ol><li><span data-say="desk.first"></span> <button id="desk-get" data-say="desk.get"></button></li><li><span data-say="desk.second"></span><pre>python3 desk.py <span data-say="desk.folder"></span></pre></li><li data-say="desk.third"></li></ol>
+      <form id="desk-form" class="does"><label><span data-say="desk.address"></span> <input id="desk-address" required autocomplete="off" spellcheck="false" placeholder="192.168.1.20"></label><label><span data-say="desk.code"></span> <input id="desk-code" required autocomplete="off" spellcheck="false" autocapitalize="characters"></label><button id="desk-go" class="primary" data-say="agent.connect"></button></form>
+      <p id="desk-wrong" class="wrong" role="alert"></p>
+      <p class="quiet" data-say="desk.care"></p>
+    </details>
   </details>
 </dialog>
 <dialog id="report" aria-labelledby="report-title">
