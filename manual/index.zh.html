@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>mcx-web-ide 用户手册</title>
+<meta name="description" content="如何只用浏览器为NXP FRDM-MCX开发板编写并运行程序。">
+<meta name="color-scheme" content="light dark">
+<link rel="alternate" hreflang="en" href="https://teddokano.github.io/mcx-web-ide/manual/">
+<link rel="alternate" hreflang="ja" href="https://teddokano.github.io/mcx-web-ide/manual/index.ja.html">
+<link rel="alternate" hreflang="zh" href="https://teddokano.github.io/mcx-web-ide/manual/index.zh.html">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><p class="languages"><a href="./index.html" lang="en" hreflang="en">English</a> · <a href="./index.ja.html" lang="ja" hreflang="ja">日本語</a> · <b>简体中文</b></p>
+<h1>mcx-web-ide 用户手册</h1>
+<p>如何只用浏览器为NXP FRDM-MCX开发板编写并运行程序。</p>
+<p class="release">适用于版本0.2.0<a class="go" href="../">打开mcx-web-ide</a></p></header>
+<nav aria-label="目录"><h2>目录</h2><ol>
+<li><a href="#need">需要准备的东西</a></li>
+<li><a href="#first">第一次运行</a></li>
+<li><a href="#screen">界面</a></li>
+<li><a href="#sketch">编写程序</a></li>
+<li><a href="#build">编译和上传</a></li>
+<li><a href="#serial">串口监视器和图表</a></li>
+<li><a href="#variables">查看变量</a></li>
+<li><a href="#libraries">库</a></li>
+<li><a href="#share">分享，以及从GitHub打开</a></li>
+<li><a href="#ai">与AI一起编写</a></li>
+<li><a href="#look">更改外观</a></li>
+<li><a href="#keys">快捷键</a></li>
+<li><a href="#trouble">遇到问题时</a></li>
+<li><a href="#data">数据和版本</a></li>
+</ol></nav>
+<main>
+<h2 id="need">需要准备的东西</h2>
+<div class="table"><table><tr><th>物品</th><th>条件</th></tr>
+<tr><td>开发板</td><td>FRDM-MCXA153、FRDM-MCXA156、FRDM-MCXC444、FRDM-MCXN236或FRDM-MCXN947</td></tr>
+<tr><td>USB线</td><td>能传输数据的线。只能充电的线不能用</td></tr>
+<tr><td>电脑和浏览器</td><td>电脑上的Chrome或Edge（129或更高版本）。Firefox和Safari不能写入开发板</td></tr>
+<tr><td>网络</td><td>第一次编译时下载约22.5MB。之后使用浏览器里保存的内容</td></tr>
+</table></div>
+<ul><li>不需要安装软件</li>
+<li>在Linux上，需要设置一次USB权限：<a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.md">Linux的设置（英文）</a></li>
+<li>已确认的组合：Mac的Chrome（全部五种开发板），Windows 11和Linux的Chrome（上传和串口监视器，FRDM-MCXA153）。在Windows的Edge上，确认了编译、上传和变量图表</li>
+</ul>
+<p class="care">上传程序后，开发板上原来的程序会被替换。</p>
+<h2 id="first">第一次运行</h2>
+<p>在开发板上运行让LED闪烁的示例。</p>
+<ol start="1"><li>用Chrome或Edge打开 <a href="https://teddokano.github.io/mcx-web-ide/">https://teddokano.github.io/mcx-web-ide/</a></li>
+<li>选择开始时使用的界面。不确定时，请选<b class="ui">适合初学者</b>。以后随时可以更改</li>
+</ol>
+<figure><img src="./pictures/welcome.zh.webp" width="1160" height="720" alt="第一次打开时" loading="lazy"><figcaption>第一次打开时</figcaption></figure>
+<ol start="3"><li>用USB线连接开发板。让USB接口朝上，插入<strong>右侧标有“MCU-Link”</strong>的接口</li>
+<li>按<b class="ui">在开发板上运行</b></li>
+<li>在浏览器显示的列表中选择“MCU-LINK…”，然后按“连接”。只有第一次使用这块开发板时才会出现列表</li>
+<li>接着选择用来接收文字的端口：按<b class="ui">选择接收的端口</b>，再选一次“MCU-LINK…”。每块开发板也只需要一次</li>
+</ol>
+<p>绿色LED开始闪烁，右下方出现开发板发来的文字，就成功了。</p>
+<figure><img src="./pictures/running.zh.webp" width="1160" height="720" alt="正在运行" loading="lazy"><figcaption>正在运行</figcaption></figure>
+<p>接下来，请按照黄色框<b class="ui">试一试</b>的提示修改代码，再按一次<b class="ui">在开发板上运行</b>。</p>
+<ul><li>列表中没有“MCU-LINK…”时，请看<a href="#trouble">遇到问题时</a></li>
+<li>手边没有开发板时，可以用菜单中的<b class="ui">没有开发板也能试</b>，在浏览器里使用虚拟的开发板</li>
+</ul>
+<h2 id="screen">界面</h2>
+<p>有两种界面，可以随时在最下面一行切换。功能相同，只是显示的内容和用词不同。</p>
+<h3>适合初学者</h3>
+<figure><img src="./pictures/beginner.zh.webp" width="1160" height="720" alt="适合初学者的界面" loading="lazy"><figcaption>适合初学者的界面</figcaption></figure>
+<ol start="1"><li><strong><b class="ui">在开发板上运行</b></strong>：一次完成编译、写入和启动。下面显示当前状态和下一步要做的事</li>
+<li><strong>开发板的图</strong>：显示USB线插在哪里，以及代码用到的LED、按钮和引脚。按开发板的名称可以选择别的开发板</li>
+<li><strong>代码</strong>：点击函数或常量，下面一行会显示它的意思</li>
+<li><strong><b class="ui">菜单</b></strong>：保存、分享、库、询问AI、设置等</li>
+<li><strong>切换语言和界面</strong>：右端的数字是本页面的版本</li>
+</ol>
+<h3>适合有经验的用户</h3>
+<p>为熟悉Arduino IDE的人准备的界面。按钮是图标，把鼠标移上去会显示名称。</p>
+<figure><img src="./pictures/experienced.zh.webp" width="1160" height="720" alt="适合有经验的用户的界面" loading="lazy"><figcaption>适合有经验的用户的界面</figcaption></figure>
+<ol start="1"><li><strong><b class="ui">验证</b></strong>：只编译。不需要开发板</li>
+<li><strong><b class="ui">上传</b></strong>：编译并上传。右边的圆形箭头是<b class="ui">复位开发板</b></li>
+<li><strong>开发板</strong>：选择要使用的开发板。绿点表示已连接</li>
+<li><strong>左侧栏</strong>：<b class="ui">新建</b>、<b class="ui">打开</b>、<b class="ui">保存</b>、<b class="ui">示例</b>、<b class="ui">库</b>、<b class="ui">查找</b>、<b class="ui">格式化</b>、<b class="ui">咨询AI</b>。最下面是<b class="ui">设置</b></li>
+<li><strong>代码</strong>：用上面的标签切换文件，用“+”添加文件</li>
+<li><strong>输出</strong>：使用的存储量和所用时间。错误也显示在这里</li>
+<li><strong><b class="ui">串口监视器</b></strong>：与开发板收发文字</li>
+<li>显示或隐藏<strong><b class="ui">串口监视器</b></strong></li>
+<li>显示或隐藏<strong><b class="ui">变量</b></strong>。用旁边的“⌄”选择两者的排列方式</li>
+<li><strong>最下面一行</strong>：光标位置、开发板、核心的版本、编译设置、语言和界面</li>
+</ol>
+<p>拖动各区域之间的边界可以改变大小，双击恢复原状。</p>
+<h3>自己组合</h3>
+<p>在最下面一行选择<b class="ui">自定义</b>，可以逐项决定显示什么、放在哪里。</p>
+<h3>两种界面的叫法</h3>
+<p>本手册以下部分使用“适合有经验的用户”界面的用词。按钮上的“项目”就是这里所说的程序，Arduino称为sketch。</p>
+<div class="table"><table><tr><th>有经验的用户</th><th>初学者</th></tr>
+<tr><td><b class="ui">上传</b></td><td><b class="ui">在开发板上运行</b></td></tr>
+<tr><td><b class="ui">验证/编译</b></td><td><b class="ui">检查能否编译</b></td></tr>
+<tr><td><b class="ui">串口监视器</b></td><td><b class="ui">开发板发来的文字</b></td></tr>
+<tr><td><b class="ui">示例</b></td><td><b class="ui">更多示例</b></td></tr>
+<tr><td><b class="ui">保存到文件夹</b></td><td><b class="ui">保存到电脑</b></td></tr>
+<tr><td><b class="ui">用链接分享</b></td><td><b class="ui">用链接分享给别人</b></td></tr>
+<tr><td><b class="ui">自动格式化</b></td><td><b class="ui">整理代码格式</b></td></tr>
+<tr><td><b class="ui">管理库</b></td><td><b class="ui">添加库</b></td></tr>
+<tr><td><b class="ui">编译设置</b></td><td><b class="ui">详细设置</b></td></tr>
+</table></div>
+<h2 id="sketch">编写程序</h2>
+<h3>新建和打开</h3>
+<ul><li><b class="ui">新建</b>：新建一个空的程序</li>
+<li><b class="ui">打开</b>：从以前写的程序、不需要接线的示例、电脑上的文件夹中选择。使用<b class="ui">打开文件夹</b>时，请选择里面有同名<code>.ino</code>文件的文件夹（与Arduino IDE相同）</li>
+<li><b class="ui">示例</b>：用关键词查找核心和库自带的示例</li>
+</ul>
+<h3>保存</h3>
+<p><strong>写的内容会自动保存在浏览器里。</strong> 即使没有按保存，下次打开时也还在。</p>
+<p>但是，清除浏览器数据时也会一起消失。重要的内容请用下面的方法之一保存。</p>
+<ul><li><b class="ui">保存到文件夹</b>（Ctrl/⌘ + S）：保存为与Arduino IDE相同格式的文件夹。核心的版本、设置和库写入<code>sketch.yaml</code>。设定<b class="ui">默认文件夹</b>后，就不用每次选择位置</li>
+<li><b class="ui">全部导出（.zip）</b>（在<b class="ui">打开</b>里）：把全部程序导出到一个文件。用<b class="ui">从导出的文件恢复</b>恢复</li>
+</ul>
+<h3>发现错误</h3>
+<p>停止输入片刻后，会在后台编译，并在出错的那一行显示错误。知道如何改正的，按一下按钮就能改好。</p>
+<figure><img src="./pictures/mistake.zh.webp" width="1117" height="481" alt="显示错误" loading="lazy"><figcaption>显示错误</figcaption></figure>
+<h3>编写时的帮助</h3>
+<ul><li><b class="ui">查找和替换</b>：Ctrl/⌘ + F</li>
+<li><b class="ui">自动格式化</b>：整理缩进和空格。代码的功能不变</li>
+<li>把行变成注释或恢复：Ctrl/⌘ + /</li>
+<li>词的意思：在适合初学者的界面中，点击代码，下面会显示说明</li>
+</ul>
+<h2 id="build">编译和上传</h2>
+<ul><li><b class="ui">验证</b>只检查代码能否编译</li>
+<li><b class="ui">上传</b>依次完成编译、写入、读回核对和启动</li>
+<li><b class="ui">复位开发板</b>让开发板上的程序从头开始运行</li>
+</ul>
+<p>编译在浏览器里进行，代码不会发送到服务器。</p>
+<h3>选择开发板</h3>
+<ul><li>每个程序都记得自己用于哪种开发板。按开发板的名称可以更改</li>
+<li>第一次使用的开发板，用<b class="ui">连接新开发板…</b>连接</li>
+<li>无论连接了多少块开发板，都只写入选中的那一块</li>
+<li>如果只连接了其他种类的开发板，页面会说明将替换什么</li>
+</ul>
+<h3>大小和设置</h3>
+<p>在菜单的<b class="ui">编译设置</b>中可以更改以下内容。通常不需要更改。</p>
+<div class="table"><table><tr><th>设置</th><th>什么时候使用</th></tr>
+<tr><td><b class="ui">核心（mcx-arduino-core）</b></td><td>程序只能在以前的版本上运行时</td></tr>
+<tr><td><b class="ui">优化</b></td><td>程序太大放不下时，选<b class="ui">更小（-Os）</b></td></tr>
+<tr><td><b class="ui">EEPROM</b></td><td>仅限有此选项的开发板。选<b class="ui">无（闪存增加16 KB）</b>后，程序空间增加16KB</td></tr>
+</table></div>
+<p>在同一个窗口中，还可以下载生成的文件（<code>.elf</code>等）。</p>
+<h3>程序中途停止时</h3>
+<p>如果因为写到数组之外等原因，程序无法继续，开发板的红色LED会闪烁。页面会显示停止的行和原因。</p>
+<h2 id="serial">串口监视器和图表</h2>
+<p>这里显示用<code>Serial.print()</code>发送的文字。上传后会自动连接。</p>
+<div class="table"><table><tr><th>操作</th><th>作用</th></tr>
+<tr><td><b class="ui">波特率</b></td><td>选“自动”时，与程序中的<code>Serial.begin()</code>一致</td></tr>
+<tr><td><b class="ui">行结束符</b></td><td>加在发送文字末尾的字符。通常为LF</td></tr>
+<tr><td><b class="ui">时间戳</b></td><td>在每行开头显示收到的时间</td></tr>
+<tr><td><b class="ui">自动滚动</b></td><td>始终显示最后一行</td></tr>
+<tr><td><b class="ui">保存接收的数据</b></td><td>数值行保存为CSV，文字原样保存为TXT</td></tr>
+<tr><td><b class="ui">清除输出</b></td><td>清除收到的文字</td></tr>
+</table></div>
+<p>要向开发板发送文字，请在最下面的输入框中输入，然后按Enter。</p>
+<h3>画成图表</h3>
+<p>按<b class="ui">显示绘图仪</b>，数值行会画成图表，最多8条线。</p>
+<pre>23.5,40
+temp:23.5,hum:40</pre>
+<p>要给线命名，请像第二行那样，用逗号连接<code>名称:值</code>。</p>
+<figure><img src="./pictures/plotter.zh.webp" width="537" height="265" alt="串口收到的数值的图表" loading="lazy"><figcaption>串口收到的数值的图表</figcaption></figure>
+<h2 id="variables">查看变量</h2>
+<p><strong>可以查看正在运行的程序的变量，不用停止程序，也不用在代码中添加任何内容。</strong> 按右上方眼睛形状的按钮，或菜单中的<b class="ui">监视变量</b>。</p>
+<figure><img src="./pictures/table.zh.webp" width="537" height="391" alt="变量的表格" loading="lazy"><figcaption>变量的表格</figcaption></figure>
+<ul><li>勾选<b class="ui">详细</b>后，显示最小值、最大值、读取次数和类型</li>
+<li>按了<b class="ui">快速</b>的变量，会以尽可能短的间隔读取</li>
+<li>按数组或结构体的名称，可以看到其中的每一项</li>
+</ul>
+<h3>画成图表</h3>
+<p>按<b class="ui">图表</b>，再按想看的变量的名称，最多16个。</p>
+<figure><img src="./pictures/graph.zh.webp" width="537" height="391" alt="变量的图表" loading="lazy"><figcaption>变量的图表</figcaption></figure>
+<ul><li><b class="ui">分开显示</b>让每个变量有自己的刻度，<b class="ui">重叠显示</b>把它们画在同一个刻度上</li>
+<li>宽度可以从5秒到5分钟中选择</li>
+<li>按<b class="ui">暂停</b>时，图表停止移动。<b class="ui">清除</b>清除到目前为止的线</li>
+<li>右上方的数字是每秒实际读取的次数。两次读取之间的快速变化不会显示</li>
+</ul>
+<h3>能看到的和看不到的</h3>
+<ul><li>能看到函数外的变量，以及带<code>static</code>的变量。函数内的普通变量看不到</li>
+<li>开发板上的程序与页面中的代码相同时才能查看。不同时，请先按一次<b class="ui">上传</b></li>
+<li><strong>页面被隐藏时，会暂停读取。</strong> 例如切换到别的标签页、窗口最小化、屏幕关闭时。串口监视器在隐藏时也会继续接收</li>
+</ul>
+<h2 id="libraries">库</h2>
+<p>Servo、EEPROM、TimerOne、MsTimer2、Wire和SPI是核心自带的，可以直接使用。</p>
+<p>其他库在<b class="ui">管理库</b>中为每个程序添加。</p>
+<ul><li>粘贴GitHub地址，然后按Enter</li>
+<li>用<b class="ui">添加.ZIP库</b>选择下载好的<code>.zip</code></li>
+</ul>
+<p>目前在公开的页面上，不能搜索Arduino的库列表（正在向Arduino询问）。包含预编译文件（<code>.a</code>）的库和只用于AVR的库不能使用。</p>
+<h2 id="share">分享，以及从GitHub打开</h2>
+<ul><li><b class="ui">用链接分享</b>：复制一个包含整个程序的链接。程序不会发送到服务器。打开链接的人会得到一份副本。从<code>.zip</code>添加的库不包含在内</li>
+<li>在<b class="ui">打开</b>的输入框中，粘贴分享的链接或GitHub地址（仓库、文件夹、<code>.ino</code>、Gist）即可打开。此功能在适合有经验的用户的界面中</li>
+</ul>
+<p>可以在README等处放置打开GitHub上程序的链接。</p>
+<pre>https://teddokano.github.io/mcx-web-ide/#github=&lt;所有者&gt;/&lt;仓库&gt;/tree/&lt;分支&gt;/&lt;文件夹&gt;
+https://teddokano.github.io/mcx-web-ide/#gist=&lt;编号&gt;</pre>
+<p class="care">对于不认识的人写的程序，请在上传前先阅读内容。</p>
+<h2 id="ai">与AI一起编写</h2>
+<h3>询问聊天AI</h3>
+<p>按<b class="ui">咨询AI</b>，写下想问的内容。</p>
+<figure><img src="./pictures/ai.zh.webp" width="768" height="610" alt="询问AI" loading="lazy"><figcaption>询问AI</figcaption></figure>
+<ol start="1"><li>按<b class="ui">复制文字</b>，问题、代码、错误和开发板的信息会合成一段文字。把它粘贴到您常用的AI</li>
+<li>复制AI的全部回答，粘贴到下面的输入框。看过修改之处后，按<b class="ui">应用</b>。用<b class="ui">撤销</b>可以恢复</li>
+</ol>
+<p>本页面不会向AI发送任何内容。</p>
+<h3>让电脑上的AI直接修改</h3>
+<p>可以连接Claude Code、GitHub Copilot等会改写文件夹中文件的AI。</p>
+<ol start="1"><li>打开<b class="ui">咨询AI</b>下方的<b class="ui">与电脑上的AI协作（Claude Code、GitHub Copilot等）</b>，按<b class="ui">连接</b></li>
+<li>在该文件夹中启动AI，先把用<b class="ui">复制给AI的文字</b>复制的文字交给它</li>
+</ol>
+<p>AI修改文件后，内容会进入页面并编译。您在页面中的修改，在保存之前不会写入文件夹。</p>
+<h3>AI可以使用的命令</h3>
+<p>在连接的文件夹中使用。请保持页面打开。在Windows上使用<code>ide.ps1</code>。您自己也可以在终端中使用。</p>
+<pre>sh .mcx-web-ide/ide build</pre>
+<div class="table"><table><tr><th>命令</th><th>作用</th></tr>
+<tr><td><code>status</code></td><td>已连接的设备、编译结果、停止的行</td></tr>
+<tr><td><code>board</code></td><td>列出开发板，更改使用的开发板</td></tr>
+<tr><td><code>examples</code>、<code>pins</code></td><td>查找示例和引脚的功能</td></tr>
+<tr><td><code>build</code></td><td>编译并显示错误</td></tr>
+<tr><td><code>upload</code>、<code>reset</code>、<code>send</code></td><td>上传、复位、发送文字（需要许可）</td></tr>
+<tr><td><code>serial</code></td><td>读取开发板发来的文字</td></tr>
+<tr><td><code>view</code></td><td>更改串口监视器、变量和图表的显示，并读取值</td></tr>
+<tr><td><code>help</code></td><td>详细用法（英文）</td></tr>
+</table></div>
+<h3>操作开发板的许可</h3>
+<p><code>upload</code>、<code>reset</code>和<code>send</code><strong>只能用于您在页面中许可的开发板</strong>。AI要使用时，页面会询问您。许可在关闭标签页之前有效，取消勾选<b class="ui">允许 AI 使用开发板</b>可以随时撤回。</p>
+<h3>AI在另一台电脑上时</h3>
+<p>在同一个网络中，连接开发板的电脑和运行AI的电脑可以分开。</p>
+<ol start="1"><li>在有AI的电脑上打开本页面，从<b class="ui">咨询AI</b>的<b class="ui">AI在另一台电脑上时</b>下载<code>desk.py</code>（需要Python 3.9或更高版本）</li>
+<li>指定程序的文件夹运行<code>desk.py</code>，会显示地址和代码</li>
+<li>在连接开发板的电脑上输入该地址和代码。只有第一次需要代码</li>
+</ol>
+<p class="care">内容没有加密。请只在家中等可以信任的网络里使用。已在Linux电脑和Mac之间确认，尚未在Windows上确认。</p>
+<h2 id="look">更改外观</h2>
+<p>用左下方的<b class="ui">设置</b>或菜单中的<b class="ui">界面设置</b>更改。</p>
+<ul><li><strong>颜色</strong>：<b class="ui">浅色</b>、<b class="ui">深色</b>、<b class="ui">纸张</b>、<b class="ui">高对比度（黑色）</b>、<b class="ui">跟随电脑设置</b>。也可以逐个更改颜色，并命名保存</li>
+<li><strong>字体</strong>：代码、输出和串口监视器的字体与大小</li>
+<li><strong>语言</strong>：简体中文、English、日本語</li>
+<li><strong><b class="ui">在独立窗口中打开</b></strong>：像应用一样打开页面。被浏览器占用的快捷键也可以使用</li>
+</ul>
+<h2 id="keys">快捷键</h2>
+<p>在Mac上，用⌘代替Ctrl。</p>
+<div class="table"><table><tr><th>按键</th><th>作用</th></tr>
+<tr><td>Ctrl + U、Ctrl + Enter</td><td><b class="ui">上传</b></td></tr>
+<tr><td>Ctrl + S</td><td><b class="ui">保存到文件夹</b></td></tr>
+<tr><td>Ctrl + F</td><td><b class="ui">查找和替换</b></td></tr>
+<tr><td>Ctrl + /</td><td>变成注释或恢复</td></tr>
+<tr><td>Ctrl + Shift + M</td><td><b class="ui">串口监视器</b></td></tr>
+<tr><td>Mac为⌃T，其他为Shift + Alt + F</td><td><b class="ui">自动格式化</b></td></tr>
+</table></div>
+<p>以下按键在适合有经验的用户的界面中使用。</p>
+<div class="table"><table><tr><th>按键</th><th>作用</th></tr>
+<tr><td>Ctrl + R</td><td><b class="ui">验证</b>（不再用于重新加载页面）</td></tr>
+<tr><td>Ctrl + O</td><td><b class="ui">打开</b></td></tr>
+<tr><td>Ctrl + G、Ctrl + Shift + G</td><td>查找下一个、查找上一个</td></tr>
+<tr><td>Ctrl + B</td><td>隐藏或显示左侧栏</td></tr>
+<tr><td>Ctrl + Shift + I</td><td><b class="ui">管理库</b></td></tr>
+<tr><td>Ctrl + Shift + B</td><td><b class="ui">编译设置</b></td></tr>
+<tr><td>Ctrl + ,</td><td><b class="ui">界面设置</b></td></tr>
+</table></div>
+<h2 id="trouble">遇到问题时</h2>
+<div class="table"><table><tr><th>现象</th><th>请尝试</th></tr>
+<tr><td>列表中没有“MCU-LINK…”</td><td>USB线是否插在“MCU-Link”接口？是否是只能充电的线？</td></tr>
+<tr><td>不能上传</td><td>重新插拔USB线，关闭使用开发板的其他应用和标签页，再按一次</td></tr>
+<tr><td>收不到文字</td><td>是否已选择端口（<b class="ui">选择端口</b>）？是否有其他应用正在使用端口？</td></tr>
+<tr><td>文字是乱码</td><td>把<b class="ui">波特率</b>设为“自动”。仍是乱码时，手动选择程序中<code>Serial.begin()</code>的速度</td></tr>
+<tr><td>不显示变量</td><td>开发板上的程序与页面中的代码是否相同？不同时，按<b class="ui">上传</b></td></tr>
+<tr><td>变量或图表停止不动</td><td>页面是否被隐藏？屏幕是否关闭？</td></tr>
+<tr><td>开发板被锁定（FRDM-MCXC444）</td><td>上传途中拔掉USB线时可能发生。按<b class="ui">全部擦除并上传</b></td></tr>
+<tr><td>在Edge中编译需要几十秒</td><td>Edge的“增强Web上的安全性”正在起作用。请按页面的说明只排除本网站，或使用Chrome</td></tr>
+<tr><td>不能使用文件夹</td><td>被浏览器的设置阻止。在公司或学校的电脑上，请遵守管理规定。浏览器内的自动保存仍可使用</td></tr>
+<tr><td>在Linux上不能上传</td><td><a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.md">Linux的设置（英文）</a></td></tr>
+</table></div>
+<p>仍然不行时，请打开菜单中的<b class="ui">报告问题</b>。可以复制一段包含版本和开发板信息的文字，粘贴到<a href="https://github.com/teddokano/mcx-web-ide/issues">GitHub的Issue</a>。不会自动发送任何内容。</p>
+<h2 id="data">数据和版本</h2>
+<ul><li>您的程序和设置保存在这个浏览器里，不会自动转移到别的浏览器或电脑。需要转移时，请使用<b class="ui">全部导出（.zip）</b></li>
+<li>编译时不会把代码发送到外部。详细内容见菜单中的<b class="ui">工作原理</b></li>
+<li>平时的地址始终是最新版本。按最下面一行右端的数字，可以查看更新内容，或切换到以前的版本</li>
+<li>本手册对应目前公开的最新版本。图片中的开发板和收到的数据是模拟的</li>
+</ul>
+<p>mcx-web-ide是独立的项目，不是NXP或Arduino的官方产品。Arduino是Arduino S.r.l.的商标。源代码在<a href="https://github.com/teddokano/mcx-web-ide">GitHub</a>上（MIT许可证）。</p>
+</main>
+</body>
+</html>
