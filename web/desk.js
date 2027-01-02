@@ -30,7 +30,10 @@ class Desk {
   #page = hex(crypto.getRandomValues(new Uint8Array(12)));
   #late = 0; // ms by which the clock there is behind
 
-  constructor({ url, address, key, name = '', platform = '' }) { Object.assign(this, { url, address, key, name, platform }); }
+  #run = ''; // which start of desk.py it is
+
+  /** salt: of the code there, by which that computer is known again; folder: says which one it shows, without its path */
+  constructor({ url, address, key, salt = '', folder = '', name = '', platform = '' }) { Object.assign(this, { url, address, key, salt, folder, name, platform }); }
 
   static async send(url, body, patience, signal) {
     try {
@@ -46,28 +49,51 @@ class Desk {
     }
   }
 
+  static async hello({ url, address }, patience) {
+    const answer = await Desk.send(url, 'hello', patience);
+    const { salt, run } = await answer.json().catch(() => ({}));
+    if (!salt) throw trouble('NetworkError', say('desk.notReached', { address }), true);
+    return { salt, run };
+  }
+
+  /** @param {string} code may be '' for a computer that has been connected before */
   static async meet(address, code) {
     const place = placeOf(address);
-    const answer = await Desk.send(place.url, 'hello', 60_000); // the browser may ask the person first
-    const { salt } = await answer.json().catch(() => ({}));
-    if (!salt) throw trouble('NetworkError', say('desk.notReached', { address: place.address }), true);
-    const from = await crypto.subtle.importKey('raw', bytes(code.toUpperCase().replace(/[^A-Z0-9]/g, '')), 'PBKDF2', false, ['deriveKey']);
-    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: unhex(salt), iterations: ROUNDS }, from, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign', 'verify']);
-    const desk = new Desk({ ...place, key });
+    const { salt } = await Desk.hello(place, 60_000); // the browser may ask the person first
+    const known = code.trim() ? null : await desks('readonly', (s) => s.get(salt)).catch(() => null);
+    if (!code.trim() && !known) throw trouble('NotFoundError', say('desk.needsCode'), true);
+    const key = known?.key ?? await Desk.#keyOf(code, salt);
+    const desk = new Desk({ ...place, key, salt });
     await desk.open();
+    await desks('readwrite', (s) => s.put({ key, address: place.address, at: Date.now() }, salt)).catch(() => {}); // else it is asked for the next time
     return desk;
+  }
+
+  static async #keyOf(code, salt) {
+    const from = await crypto.subtle.importKey('raw', bytes(code.toUpperCase().replace(/[^A-Z0-9]/g, '')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: unhex(salt), iterations: ROUNDS }, from, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign', 'verify']);
   }
 
   /** From now on it is this page that the desk listens to */
   async open() {
-    const { name, platform, now } = await this.ask('open', { browser: await browser() });
+    const { salt, run } = await Desk.hello(this, PATIENCE);
+    if (salt !== this.salt) throw trouble('SecurityError', say('desk.refused'), true);
+    this.#run = run;
+    const { name, platform, now, folder = '' } = await this.#ask('open', { browser: await browser(), ...(this.folder ? { folder: this.folder } : {}) });
+    if (this.folder && folder !== this.folder) throw trouble('SecurityError', say('desk.otherFolder', { name }), true); // what is here is not to get into that one
     this.#late = Date.now() - now;
-    Object.assign(this, { name, platform });
+    Object.assign(this, { name, platform, folder });
   }
 
-  async ask(op, more = {}, { patience = PATIENCE, signal } = {}) {
+  async ask(op, more, options) {
+    try { return await this.#ask(op, more, options); } catch (error) { if (error.name !== 'InvalidStateError') throw error; }
+    await this.open(); // desk.py has been started again
+    return this.#ask(op, more, options);
+  }
+
+  async #ask(op, more = {}, { patience = PATIENCE, signal } = {}) {
     const n = ++this.#n;
-    const text = JSON.stringify({ ...more, op, n, page: this.#page });
+    const text = JSON.stringify({ ...more, op, n, page: this.#page, run: this.#run });
     const mark = hex(await crypto.subtle.sign('HMAC', this.key, bytes(`ask${text}`)));
     const response = await Desk.send(this.url, `${mark}\n${text}`, patience, signal);
     if (response.status === 403) throw trouble('SecurityError', say('desk.refused'), true);
@@ -119,7 +145,8 @@ class RemoteFolder extends Handle {
   /** What agent.js asks of a folder that is elsewhere */
   get address() { return this.desk.address; }
   get platform() { return this.desk.platform; }
-  get kept() { const { url, address, key, name, platform } = this.desk; return { desk: { url, address, key, name, platform } }; } // it can be stored; the key cannot be read out
+  get id() { return this.desk.folder; }
+  get kept() { const { url, address, key, salt, folder, name, platform } = this.desk; return { desk: { url, address, key, salt, folder, name, platform } }; } // it can be stored; the key cannot be read out
   observer(tells) { return new RemoteObserver(tells); }
 
   /** After a reload: the key is still there, but the desk has to hear that it is this page now */
@@ -180,7 +207,27 @@ class RemoteObserver {
   }
 }
 
-/** @param {string} address as desk.py shows it @returns {Promise<RemoteFolder>} @throws in words */
+// The computers that have been connected, by the salt of their code. Not with the folders: an older release throws away what it does not know there
+let store = null;
+async function desks(mode, work) {
+  store ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open('mcx-web-ide.desks', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('desks');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => { store = null; reject(request.error); };
+  });
+  const transaction = (await store).transaction('desks', mode);
+  const request = work(transaction.objectStore('desks'));
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = transaction.onerror = () => reject(transaction.error);
+  });
+}
+/** Where they were, the last one first */
+export const knownDesks = async () => [...new Set((await desks('readonly', (s) => s.getAll()).catch(() => [])).sort((a, b) => b.at - a.at).map((d) => d.address))];
+export const forgetDesks = () => desks('readwrite', (s) => s.clear());
+
+/** @param {string} address as desk.py shows it @param {string} code '' when it has been connected before @returns {Promise<RemoteFolder>} @throws in words */
 export const folderAt = async (address, code) => new RemoteFolder(await Desk.meet(address, code));
 
 /** Of what has been stored: a folder of the browser's own, or the way to one elsewhere */

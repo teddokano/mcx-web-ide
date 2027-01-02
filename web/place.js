@@ -1,5 +1,6 @@
 // The folder that sketches are saved into without being asked where, as the sketchbook of the Arduino IDE. There is
 // none until somebody chooses one. Nothing is written there by itself: only when they save. notes/VIEWS.md
+import { chooseFolder } from './files.js';
 import { PLACE, folders } from './folders.js';
 import { mac } from './keys.js';
 import { say } from './lang.js';
@@ -88,7 +89,7 @@ export function openPlace() {
 $('place-choose').onclick = async () => {
   $('place-wrong').textContent = '';
   try {
-    await setPlace(await window.showDirectoryPicker({ id: 'sketchbook', ...write, ...(place ? { startIn: place } : {}) }));
+    await setPlace(await chooseFolder({ id: 'sketchbook', ...(place ? { startIn: place } : {}) }));
   } catch (error) {
     if (error.name !== 'AbortError') $('place-wrong').textContent = error.message;
   }

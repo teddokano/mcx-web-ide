@@ -88,7 +88,7 @@ The page itself tells it in full, under “Menu → How this page works” ([web
 - A connection to the internet. The first build downloads about 22.5 MB; after that, what the browser has kept is used
 - On Linux, also the settings that let a browser use a USB device (udev rules): [how to set them](LINUX.md)
 
-Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, only building has been tried.
+Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, building and writing have been tried; the settings of Edge on that computer blocked the use of folders.
 
 > **Writing a sketch replaces the one on the board.**
 

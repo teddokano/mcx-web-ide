@@ -154,6 +154,7 @@
 
   "folder": {
     "notHere": "This browser cannot open folders. Please use Chrome or Edge on a computer.",
+    "refused": "The settings of this browser block the use of folders. What you make still stays in this browser. To use folders, try another browser, such as Chrome. On a computer of a company or a school, those who manage it may have decided so.",
     "wrongName": "The name of the folder “{name}” has characters that cannot be used.",
     "noMain": "There is no {file} in “{name}”. Choose a folder that has an .ino of the same name in it.",
     "notUtf8": "{file} cannot be opened, as it is not in UTF-8. Please save it again in UTF-8.",
@@ -804,15 +805,18 @@
     "get": "Download desk.py",
     "second": "Run it there with the folder of the sketch (Python 3.9 or later).",
     "folder": "FOLDER-OF-THE-SKETCH",
-    "third": "On the computer with the board, enter the address and the code that it shows. If the browser asks about access to the local network, allow it.",
+    "third": "On the computer with the board, enter the address and the code that it shows. The code is needed only the first time with that computer. If the browser asks about access to the local network, allow it.",
     "address": "Address",
-    "code": "Code",
+    "code": "Code (first time only)",
     "care": "What is in the folder is sent without encryption. Do not use this in a network that you share with strangers. Writing to the board needs your permission on this computer, as always.",
     "wrongAddress": "Enter the address of a computer in the same network as it is shown there, such as 192.168.1.20.",
     "forbidden": "The browser blocks access to the local network. Allow it for this site with the button to the left of the address bar.",
     "notReached": "{address} cannot be reached. Check that desk.py is running, that both computers are in the same network, and that no firewall or VPN blocks it.",
-    "refused": "The code is not right. If desk.py has been started again, enter the new code.",
-    "taken": "Another page has connected to this folder."
+    "refused": "The code is not right. Enter the one that desk.py shows.",
+    "taken": "Another page has connected to this folder.",
+    "needsCode": "This is the first time with that computer. Enter the code that desk.py shows.",
+    "otherFolder": "desk.py shows another folder now ({name}). To use that one, connect to it again in the dialog for an AI.",
+    "forget": "Forget the computers connected before"
   },
 
   "publish": {
