@@ -19,6 +19,8 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 
 **Open it → https://teddokano.github.io/mcx-web-ide/** (Chrome or Edge on a PC)
 
+**User manual → https://teddokano.github.io/mcx-web-ide/manual/**
+
 **How to use it, as a video → https://youtu.be/Egl5tCVV8sI** (17 minutes; [in Japanese](https://youtu.be/cHG_v6XfYSs))
 
 **No board yet? → [MCX Playground](https://teddokano.github.io/mcx-arduino-core/play/?lang=en)** (sketches on a board inside the browser)

@@ -16,6 +16,8 @@ English version → [README.md](README.md)
 
 **開く → https://teddokano.github.io/mcx-web-ide/** （PCのChromeかEdgeで）
 
+**ユーザーマニュアル → https://teddokano.github.io/mcx-web-ide/manual/index.ja.html**
+
 **使い方の動画 → https://youtu.be/cHG_v6XfYSs** （約20分。[英語版](https://youtu.be/Egl5tCVV8sI)）
 
 **ボードがまだないとき → [MCX Playground](https://teddokano.github.io/mcx-arduino-core/play/?lang=ja)**（ブラウザーの中のボードで、スケッチを試せます）

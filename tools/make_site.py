@@ -10,14 +10,16 @@ The compiler goes there compressed: hosts differ in what they compress. The brow
 packs, by their hashes (web/assets.js).
 
     next/                           what comes next, to be tried on other computers: all it has of its own
+    manual/                         the user manual, for the newest release: tools/make_manual.py
 
-    tools/make_site.py [--library-list] [--onto PUBLISHED] [--next]
+    tools/make_site.py [--library-list] [--onto PUBLISHED] [--next | --manual]
     tools/serve.py 8154 build/site        to try it at http://localhost:8154/mcx-web-ide/
 
 The release is the first one in web/releases.json. --onto: the folder of the site as it is published now;
 its releases stay as they are. notes/RELEASES.md has the steps.
 --next: not a release, but the trial in next/, in place of the one before, whose files stay until the next one. A release takes the trial away: its
 address then leads to the page. notes/REMOTE.md
+--manual: nothing but the manual anew, for the release that is published.
 --library-list: let the page search and fetch from Arduino's download server. Off, since its terms
 of service may ask for a permission: see notes/PUBLISHING.md.
 """
@@ -31,6 +33,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from make_manual import Wrong, manual, words_of
+
 root = Path(__file__).resolve().parent.parent
 web = root / 'web'
 site = root / 'build/site/mcx-web-ide'  # below the top, as on GitHub Pages
@@ -38,8 +42,31 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--library-list', action='store_true')
 ap.add_argument('--onto', type=Path)
 ap.add_argument('--next', action='store_true')
+ap.add_argument('--manual', action='store_true')
 opt = ap.parse_args()
 releases = json.loads((web / 'releases.json').read_text())
+
+
+def put_manual(pages):
+    shutil.rmtree(site / 'manual', ignore_errors=True)
+    for name, data in pages.items():
+        (site / 'manual' / name).parent.mkdir(parents=True, exist_ok=True)
+        (site / 'manual' / name).write_bytes(data)
+
+
+if opt.manual:
+    if not opt.onto or opt.next or not (opt.onto / 'releases.json').is_file() or opt.onto.resolve().is_relative_to(site.parent):
+        raise SystemExit('--manual needs --onto with the published site, and no --next')
+    number = json.loads((opt.onto / 'releases.json').read_text())[0]['number']
+    try:
+        pages = manual(number, words_of(f'v{number}'))
+    except Wrong as e:
+        raise SystemExit(e)
+    shutil.rmtree(site.parent, ignore_errors=True)
+    shutil.copytree(opt.onto, site, ignore=shutil.ignore_patterns('.git', '.DS_Store'))
+    put_manual(pages)
+    print(f'{site.relative_to(root)}/manual: {len(pages)} files, {sum(map(len, pages.values())) / 1e6:.1f} MB, for {number}. All else is as it was')
+    raise SystemExit(0)
 number = releases[0]['number']
 if not re.fullmatch(r'\d+\.\d+\.\d+', number):
     raise SystemExit(f'not a number of a release: {number}')
@@ -51,6 +78,13 @@ if opt.onto:
     if (opt.onto / number).exists():
         raise SystemExit(f'{number} has been published already: put a new number at the top of web/releases.json')
 subprocess.run([sys.executable, root / 'tools/check_lang.py'], check=True)  # nothing that a language cannot say
+
+pages = None
+if not opt.next:
+    try:
+        pages = manual(number, words_of())
+    except Wrong as e:
+        raise SystemExit(f'{e}. Each release has its manual: notes/MANUAL.md')
 
 LEAVE = {'toolchain/llvm-resources.tar', 'config.js', 'index.html', 'releases.json', 'signed-in.html',  # the first: for another CPU, and 35 MB
          'trial.html',  # for trying a new board: notes/BOARDS.md
@@ -173,6 +207,7 @@ if opt.next:
 (site / number / 'index.html').write_text(index.replace(head, f'{head}<base href="../v/{version}/">\n'))
 there = [r for r in releases if (site / r['number'] / 'index.html').is_file()]
 (site / 'releases.json').write_text(json.dumps(there, ensure_ascii=False, indent=1) + '\n')
+put_manual(pages)
 (site / '.nojekyll').write_text('')  # for GitHub Pages: serve the files as they are
 
 sizes = {p: p.stat().st_size for p in site.rglob('*') if p.is_file()}
