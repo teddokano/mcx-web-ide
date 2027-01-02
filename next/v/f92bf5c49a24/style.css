@@ -596,8 +596,8 @@ summary { cursor: pointer; }
 #desk-about input { background: var(--paper); border: 1px solid var(--edge); border-radius: 8px; color: inherit; font: inherit; padding: .35rem .5rem; width: 10.5rem; }
 #desk-get { border-color: var(--edge); }
 #agent-about .does:has(> #agent-connect[hidden]) { margin: 0; }
-:is(#ai, #both, #allow, #invite, #report) .primary { background: var(--accent); color: var(--on-accent); flex: none; font-weight: 600; padding: .5rem 1.2rem; }
-:is(#ai, #both, #allow, #invite, #report) .primary:hover:enabled { background: var(--accent-hover); }
+:is(#ai, #both, #allow, #invite, #slow, #report) .primary { background: var(--accent); color: var(--on-accent); flex: none; font-weight: 600; padding: .5rem 1.2rem; }
+:is(#ai, #both, #allow, #invite, #slow, #report) .primary:hover:enabled { background: var(--accent-hover); }
 #ai .primary:disabled { cursor: default; opacity: .55; }
 :is(#ai, #both, #report) .does { align-items: center; display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .6rem 0; }
 #ai .does p { flex: 1 1 14rem; }
@@ -623,11 +623,14 @@ summary { cursor: pointer; }
 #agent[data-kind=bad] #agent-text { color: var(--bad); }
 #agent label { align-items: center; display: flex; flex: none; gap: .4em; margin-left: auto; }
 #agent label[hidden] { display: none; }
-:is(#allow, #invite) { background: var(--paper); border: 2px solid var(--accent); border-radius: 16px; box-shadow: 0 20px 60px #0005; color: inherit; inset: 6.2rem auto auto 50%; margin: 0; max-width: 34rem; padding: 1.1rem 1.3rem; translate: -50%; width: calc(100% - 2rem); }
-:is(#allow, #invite) h2 { font-size: 1.15rem; margin-bottom: .5rem; }
+:is(#allow, #invite, #slow) { background: var(--paper); border: 2px solid var(--accent); border-radius: 16px; box-shadow: 0 20px 60px #0005; color: inherit; inset: 6.2rem auto auto 50%; margin: 0; max-width: 34rem; padding: 1.1rem 1.3rem; translate: -50%; width: calc(100% - 2rem); }
+:is(#allow, #invite, #slow) h2 { font-size: 1.15rem; margin-bottom: .5rem; }
 #allow .quiet { font-size: .85em; margin-top: .4rem; }
-:is(#allow, #invite) .does { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
-:is(#allow, #invite) button:not(.primary) { border-color: var(--edge); }
+#slow details { font-size: .9em; margin-top: .7rem; }
+#slow ol { margin: .4rem 0; padding-left: 1.4rem; }
+#slow code { overflow-wrap: anywhere; user-select: all; }
+:is(#allow, #invite, #slow) .does { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+:is(#allow, #invite, #slow) button:not(.primary) { border-color: var(--edge); }
 #agent-done { font-size: .85em; list-style: none; max-height: 10rem; overflow: auto; padding: 0; }
 #agent-does { border-color: var(--edge); flex: none; padding: .1rem .7rem; }
 #both { max-width: 50rem; }

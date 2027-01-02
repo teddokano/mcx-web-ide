@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
-<base href="./v/459c09d73900/">
+<base href="./v/f92bf5c49a24/">
 <meta name="viewport" content="width=device-width">
 <title>mcx-web-ide</title>
 <meta name="description" content="Write programs for NXP's FRDM-MCX boards and run them there, with nothing but the browser. NXPのFRDM-MCXボードのプログラムを、ブラウザーだけで書いて動かすページ。 只用浏览器，编写并运行NXP FRDM-MCX开发板的程序。">
@@ -276,6 +276,16 @@
   <p id="invite-about"></p>
   <p id="invite-name"></p>
   <div class="does"><button id="invite-later" data-say="talk.inviteLater"></button><button id="invite-choose" class="primary" data-say="talk.choose"></button></div>
+</div>
+<div id="slow" popover role="dialog" aria-labelledby="slow-title" aria-describedby="slow-about">
+  <h2 id="slow-title" data-say="slow.title"></h2>
+  <p id="slow-about" data-say="slow.about"></p>
+  <details>
+    <summary data-say="slow.how"></summary>
+    <ol><li><span data-say="slow.open"></span> <code>edge://settings/privacy/security/secureModeSites</code></li><li><span data-say="slow.add"></span> <code id="slow-site"></code></li><li data-say="slow.reload"></li></ol>
+    <p data-say="slow.care"></p>
+  </details>
+  <div class="does"><button id="slow-close" class="primary" data-say="slow.close"></button></div>
 </div>
 <div id="allow" popover="manual" role="alertdialog" aria-labelledby="allow-title" aria-describedby="allow-about">
   <h2 id="allow-title"></h2>

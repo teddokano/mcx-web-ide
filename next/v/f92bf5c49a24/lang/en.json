@@ -238,9 +238,21 @@
     "library": "libraries",
     "link": "link",
     "built": "Compiled and linked in {time}",
+    "slow": "Slow because of “Enhance your security on the web” in Edge. It is faster in Chrome.",
     "builtParts": "Compiled and linked in {time} ({parts})",
     "written": "Written and verified in {time} ({parts})",
     "partTime": "{part} {n}"
+  },
+
+  "slow": {
+    "title": "A setting of Edge makes the build slow",
+    "about": "“Enhance your security on the web” is at work in Edge, and the compiler cannot run at full speed. It takes longer, but the result is the same. It is faster in Chrome.",
+    "how": "Make it faster in Edge",
+    "open": "Put this into the address bar of Edge and open it:",
+    "add": "Add this site to the list of those that never use enhanced security:",
+    "reload": "Reload this page.",
+    "care": "It is enough to exempt this site: do not turn the whole setting off. Edge protects you less on the pages of a site in that list. On a computer that a company or a school manages, leave the setting and use Chrome.",
+    "close": "Close"
   },
 
   "trouble": {
