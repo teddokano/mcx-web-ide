@@ -505,6 +505,7 @@ summary { cursor: pointer; }
 #views :is(strong, small) { display: block; }
 #views strong { font-weight: 600; }
 #releases { max-width: 34rem; }
+#releases li p { white-space: pre-line; }
 
 /* Buttons as icons: their text stays, out of sight, for screen readers and for the name that comes up */
 [data-icon=rail] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 5h17v14h-17zM9.5 5v14'/%3E%3C/svg%3E"); }

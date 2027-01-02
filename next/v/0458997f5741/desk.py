@@ -29,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -71,6 +72,8 @@ class Folder:
         for i, part in enumerate(parts):
             if not isinstance(part, str) or part in ('', '.', '..') or len(part) > 255 or re.search(r'[/\\\0]', part):
                 raise Refused('TypeError', 'not a name')
+            if re.search(r'[:*?"<>|]|~\d|[. ]$', part) or any(unicodedata.category(c) in ('Cc', 'Cf', 'Cs') for c in part):
+                raise Refused('TypeError', 'not a name')  # a disk may take it for another one, as GIT~1 for .git on Windows
             if parts[0] == PLACE and not re.fullmatch(r'[\w.-]+', part, re.ASCII):
                 raise Refused('TypeError', 'not a name there')  # a disk may take another letter for the same one
             if part.startswith('.') and not (part == PLACE and i == 0 or part == '.gitignore' and i == 1 and parts[0] == PLACE):
