@@ -816,7 +816,10 @@
     "taken": "Another page has connected to this folder.",
     "needsCode": "This is the first time with that computer. Enter the code that desk.py shows.",
     "otherFolder": "desk.py shows another folder now ({name}). To use that one, connect to it again in the dialog for an AI.",
-    "forget": "Forget the computers connected before"
+    "forget": "Forget the computers connected before",
+    "goes": "Connecting…",
+    "joined": "Connected: “{name}” on {address}",
+    "waiting": ["Connected to the folder “{name}” on {address}. What the AI changes comes in here.", "Watching “{name}” on {address}"]
   },
 
   "publish": {

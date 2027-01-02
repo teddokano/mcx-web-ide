@@ -172,6 +172,7 @@ export class AgentLink {
   async #far() {
     $('desk-wrong').textContent = '';
     $('desk-go').disabled = true;
+    $('desk-ok').textContent = say('desk.goes');
     try {
       const folder = await folderAt($('desk-address').value, $('desk-code').value);
       const program = this.#page.program();
@@ -185,7 +186,11 @@ export class AgentLink {
     } catch (error) {
       $('desk-wrong').textContent = error.message;
       if (error.name === 'NotFoundError') $('desk-code').focus();
-    } finally { $('desk-go').disabled = false; }
+    } finally {
+      $('desk-go').disabled = false;
+      this.show();
+      $('desk-form').scrollIntoView({ block: 'center' }); // what is above it has become longer
+    }
   }
 
   async #start() {
@@ -498,6 +503,12 @@ export class AgentLink {
     $('agent-on').hidden = off || this.lost;
     $('agent-connect').hidden = this.on && !off;
     $('agent-connect').textContent = say(this.lost ? 'agent.again' : program.folder ? 'agent.connect' : 'agent.saveAndConnect');
+    const address = this.on && !off ? program.folder?.address : ''; // on another computer
+    if (!$('desk-go').disabled) {
+      const joined = address && !this.#why ? say('desk.joined', { address, name: program.folder.name }) : '';
+      if (joined && !$('desk-ok').textContent) $('desk-wrong').textContent = ''; // it is back
+      if ($('desk-ok').textContent !== joined) $('desk-ok').textContent = joined;
+    }
     if (off) return;
     const { name } = program.folder;
     $('agent-first').textContent = say('agent.first', { name });
@@ -517,7 +528,7 @@ export class AgentLink {
             : now ? ['', say('agent.does', { command: now.command })]
             : last && last.at > (this.#took?.at ?? 0) ? ['', say('agent.uploaded', { time: clock(last.at).slice(0, 5) }), ...(undo || [])]
             : this.#took ? ['', say('agent.took', { files: list(this.#took.files), time: clock(this.#took.at).slice(0, 5) }), ...undo]
-              : ['', say('agent.waiting', { name })];
+              : ['', address ? say('desk.waiting', { address, name }) : say('agent.waiting', { name })];
     this.#does = does;
     $('agent').dataset.kind = kind;
     if ($('agent-text').textContent !== text) $('agent-text').textContent = text; // or a screen reader says it again

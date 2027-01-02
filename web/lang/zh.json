@@ -816,7 +816,10 @@
     "taken": "另一个页面已连接到这个文件夹。",
     "needsCode": "这是第一次连接那台电脑。请输入desk.py显示的代码。",
     "otherFolder": "desk.py现在显示的是另一个文件夹（{name}）。要使用它，请在AI对话框中重新连接。",
-    "forget": "清除记住的连接"
+    "forget": "清除记住的连接",
+    "goes": "正在连接…",
+    "joined": "已连接：{address}上的“{name}”",
+    "waiting": ["正在监视{address}上的文件夹“{name}”。AI修改的内容会显示在这里。", "正在监视{address}上的“{name}”"]
   },
 
   "publish": {
