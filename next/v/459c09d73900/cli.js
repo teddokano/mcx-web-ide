@@ -267,7 +267,8 @@ export class Commands {
     if (until) throw new Trouble('time', `${all}\n(${JSON.stringify(until)} has not come within ${seconds} s)`);
     if (!all && !seconds) return '(nothing new)';
     if (!all) throw new Trouble('time', `(the board has sent nothing new within ${seconds} s)`);
-    return all;
+    const deaf = this.#does.deaf();
+    return deaf && seconds ? `${all}\n(This came before. Nothing more comes now: ${deaf.why})` : all; // or it is taken for what the board sends now
   }
 
   #give(length, times) {
@@ -290,7 +291,7 @@ export class Commands {
 
 const help = (call) => `usage: ${call} COMMAND
 
-  status                         what is connected, what is allowed, what runs on the board. When the program has
+  status                         what is connected, in which browser, what is allowed, what runs on the board. When the program has
                                  stopped ("error: HardFault ..." in what it sends): why, and in which line
   board                          the boards: which are plugged in, which one is used
   board NAME                     use another one, such as N947: for build and all that follows.

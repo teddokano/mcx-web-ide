@@ -9,12 +9,14 @@ const LAST = 2000; // of what the board sent, to the end
 const fenced = (text) => { const fence = '`'.repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((m) => m[0].length + 1))); return `${fence}\n${text.trim()}\n${fence}`; };
 
 /** The browser and the system, as far as it says */
-async function browser() {
+export async function browser() {
   const data = navigator.userAgentData;
   if (!data) return navigator.userAgent;
-  const { platformVersion, architecture } = await data.getHighEntropyValues(['platformVersion', 'architecture']).catch(() => ({}));
-  const brands = data.brands.filter((b) => !/not.?a.?brand/i.test(b.brand)).map((b) => `${b.brand} ${b.version}`);
-  return `${brands.join(', ')}; ${[data.platform, platformVersion, architecture].filter(Boolean).join(' ')}`;
+  const { platformVersion = '', architecture, fullVersionList } = await data.getHighEntropyValues(['platformVersion', 'architecture', 'fullVersionList']).catch(() => ({}));
+  const all = (fullVersionList ?? data.brands).filter((b) => !/not.?a.?brand/i.test(b.brand));
+  const named = all.filter((b) => b.brand !== 'Chromium'); // it is in all of those
+  const system = data.platform === 'Windows' && parseInt(platformVersion, 10) > 0 ? [`Windows ${parseInt(platformVersion, 10) >= 13 ? 11 : 10}`] : [data.platform, platformVersion];
+  return `${(named.length ? named : all).map((b) => `${b.brand} ${b.version}`).join(', ')}; ${[...system, architecture].filter(Boolean).join(' ')}`;
 }
 
 /** In English, but for what the page itself says: whoever reads it may have another language */

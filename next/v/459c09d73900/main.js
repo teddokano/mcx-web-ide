@@ -2628,7 +2628,7 @@ const forCommands = {
     return { soon, why: !('serial' in navigator) ? 'This browser cannot use serial ports.'
       : !boardHere ? 'The board is not plugged in, or the person has not yet chosen it in the page.'
         : soon ? 'The port of the board has not been found.'
-          : $('talk').hidden ? 'The serial monitor of the page is closed. It opens with an upload of a sketch that uses Serial, or when the person opens it.'
+          : $('talk').hidden ? 'The serial monitor of the page is closed. It opens with an upload of a sketch that uses Serial, or when the person opens it, or with "view serial=open".'
             : trouble === 'busy' ? 'Another program uses the serial port of the board.'
               : 'The page has no serial port for the board. Ask the person to choose it there, below the board.' };
   },
