@@ -331,6 +331,8 @@ dialog .close { font-size: 1.2rem; padding: 0 .6rem; }
 #name-text[aria-invalid=true] { border-color: var(--bad); outline-color: var(--bad); }
 .wrong { color: var(--bad); font-weight: 600; }
 .wrong:empty { display: none; }
+#desk-ok { color: var(--good); font-weight: 600; }
+#desk-ok:empty { display: none; }
 #open-folder, #more-examples, #usual { border-color: var(--edge); }
 #more-examples { margin-top: .8rem; }
 .cards { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
