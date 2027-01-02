@@ -4,282 +4,634 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>mcx-web-ide user manual</title>
-<meta name="description" content="How to write and run programs for NXP FRDM-MCX boards entirely in the browser.">
+<meta name="description" content="How to use mcx-web-ide, a development environment for NXP&#x27;s FRDM-MCX boards in which you write, build and run programs with nothing but a browser.">
 <meta name="color-scheme" content="light dark">
 <link rel="alternate" hreflang="en" href="https://teddokano.github.io/mcx-web-ide/manual/">
 <link rel="alternate" hreflang="ja" href="https://teddokano.github.io/mcx-web-ide/manual/index.ja.html">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header><p class="languages"><b>English</b> · <a href="./index.ja.html" lang="ja" hreflang="ja">日本語</a></p>
-<h1>mcx-web-ide user manual</h1>
-<p>How to write and run programs for NXP FRDM-MCX boards entirely in the browser.</p>
+<header><h1>mcx-web-ide user manual</h1>
+<p>How to use mcx-web-ide, a development environment for NXP&#x27;s FRDM-MCX boards in which you write, build and run programs with nothing but a browser.</p>
 <p class="release">For version 0.2.0 of the page<a class="go" href="../">Open mcx-web-ide</a></p></header>
-<nav aria-label="Contents"><h2>Contents</h2><ol>
-<li><a href="#need">What you need</a></li>
-<li><a href="#first">Your first program</a></li>
-<li><a href="#screen">The screen</a></li>
-<li><a href="#sketch">Writing a sketch</a></li>
-<li><a href="#build">Building and uploading</a></li>
-<li><a href="#serial">Serial Monitor and plotter</a></li>
-<li><a href="#variables">Watching variables</a></li>
-<li><a href="#libraries">Libraries</a></li>
-<li><a href="#share">Sharing, and opening from GitHub</a></li>
-<li><a href="#ai">Working with an AI</a></li>
-<li><a href="#look">Colors, fonts and language</a></li>
-<li><a href="#keys">Keys</a></li>
-<li><a href="#trouble">When something does not work</a></li>
-<li><a href="#data">Your data, and versions</a></li>
-</ol></nav>
+<nav aria-label="Contents"><p class="languages"><b>English</b> · <a href="./index.ja.html" lang="ja" hreflang="ja">日本語</a></p>
+<details open><summary>Contents</summary><ol>
+<li><a href="#need">What you need</a><ol><li><a href="#boards">Supported boards</a></li><li><a href="#cable">USB cable</a></li><li><a href="#browser">Computer and browser</a></li><li><a href="#download">What the first build downloads</a></li><li><a href="#tested">What has been tested</a></li></ol></li>
+<li><a href="#first">Your first program</a><ol><li><a href="#openpage">Open the page and choose a view</a></li><li><a href="#plug">Connect the board</a></li><li><a href="#firstrun">Upload and run</a></li><li><a href="#permission">Why you choose “MCU-LINK…” twice</a></li><li><a href="#lessons">What to try next</a></li><li><a href="#noboard">If you have no board yet</a></li></ol></li>
+<li><a href="#screen">The screen</a><ol><li><a href="#beginner">View for beginners</a></li><li><a href="#experienced">View for experienced users</a></li><li><a href="#rail">Bar on the left</a></li><li><a href="#menu">Menu</a></li><li><a href="#custom">Your own view (Custom)</a></li><li><a href="#layout">Sizes and arrangement of the panes</a></li><li><a href="#names">What the two views call things</a></li></ol></li>
+<li><a href="#sketch">Writing a sketch</a><ol><li><a href="#new">Start a new one</a></li><li><a href="#opening">Open a sketch</a></li><li><a href="#examples">Use the examples</a></li><li><a href="#files">Use several files</a></li><li><a href="#autosave">Automatic saving</a></li><li><a href="#save">Save to a folder</a></li><li><a href="#backup">Export all sketches</a></li><li><a href="#mistakes">Find and fix mistakes</a></li><li><a href="#find">Find and replace</a></li><li><a href="#tidy">Auto format</a></li></ol></li>
+<li><a href="#build">Building and uploading</a><ol><li><a href="#run">Verify, upload and reset</a></li><li><a href="#board">Choose a board</a></li><li><a href="#several">Connect several boards</a></li><li><a href="#output">Read the output</a></li><li><a href="#settings">Build settings</a></li><li><a href="#made">Download the built files</a></li><li><a href="#stop">When the program stops</a></li></ol></li>
+<li><a href="#serial">Serial monitor</a><ol><li><a href="#port">Connection</a></li><li><a href="#heard">Display and controls</a></li><li><a href="#sending">Send text</a></li><li><a href="#record">Save what has been received</a></li><li><a href="#plot">View as a graph</a></li></ol></li>
+<li><a href="#variables">Watching variables</a><ol><li><a href="#watch">Show them</a></li><li><a href="#table">Read the table</a></li><li><a href="#trace">View as a graph</a></li><li><a href="#which">Which variables can be shown</a></li><li><a href="#pace">How often they are read</a></li></ol></li>
+<li><a href="#libraries">Libraries</a><ol><li><a href="#bundled">Ready to use</a></li><li><a href="#addgithub">Add one from GitHub</a></li><li><a href="#addzip">Add one from a .zip</a></li><li><a href="#manage">Manage what you have added</a></li><li><a href="#unfit">Libraries that do not work</a></li></ol></li>
+<li><a href="#share">Sharing a sketch</a><ol><li><a href="#link">Hand over a link</a></li><li><a href="#github">Open a sketch on GitHub</a></li><li><a href="#readme">Put a link in a README</a></li></ol></li>
+<li><a href="#ai">Getting help from an AI</a><ol><li><a href="#ways">Three ways</a></li><li><a href="#chat">Way 1: copy and paste with a chat</a></li><li><a href="#folder">Way 2: share a folder and let the AI use the commands</a></li><li><a href="#rules">Who changes what, and saving</a></li><li><a href="#commands">Commands</a></li><li><a href="#allow">Permission to use the board</a></li><li><a href="#lan">Way 3: from another computer in the same LAN</a></li></ol></li>
+<li><a href="#look">Appearance</a><ol><li><a href="#theme">Themes and colors</a></li><li><a href="#owntheme">Make your own theme</a></li><li><a href="#font">Fonts and sizes</a></li><li><a href="#language">Language</a></li></ol></li>
+<li><a href="#keys">Keyboard shortcuts</a><ol><li><a href="#keysall">In every view</a></li><li><a href="#keysmore">In the view for experienced users</a></li><li><a href="#keysedit">While you write code</a></li><li><a href="#window">More keys in a window of its own</a></li></ol></li>
+<li><a href="#trouble">When something goes wrong</a><ol><li><a href="#trouble_board">Cannot connect or upload</a></li><li><a href="#trouble_serial">No text or no variables</a></li><li><a href="#edge">Building is slow in Edge</a></li><li><a href="#trouble_folder">Folders cannot be used</a></li><li><a href="#trouble_ai">Working with an AI fails</a></li><li><a href="#report">Report a problem</a></li></ol></li>
+<li><a href="#data">Data and versions</a><ol><li><a href="#where">Where things are kept</a></li><li><a href="#network">What goes out</a></li><li><a href="#versions">Switch versions</a></li><li><a href="#about">About this manual</a></li></ol></li>
+</ol></details></nav>
 <main>
 <h2 id="need">What you need</h2>
-<div class="table"><table><tr><th>What</th><th>Which</th></tr>
-<tr><td>Board</td><td>FRDM-MCXA153, FRDM-MCXA156, FRDM-MCXC444, FRDM-MCXN236 or FRDM-MCXN947</td></tr>
-<tr><td>USB cable</td><td>One that carries data. Cables for charging only do not work</td></tr>
-<tr><td>Computer and browser</td><td>Chrome or Edge on a PC, version 129 or later. Firefox and Safari cannot write to the board</td></tr>
-<tr><td>Internet</td><td>The first build downloads about 22.5 MB. After that, what the browser has kept is used</td></tr>
+<p>A board, a USB cable and a computer are all you need. There is nothing to install and no account to create.</p>
+<h3 id="boards">Supported boards</h3>
+<div class="table"><table><tr><th>Board</th><th>CPU</th><th>Memory for your sketch (flash / RAM)</th><th>Sensor on the board</th></tr>
+<tr><td>FRDM-MCXA153</td><td>Cortex-M33, 96 MHz</td><td>112 KB / 24 KB</td><td>Temperature</td></tr>
+<tr><td>FRDM-MCXA156</td><td>Cortex-M33, 96 MHz</td><td>1,008 KB / 120 KB</td><td>Temperature</td></tr>
+<tr><td>FRDM-MCXC444</td><td>Cortex-M0+, 48 MHz</td><td>248 KB / 32 KB</td><td>Accelerometer</td></tr>
+<tr><td>FRDM-MCXN236</td><td>Cortex-M33, 150 MHz</td><td>960 KB / 224 KB</td><td>Accelerometer</td></tr>
+<tr><td>FRDM-MCXN947</td><td>Cortex-M33, 150 MHz</td><td>1,984 KB / 384 KB</td><td>Temperature</td></tr>
 </table></div>
-<ul><li>There is nothing to install</li>
-<li>On Linux, USB has to be set up once: <a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.md">Setting up Linux</a></li>
-<li>Tried with: Chrome on a Mac (all five boards), and Chrome on Windows 11 and Linux (uploading and the Serial Monitor, with an FRDM-MCXA153). With Edge on Windows, building, uploading and the graph of variables have been tried</li>
+<p class="care">The pins of these boards work at 3.3 V. Connecting a 5 V signal directly can damage the board.</p>
+<h3 id="cable">USB cable</h3>
+<p>Use a cable that carries data. With a charge-only cable, the computer does not see the board.</p>
+<p>The board has two USB connectors. Hold it with the connectors at the top, and use the one <strong>on the right, marked “MCU-Link”</strong>. That one cable is enough for uploading and for exchanging text.</p>
+<h3 id="browser">Computer and browser</h3>
+<div class="table"><table><tr><th>Browser</th><th>Does it work?</th></tr>
+<tr><td>Chrome on a computer</td><td>Yes (version 129 or later)</td></tr>
+<tr><td>Edge on a computer</td><td>Yes (version 129 or later). One of its settings can make <a href="#edge">building slow</a></td></tr>
+<tr><td>Firefox, Safari</td><td>They cannot upload to the board, because they lack the feature for using USB devices (WebUSB). You can still edit and verify code</td></tr>
+</table></div>
+<p>Linux needs a one-time setup before USB devices can be used. See <a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.md">Setting up Linux</a>.</p>
+<h3 id="download">What the first build downloads</h3>
+<p>The first time you build, the browser downloads <strong>about 22.5 MB</strong> of parts that building needs. There are two of them.</p>
+<div class="table"><table><tr><th>Part</th><th>What it does</th><th>Size</th></tr>
+<tr><td>Compiler and linker</td><td>They turn your code into a form that the microcontroller can run. They are the development tools clang and lld, made to work inside a browser</td><td>About 19.5 MB</td></tr>
+<tr><td>Core for the board</td><td>The code behind Arduino functions such as <code>digitalWrite()</code> and <code>Serial</code> (mcx-arduino-core and the standard libraries). Each kind of board has its own</td><td>About 3 MB</td></tr>
+</table></div>
+<p>Nothing is installed on your computer: the parts are kept inside the browser. Later builds use them from there and start at once. If you clear the browser's data, the next build downloads them again.</p>
+<p>A few more things are downloaded when they are first needed.</p>
+<ul><li>The core for another kind of board: about 3 MB for each kind</li>
+<li>The tool that writes to the board: about 3.5 MB</li>
+<li>The tool for auto format: about 1 MB</li>
 </ul>
-<p class="care">Uploading a sketch replaces the program that is on the board.</p>
+<p>Building happens inside the browser, but opening the page needs an internet connection.</p>
+<h3 id="tested">What has been tested</h3>
+<div class="table"><table><tr><th>Environment</th><th>What was tried</th></tr>
+<tr><td>Chrome on a Mac</td><td>All five kinds of boards: uploading, serial monitor, variables</td></tr>
+<tr><td>Chrome on Windows 11</td><td>FRDM-MCXA153: uploading, serial monitor, variables, saving to a folder</td></tr>
+<tr><td>Edge on Windows 11</td><td>FRDM-MCXA153: uploading and the graph of variables</td></tr>
+<tr><td>Chrome on Linux</td><td>FRDM-MCXA153: uploading, serial monitor, reading variables</td></tr>
+</table></div>
 <h2 id="first">Your first program</h2>
-<p>This runs the example that blinks an LED.</p>
+<p>Let's run an example on the board that blinks the green LED.</p>
+<p class="care">Uploading erases the program that is on the board now and puts the new one in its place.</p>
+<h3 id="openpage">Open the page and choose a view</h3>
 <ol start="1"><li>Open <a href="https://teddokano.github.io/mcx-web-ide/">https://teddokano.github.io/mcx-web-ide/</a> in Chrome or Edge</li>
-<li>Choose a view to begin with. If in doubt, take <b class="ui">For beginners</b>. You can change it at any time</li>
+<li>Choose the view to start with. If you are not sure, take <b class="ui">For beginners</b>. You can change it at any time</li>
 </ol>
-<figure><img src="./pictures/welcome.en.webp" width="1160" height="720" alt="What you see at first" loading="lazy"><figcaption>What you see at first</figcaption></figure>
-<ol start="3"><li>Connect the board with the USB cable. With the USB connectors at the top, use the one <strong>on the right, marked “MCU-Link”</strong></li>
-<li>Press <b class="ui">Run on the board</b></li>
-<li>In the list that the browser shows, choose “MCU-LINK…” and press “Connect”. The list comes up only the first time that you use the board</li>
-<li>Then choose the port for the text from the board as well: press <b class="ui">Choose the port</b> and choose “MCU-LINK…” once more. This, too, is needed only once for each board</li>
+<figure><img src="./pictures/welcome.en.webp" width="1160" height="720" alt="The page when opened for the first time" loading="lazy"><figcaption>The page when opened for the first time</figcaption></figure>
+<h3 id="plug">Connect the board</h3>
+<p>Connect the “MCU-Link” connector of the board to your computer. If you are not sure which one it is, look at the drawing of the board on the right of the page: the place for the cable glows.</p>
+<h3 id="firstrun">Upload and run</h3>
+<ol start="1"><li>Click <b class="ui">Run on the board</b></li>
+<li>When the browser shows a list of devices, choose “MCU-LINK…” and click “Connect”</li>
+<li>When writing has finished, the program starts. Then click <b class="ui">Choose the port</b> and choose “MCU-LINK…” once more, so that the page can show the text that the board sends</li>
 </ol>
-<p>When the green LED blinks and the text from the board appears at the lower right, it works.</p>
-<figure><img src="./pictures/running.en.webp" width="1160" height="720" alt="The program is running" loading="lazy"><figcaption>The program is running</figcaption></figure>
-<p>Now change the code as the yellow box <b class="ui">Try this</b> says, and press <b class="ui">Run on the board</b> again.</p>
-<ul><li>If there is no “MCU-LINK…” in the list, see <a href="#trouble">When something does not work</a></li>
-<li>If you have no board yet, <b class="ui">Try without a board</b> in the menu gives you one inside the browser</li>
-</ul>
+<p>It worked if the green LED blinks and the number of blinks appears at the bottom right.</p>
+<figure><img src="./pictures/running.en.webp" width="1160" height="720" alt="The example running" loading="lazy"><figcaption>The example running</figcaption></figure>
+<p>If “MCU-LINK…” is not in the list, see <a href="#trouble_board">Cannot connect or upload</a>.</p>
+<h3 id="permission">Why you choose “MCU-LINK…” twice</h3>
+<p>Browsers ask for your permission so that no page can use a device on its own. Writing to the board (USB) and receiving its text (serial port) are separate features, and each needs a permission.</p>
+<p>You give each one only once: after that the page connects by itself. Permissions are for one board at a time. When you use a second board for the first time, even one of the same kind, you choose it again.</p>
+<h3 id="lessons">What to try next</h3>
+<p>Once it runs, look at <b class="ui">Try this</b> in the yellow box. It tells you what to change in the code and what will happen. After the change, click <b class="ui">Run on the board</b> again.</p>
+<p>There are five examples that need no wiring. You find them in <b class="ui">Open</b>.</p>
+<div class="table"><table><tr><th>Example</th><th>What it does</th><th>Boards</th></tr>
+<tr><td><b class="ui">Blink an LED</b></td><td>Blinks the LED and sends the count to the computer</td><td>All</td></tr>
+<tr><td><b class="ui">Light it with a button</b></td><td>Lights the LED while a button is held down</td><td>All</td></tr>
+<tr><td><b class="ui">See the temperature as a graph</b></td><td>Draws a graph of the temperature sensor on the board</td><td>A153, A156, N947</td></tr>
+<tr><td><b class="ui">See the tilt as a graph</b></td><td>Draws a graph of the accelerometer on the board</td><td>C444, N236</td></tr>
+<tr><td><b class="ui">Change the LED&#x27;s color with a letter</b></td><td>Changes the color of the LED when you send a letter</td><td>All</td></tr>
+</table></div>
+<h3 id="noboard">If you have no board yet</h3>
+<p>Choose <b class="ui">Try without a board</b> in the menu. It opens another page, MCX Playground, where sketches run on a virtual board inside the browser. In mcx-web-ide, too, you can write code and check that it builds without a board.</p>
 <h2 id="screen">The screen</h2>
-<p>There are two views, and you can switch between them at any time in the line at the bottom. Both can do the same. They differ in what they show, and in their words.</p>
-<h3>For beginners</h3>
+<p>There are three views: <b class="ui">For beginners</b>, <b class="ui">For experienced users</b>, and <b class="ui">Custom</b>, which you put together yourself. The code and the boards are the same in all of them.</p>
+<h3 id="beginner">View for beginners</h3>
 <figure><img src="./pictures/beginner.en.webp" width="1160" height="720" alt="The view for beginners" loading="lazy"><figcaption>The view for beginners</figcaption></figure>
-<ol start="1"><li><strong><b class="ui">Run on the board</b></strong> builds, writes and starts the program in one go. Below it you see the state, and what to do next</li>
-<li><strong>The picture of the board</strong> shows where the cable goes, and the LEDs, buttons and pins that the code uses. Press the name of the board to choose another one</li>
-<li><strong>The code</strong>: click on a function or a constant, and the line below says what it means</li>
+<ol start="1"><li><strong><b class="ui">Open</b></strong>: opens your programs and the examples. A new program starts here too</li>
+<li><strong>Name of the program</strong>: click it to change it</li>
 <li><strong><b class="ui">Menu</b></strong>: saving, sharing, libraries, asking an AI, settings and more</li>
-<li><strong>Language and view</strong>. The number at the right is the version of the page</li>
+<li><strong>Code</strong>: you write your program here. A mistake is explained right below its line</li>
+<li><strong>Drawing of the board</strong>: shows where the cable goes, and the LEDs, buttons and pins that the code uses. Click the name of the board to choose another one</li>
+<li><strong><b class="ui">Run on the board</b></strong>: builds the program, writes it to the board and starts it</li>
+<li><strong>Guide</strong>: says how things stand and what to do next. While a program runs, text and graphs from the board appear below it</li>
+<li><strong>Meaning of the code</strong>: click a function or a constant in the code to see what it does</li>
+<li><strong>Language and view</strong>: change them at any time</li>
+<li><strong>Version</strong>: click it to read what has changed or to switch to an earlier version</li>
 </ol>
-<h3>For experienced users</h3>
-<p>This view is for those who know the Arduino IDE. The buttons are icons: point at one to see its name.</p>
+<h3 id="experienced">View for experienced users</h3>
+<p>This view is for people who know the Arduino IDE. The buttons are icons: point at one to see its name and its shortcut.</p>
 <figure><img src="./pictures/experienced.en.webp" width="1160" height="720" alt="The view for experienced users" loading="lazy"><figcaption>The view for experienced users</figcaption></figure>
-<ol start="1"><li><strong><b class="ui">Verify</b></strong> only builds the sketch. It needs no board</li>
-<li><strong><b class="ui">Upload</b></strong> builds and uploads. The round arrow beside it is <b class="ui">Reset Board</b></li>
-<li><strong>The board</strong> in use. The green dot says that it is connected</li>
-<li><strong>The bar on the left</strong>: <b class="ui">New</b>, <b class="ui">Open</b>, <b class="ui">Save</b>, <b class="ui">Examples</b>, <b class="ui">Libraries</b>, <b class="ui">Find</b>, <b class="ui">Format</b> and <b class="ui">Ask an AI</b>. At its bottom are the <b class="ui">Settings</b></li>
-<li><strong>The code</strong>. The tabs above it are the files; “+” adds one</li>
-<li><strong>The output</strong>: memory used, time taken, and errors</li>
-<li><strong><b class="ui">Serial Monitor</b></strong>: text to and from the board</li>
+<ol start="1"><li><strong>Bar on the left</strong>: new, save and other things you do often (<a href="#rail">next section</a>). The button at the top hides and shows the bar</li>
+<li><strong><b class="ui">Verify</b></strong>: checks that the code builds. No board is needed</li>
+<li><strong><b class="ui">Upload</b></strong>: builds the sketch and writes it to the board</li>
+<li><strong><b class="ui">Reset Board</b></strong>: starts the program on the board from the beginning</li>
+<li><strong>Board</strong>: choose the board to use. A green dot means that it is connected</li>
+<li><strong>Name of the sketch</strong>: click it to change it</li>
 <li>Shows or hides the <strong><b class="ui">Serial Monitor</b></strong></li>
-<li>Shows or hides the <strong><b class="ui">Variables</b></strong>. The “⌄” beside it arranges the two</li>
-<li><strong>The line at the bottom</strong>: cursor, board, core version, build settings, language and view</li>
+<li>Shows or hides the <strong><b class="ui">Variables</b></strong></li>
+<li>Arranges the two panes: <strong><b class="ui">Arrange the Serial Monitor and the variables</b></strong></li>
+<li><strong><b class="ui">Menu</b></strong>: everything can be reached from here as well</li>
+<li><strong>Tabs</strong>: switch between the files of the sketch. “+” adds a file</li>
+<li><strong>Code</strong></li>
+<li><strong>Output</strong>: memory used, time taken, errors and so on</li>
+<li><strong><b class="ui">Serial Monitor</b></strong>: exchanges text with the board</li>
+<li><strong>Bottom line</strong>: cursor position, build settings, language, view and version. Click them to change them</li>
 </ol>
-<p>Drag the edges between the areas to change their sizes. A double-click sets them back.</p>
-<h3>Your own view</h3>
-<p>Choose <b class="ui">Custom</b> in the line at the bottom to decide for each part whether it is shown, and where.</p>
-<h3>The names in the two views</h3>
-<p>The rest of this manual uses the words of the view for experienced users. A “sketch” is a program, as Arduino calls it.</p>
-<div class="table"><table><tr><th>Experienced users</th><th>Beginners</th></tr>
+<h3 id="rail">Bar on the left</h3>
+<p>These are the buttons at the left edge of the view for experienced users, from top to bottom.</p>
+<div class="table"><table><tr><th>Button</th><th>What it does</th></tr>
+<tr><td><b class="ui">New</b></td><td>Starts an empty sketch</td></tr>
+<tr><td><b class="ui">Open</b></td><td>Opens a saved sketch, a folder or a sketch on GitHub</td></tr>
+<tr><td><b class="ui">Save</b></td><td>Saves to a folder on your computer</td></tr>
+<tr><td><b class="ui">Examples</b></td><td>Finds example sketches</td></tr>
+<tr><td><b class="ui">Libraries</b></td><td>Adds and removes libraries</td></tr>
+<tr><td><b class="ui">Find</b></td><td>Finds and replaces text</td></tr>
+<tr><td><b class="ui">Format</b></td><td>Puts the indents and spaces of the code in order</td></tr>
+<tr><td><b class="ui">Ask an AI</b></td><td>Writes and fixes code with the help of an AI</td></tr>
+<tr><td><b class="ui">Settings</b> (at the bottom)</td><td>Build settings, appearance and the default folder</td></tr>
+</table></div>
+<h3 id="menu">Menu</h3>
+<p>The button at the top right opens it. On the right of each item is the shortcut that you can use now.</p>
+<figure><img src="./pictures/menu.en.webp" width="352" height="676" alt="The menu in the view for experienced users" loading="lazy"><figcaption>The menu in the view for experienced users</figcaption></figure>
+<h3 id="custom">Your own view (Custom)</h3>
+<p>With <b class="ui">Custom</b> you decide these things one by one.</p>
+<ul><li>Where the buttons and the output go (at the top or in the bar on the left, below the code or in a column on the right)</li>
+<li>What is shown: the drawing of the board, the meaning of the code, the output, the bottom line and so on</li>
+<li>Whether the buttons are icons or words</li>
+<li>The wording: plain words, or those that the Arduino IDE and other tools use</li>
+<li>Whether to use the same shortcuts as the Arduino IDE</li>
+</ul>
+<p>The first time, it begins as a copy of the view that you were using. To start over, use <b class="ui">Start again</b> in <b class="ui">Appearance</b>: it goes back to the shape of one of the other two views.</p>
+<h3 id="layout">Sizes and arrangement of the panes</h3>
+<ul><li>Drag the border between two panes to change their sizes. Double-click it to get the usual size back</li>
+<li>“⌄” at the top right lets you put the serial monitor and the variables one above the other or side by side, and choose which comes first. You can also drag the two buttons themselves</li>
+<li>“⌄” at the right of the heading of the output folds it away. It opens by itself when there is an error</li>
+</ul>
+<h3 id="names">What the two views call things</h3>
+<p>The same feature has different names in the two views. <strong>From here on, this manual uses the words of the view for experienced users.</strong> “Sketch” is what Arduino calls a program.</p>
+<div class="table"><table><tr><th>For experienced users</th><th>For beginners</th></tr>
 <tr><td><b class="ui">Upload</b></td><td><b class="ui">Run on the board</b></td></tr>
 <tr><td><b class="ui">Verify/Compile</b></td><td><b class="ui">Check that it can be built</b></td></tr>
 <tr><td><b class="ui">Serial Monitor</b></td><td><b class="ui">From the board</b></td></tr>
 <tr><td><b class="ui">Examples</b></td><td><b class="ui">More examples</b></td></tr>
 <tr><td><b class="ui">Save to Folder</b></td><td><b class="ui">Save to this computer</b></td></tr>
 <tr><td><b class="ui">Share as Link</b></td><td><b class="ui">Give it to somebody as a link</b></td></tr>
+<tr><td><b class="ui">Find and Replace</b></td><td><b class="ui">Find and replace text</b></td></tr>
 <tr><td><b class="ui">Auto Format</b></td><td><b class="ui">Tidy up the code</b></td></tr>
 <tr><td><b class="ui">Manage Libraries</b></td><td><b class="ui">Add a library</b></td></tr>
+<tr><td><b class="ui">Watch Variables</b></td><td><b class="ui">See the variables</b></td></tr>
+<tr><td><b class="ui">Default Folder</b></td><td><b class="ui">Folder to save in</b></td></tr>
 <tr><td><b class="ui">Build Settings</b></td><td><b class="ui">More settings</b></td></tr>
 </table></div>
 <h2 id="sketch">Writing a sketch</h2>
-<h3>Starting and opening</h3>
-<ul><li><b class="ui">New</b> makes an empty sketch</li>
-<li><b class="ui">Open</b> has the sketches that you have made, examples that need no wiring, and folders on your computer. For <b class="ui">Open Folder</b>, choose a folder with an <code>.ino</code> of the same name in it, as in the Arduino IDE</li>
-<li><b class="ui">Examples</b> searches the examples of the core and its libraries</li>
+<h3 id="new">Start a new one</h3>
+<p><b class="ui">New</b> gives you an empty sketch. Click its name at the top of the page to change it. In the view for experienced users, the <code>.ino</code> file gets the new name too (but no longer once the sketch is in a folder).</p>
+<h3 id="opening">Open a sketch</h3>
+<p><b class="ui">Open</b> shows this dialog.</p>
+<figure><img src="./pictures/shelf.en.webp" width="768" height="317" alt="The dialog for opening a sketch" loading="lazy"><figcaption>The dialog for opening a sketch</figcaption></figure>
+<ul><li><strong><b class="ui">Saved sketches</b></strong>: the sketches that are kept in this browser. Click one to open it</li>
+<li><strong><b class="ui">Open Folder</b></strong>: opens a folder on your computer. Choose one that has the same name as the <code>.ino</code> in it, such as <code>Blink/Blink.ino</code>, as the Arduino IDE does</li>
+<li><strong>The field for an address</strong>: paste a shared link or an address on GitHub (<a href="#github">Open a sketch on GitHub</a>)</li>
 </ul>
-<h3>Saving</h3>
-<p><strong>What you write is saved in the browser by itself.</strong> It is there the next time, even if you never press a button for it.</p>
-<p>If you clear the browser’s data, it goes too. Keep what matters in one of these ways:</p>
-<ul><li><b class="ui">Save to Folder</b> (Ctrl/⌘ + S) writes a folder in the form of the Arduino IDE. The core version, the settings and the libraries go into <code>sketch.yaml</code>. Set a <b class="ui">Default Folder</b>, and you are not asked where each time</li>
-<li><b class="ui">Export all (.zip)</b> (under <b class="ui">Open</b>) puts all your sketches into one file. <b class="ui">Import from an exported file</b> brings them back</li>
+<p>Files have to be in UTF-8. Convert others in another editor before you open them here.</p>
+<h3 id="examples">Use the examples</h3>
+<p><b class="ui">Examples</b> lists basic examples that need no wiring, those of the libraries you have added, and those that come with the core. Narrow the list with words from the name or the description, such as “servo” or “temperature”.</p>
+<p>Opening an example makes a copy for you, so change it as you like. For the basic examples, <b class="ui">Restore Original Example</b> in the menu brings back the original.</p>
+<h3 id="files">Use several files</h3>
+<p>“+” beside the tabs adds a file to the sketch.</p>
+<ul><li>It can be code, such as <code>.ino</code>, <code>.h</code>, <code>.cpp</code> and <code>.c</code>, or <code>.txt</code>, <code>.md</code> and <code>.json</code>. A name without an extension becomes an <code>.ino</code></li>
+<li>A name such as <code>src/filter.cpp</code> puts the file into a folder. Files directly in the sketch and those in <code>src</code> are compiled, as in the Arduino IDE</li>
+<li><b class="ui">Delete</b> on a tab only takes the file out of the sketch. If it has been saved to a folder, it stays there</li>
 </ul>
-<h3>Finding mistakes</h3>
-<p>When you stop typing for a moment, the code is compiled in the background, and mistakes are shown in their line. Where the page knows the remedy, one press puts it right.</p>
-<figure><img src="./pictures/mistake.en.webp" width="1117" height="481" alt="A mistake is shown" loading="lazy"><figcaption>A mistake is shown</figcaption></figure>
-<h3>Help with writing</h3>
-<ul><li><b class="ui">Find and Replace</b>: Ctrl/⌘ + F</li>
-<li><b class="ui">Auto Format</b> puts indents and spaces in order. What the code does stays the same</li>
-<li>Turn lines into comments and back: Ctrl/⌘ + /</li>
-<li>What a word means: in the view for beginners, click on it in the code</li>
+<h3 id="autosave">Automatic saving</h3>
+<p><strong>What you write is saved inside the browser by itself.</strong> Even if you never save, you can go on from there the next time you open the page.</p>
+<p>But it is only in the browser you are using. Other computers and other browsers do not see it, and clearing the browser's data deletes it. Keep a copy of what matters on your computer, in one of the next two ways.</p>
+<h3 id="save">Save to a folder</h3>
+<p><b class="ui">Save to Folder</b> (Ctrl + S, or ⌘S on a Mac) saves the sketch to a folder on your computer. The first time, you choose where.</p>
+<ul><li>The folder has the form that the Arduino IDE uses, so you can open it there as it is</li>
+<li>The board, the version of the core, the build settings and the libraries are written to a file named <code>sketch.yaml</code></li>
+<li>Libraries that you added from a <code>.zip</code> or from GitHub are saved along with it, as copies</li>
+<li>The page writes to the folder only when you save. It never changes your files on its own</li>
 </ul>
+<p>If you set <b class="ui">Default Folder</b> in the menu, you need not choose a place for each new sketch. The sketchbook folder of the Arduino IDE will do as well.</p>
+<h3 id="backup">Export all sketches</h3>
+<p><b class="ui">Export all (.zip)</b>, in <b class="ui">Open</b>, writes all the sketches in the browser to one <code>.zip</code> file. Use it when you move to another computer, or as a backup before you clear the browser's data.</p>
+<p><b class="ui">Import from an exported file</b> brings them back. Those that are already there are not added twice.</p>
+<h3 id="mistakes">Find and fix mistakes</h3>
+<p>When you stop typing for a moment, the page compiles the code in the background and explains a mistake below its line. Where the correction is clear, there is also a button: click it, and the mistake is fixed.</p>
+<figure><img src="./pictures/mistake.en.webp" width="1117" height="481" alt="A mistake explained, with a button to fix it" loading="lazy"><figcaption>A mistake explained, with a button to fix it</figcaption></figure>
+<p>If there are several errors, begin with the first. Fixing it often makes the others disappear.</p>
+<h3 id="find">Find and replace</h3>
+<p><b class="ui">Find and Replace</b> (Ctrl + F, or ⌘F on a Mac) searches the file that is open.</p>
+<ul><li>Enter goes to the next match, Shift + Enter to the one before, and Esc closes the bar</li>
+<li><b class="ui">Replace</b> replaces one match and <b class="ui">All</b> replaces every one. Ctrl + Z (⌘Z on a Mac) undoes it</li>
+<li>If you select some text first, it is already in the search field</li>
+</ul>
+<h3 id="tidy">Auto format</h3>
+<p><b class="ui">Auto Format</b> puts the indents (two spaces) and the spacing of the open file in order. Only spaces and line breaks change, so the code does the same as before. Ctrl + Z (⌘Z on a Mac) undoes it.</p>
+<p>If there are still errors, such as a missing <code>;</code>, the indents may come out in a way you did not expect. Fix the errors first.</p>
 <h2 id="build">Building and uploading</h2>
-<ul><li><b class="ui">Verify</b> only checks that the sketch can be built</li>
-<li><b class="ui">Upload</b> builds, writes, reads back to compare, and starts the program</li>
-<li><b class="ui">Reset Board</b> starts the program on the board from the beginning</li>
-</ul>
-<p>The build runs in your browser. Your code is not sent to a server.</p>
-<h3>Choosing the board</h3>
-<ul><li>Each sketch remembers which board it is for. Press the name of the board to change it</li>
-<li>Connect a new board with <b class="ui">Connect New Board…</b></li>
-<li>However many boards are connected, only the chosen one is written to</li>
-<li>If only another kind of board is connected, the page tells you what would be replaced</li>
-</ul>
-<h3>Size and settings</h3>
-<p><b class="ui">Build Settings</b> in the menu has these. Usually you can leave them alone.</p>
-<div class="table"><table><tr><th>Setting</th><th>When to use it</th></tr>
-<tr><td><b class="ui">Core (mcx-arduino-core)</b></td><td>A sketch works only with an earlier version</td></tr>
-<tr><td><b class="ui">Optimization</b></td><td>Take <b class="ui">Smaller (-Os)</b> when the sketch does not fit</td></tr>
-<tr><td><b class="ui">EEPROM</b></td><td>Only on boards that have the choice. <b class="ui">None (+16 KB flash)</b> leaves 16 KB more for the sketch</td></tr>
+<h3 id="run">Verify, upload and reset</h3>
+<div class="table"><table><tr><th>Button</th><th>What it does</th><th>Board</th></tr>
+<tr><td><b class="ui">Verify</b></td><td>Only checks that the sketch builds</td><td>Not needed</td></tr>
+<tr><td><b class="ui">Upload</b></td><td>Builds the sketch, writes it to the board, compares what was written and starts it</td><td>Needed</td></tr>
+<tr><td><b class="ui">Reset Board</b></td><td>Writes nothing. Starts the program on the board from the beginning</td><td>Needed</td></tr>
 </table></div>
-<p>The files that were built (<code>.elf</code> and others) can be downloaded there too.</p>
-<h3>When the program stops</h3>
-<p>If the program cannot go on, for example after writing beyond the end of an array, the red LED blinks. The page shows the line where it stopped, and why.</p>
-<h2 id="serial">Serial Monitor and plotter</h2>
-<p>This is where the output of <code>Serial.print()</code> appears. It connects by itself after an upload.</p>
+<p>Do not unplug the cable while the page is writing.</p>
+<p>All building happens inside the browser. Your code is never sent to a server to be built.</p>
+<h3 id="board">Choose a board</h3>
+<p>Click the name of the board at the top of the page, or <b class="ui">Select Board</b> in the menu. Each sketch remembers which board it is for.</p>
+<ul><li>Boards that are plugged in are marked <b class="ui">connected</b></li>
+<li>To use a board for the first time, take <b class="ui">Connect New Board…</b> at the bottom of the list</li>
+<li>If only a board of another kind is plugged in, the page tells you. If you upload all the same, the sketch is changed to that board too</li>
+</ul>
+<h3 id="several">Connect several boards</h3>
+<p>However many boards are plugged in, uploading and receiving text concern only the one you have chosen. If there are two or more of the same kind, the last four characters of their serial numbers tell them apart, as in <code>FRDM-MCXA153 #1234</code>.</p>
+<p>To use several boards at the same time, open another browser window for each one, with its own sketch and its own board.</p>
+<h3 id="output">Read the output</h3>
+<p>After a build, the output shows the following.</p>
+<ul><li><strong>Flash, RAM</strong>: how large the program is and how much memory it uses, also as a part of what the board has</li>
+<li><strong>Times</strong>: how long compiling, linking, writing and comparing took</li>
+<li><strong>Warnings and errors</strong>: click one to go to that line of the code</li>
+</ul>
+<p>The button <b class="ui">Messages during the build</b>, at the right of the heading, adds everything the compiler is told and says, such as the commands.</p>
+<h3 id="settings">Build settings</h3>
+<p>They are in the menu under <b class="ui">Build Settings</b>. Most of the time there is no need to change them. Each sketch has its own.</p>
+<figure><img src="./pictures/settings.en.webp" width="688" height="475" alt="The build settings" loading="lazy"><figcaption>The build settings</figcaption></figure>
+<div class="table"><table><tr><th>Setting</th><th>What it is</th><th>When to change it</th></tr>
+<tr><td><b class="ui">Core (mcx-arduino-core)</b></td><td>The version of the code behind the Arduino functions</td><td>When a sketch runs only with an earlier version</td></tr>
+<tr><td><b class="ui">Optimization</b></td><td>Whether speed or small size comes first</td><td>When the sketch is too large for the board: take <b class="ui">Smaller (-Os)</b></td></tr>
+<tr><td><b class="ui">EEPROM</b></td><td>1 KB of storage that survives a power cut (FRDM-MCXA153 only)</td><td>When you do not use it: <b class="ui">None (+16 KB flash)</b> leaves 16 KB more for the program</td></tr>
+</table></div>
+<h3 id="made">Download the built files</h3>
+<p><b class="ui">Download</b> in the same dialog saves the <code>.elf</code> and the <code>.bin</code>. Use them to write with another tool or to look into the program with a disassembler.</p>
+<p><b class="ui">Other ways to upload</b> explains how to write the <code>.elf</code> with an external page, the Flasher of probe-web.</p>
+<h3 id="stop">When the program stops</h3>
+<p>When a program cannot go on, for example after writing beyond the end of an array, the red LED of the board blinks. The page then shows <strong>the line where it stopped and the likely cause</strong>. Fix the cause and upload again.</p>
+<p>If it stopped inside the core or a library, the page gives the name of the function. Check what your code passes to it.</p>
+<h2 id="serial">Serial monitor</h2>
+<p>Here you exchange text with the board. What the sketch sends with <code>Serial.print()</code> appears here.</p>
+<h3 id="port">Connection</h3>
+<p>While the serial monitor is open, it connects to the chosen board by itself. There is no button for it.</p>
+<ul><li>For a board that is new to the browser, click <b class="ui">Select Port</b> and choose “MCU-LINK…”. You do this once for each board</li>
+<li>Closing the monitor releases the port. Close it when another application needs the port</li>
+</ul>
+<h3 id="heard">Display and controls</h3>
 <div class="table"><table><tr><th>Control</th><th>What it does</th></tr>
-<tr><td><b class="ui">Baud rate</b></td><td>“auto” follows <code>Serial.begin()</code> in the sketch</td></tr>
-<tr><td><b class="ui">Line ending</b></td><td>What is put after the text that you send. Usually LF</td></tr>
-<tr><td><b class="ui">Timestamp</b></td><td>Puts the time of arrival before each line</td></tr>
-<tr><td><b class="ui">Autoscroll</b></td><td>Keeps the last line in sight</td></tr>
-<tr><td><b class="ui">Save Received Data</b></td><td>Lines of numbers as CSV, or all of the text as TXT</td></tr>
-<tr><td><b class="ui">Clear Output</b></td><td>Clears what has come in</td></tr>
+<tr><td><b class="ui">Show Plotter</b></td><td>Draws lines of numbers as a graph (<a href="#plot">View as a graph</a>)</td></tr>
+<tr><td><b class="ui">Baud rate</b></td><td>Leave it on the value marked “(auto)”: it follows <code>Serial.begin()</code> in the sketch</td></tr>
+<tr><td><b class="ui">Line ending</b></td><td>The line ending added to what you send. LF is right in most cases</td></tr>
+<tr><td><b class="ui">Timestamp</b></td><td>Shows the time of arrival at the start of each line</td></tr>
+<tr><td><b class="ui">Autoscroll</b></td><td>Moves to the end when a new line arrives. Switch it off to read earlier lines in peace</td></tr>
+<tr><td><b class="ui">Save Received Data</b></td><td>Saves what has been received to a file</td></tr>
+<tr><td><b class="ui">Clear Output</b></td><td>Clears what has been received, also from the record that can be saved</td></tr>
 </table></div>
-<p>To send text to the board, type it into the field at the bottom and press Enter.</p>
-<h3>Drawing a graph</h3>
-<p><b class="ui">Show Plotter</b> draws lines of numbers, up to 8 curves.</p>
+<h3 id="sending">Send text</h3>
+<p>Type into the line that begins with “›”, right below the received text, and press Enter. The sketch reads it with <code>Serial.read()</code> and the like. What you have sent is shown with “›” in front and in another color.</p>
+<h3 id="record">Save what has been received</h3>
+<p>Click <b class="ui">Save Received Data</b> and choose a format.</p>
+<ul><li><strong><b class="ui">Save as CSV</b></strong>: only the lines of numbers, as a table with the time of arrival. Spreadsheets such as Excel can open it</li>
+<li><strong><b class="ui">Save as Text</b></strong>: all of the text, just as it came</li>
+</ul>
+<p>The screen shows only the latest part, but up to about 20 million characters are kept for saving. Uploading a sketch begins a new record, so save what you need before you upload.</p>
+<h3 id="plot">View as a graph</h3>
+<p>Lines that hold only numbers can be drawn. After a few of them, the button <b class="ui">Show Plotter</b> appears: click it. Several values in a line make several curves.</p>
 <pre>23.5,40
 temp:23.5,hum:40</pre>
-<p>To name the curves, join <code>name:value</code> with commas, as in the second line.</p>
-<figure><img src="./pictures/plotter.en.webp" width="537" height="265" alt="A graph of numbers sent over serial" loading="lazy"><figcaption>A graph of numbers sent over serial</figcaption></figure>
+<p>Write <code>name:value</code>, as in the second line, to give a curve its name. In a sketch it looks like this.</p>
+<pre>Serial.print(&quot;temp:&quot;);
+Serial.print(t);
+Serial.print(&quot;,hum:&quot;);
+Serial.println(h);</pre>
+<figure><img src="./pictures/plotter.en.webp" width="537" height="265" alt="A graph of the numbers received over serial" loading="lazy"><figcaption>A graph of the numbers received over serial</figcaption></figure>
+<ul><li>There can be up to eight curves</li>
+<li>The width can be 50, 200, 1000 or 5000 lines</li>
+<li><b class="ui">Pause</b> holds the graph still. Point at a curve to read its values at that moment</li>
+<li>Lines that contain other text are not drawn</li>
+</ul>
 <h2 id="variables">Watching variables</h2>
-<p><strong>You can see the variables of the running program without stopping it, and without adding anything to the code.</strong> Press the button with the eye at the upper right, or <b class="ui">Watch Variables</b> in the menu.</p>
-<figure><img src="./pictures/table.en.webp" width="537" height="391" alt="Variables as a table" loading="lazy"><figcaption>Variables as a table</figcaption></figure>
-<ul><li><b class="ui">Details</b> adds the lowest and highest values, how often each is read, and the type</li>
+<p><strong>You can see the variables of a running program without stopping it.</strong> There is no need to add <code>Serial.print()</code> or anything else to the code.</p>
+<h3 id="watch">Show them</h3>
+<p>Click the button with the eye at the top right, or <b class="ui">Watch Variables</b> in the menu. The variables of the sketch on the board are listed, and their values follow every change.</p>
+<figure><img src="./pictures/table.en.webp" width="537" height="391" alt="The table of variables" loading="lazy"><figcaption>The table of variables</figcaption></figure>
+<p>The program on the board has to be the same as the code on the page. After changing the code, or writing to the board in another way, click <b class="ui">Upload</b> once.</p>
+<h3 id="table">Read the table</h3>
+<ul><li>Arrays, structs and classes show what is in them. If a value is too long for its place, point at it to read all of it</li>
+<li><b class="ui">Details</b> adds the columns <b class="ui">Min</b>, <b class="ui">Max</b>, <b class="ui">Reads</b> and <b class="ui">Type</b> (view for experienced users)</li>
 <li><b class="ui">Fast</b> reads a variable as often as possible</li>
-<li>Press the name of an array or a structure to see what is in it</li>
+<li><b class="ui">Clear Min/Max</b> starts the minimum and maximum anew</li>
 </ul>
-<h3>As a graph</h3>
-<p>Press <b class="ui">Graph</b>, and then the names of the variables that you want to see, up to 16.</p>
-<figure><img src="./pictures/graph.en.webp" width="537" height="391" alt="Variables as a graph" loading="lazy"><figcaption>Variables as a graph</figcaption></figure>
-<ul><li><b class="ui">Separate</b> gives each variable its own scale. <b class="ui">Overlay</b> draws them on one</li>
-<li>The width can be 5 seconds to 5 minutes</li>
-<li><b class="ui">Pause</b> holds the graph. <b class="ui">Clear</b> drops the lines so far</li>
-<li>The number at the upper right is how often the variables are really read in a second. Faster changes in between do not show</li>
-</ul>
-<h3>What can be seen, and what cannot</h3>
-<ul><li>Variables outside functions, and those that are <code>static</code>. Ordinary variables inside functions cannot be seen</li>
-<li>The program on the board has to be the same as the code in the page. If it is not, press <b class="ui">Upload</b> first</li>
-<li><strong>Reading stops while the page is hidden</strong>: when you go to another tab, minimize the window, or the display turns off. The Serial Monitor goes on receiving</li>
+<h3 id="trace">View as a graph</h3>
+<p><b class="ui">Graph</b> switches to the graph. Click the names above it to choose the variables to draw, up to 16 at a time.</p>
+<figure><img src="./pictures/graph.en.webp" width="537" height="391" alt="A graph of variables" loading="lazy"><figcaption>A graph of variables</figcaption></figure>
+<div class="table"><table><tr><th>Control</th><th>What it does</th></tr>
+<tr><td><b class="ui">Separate</b></td><td>Gives each variable a band and a scale of its own. Handy for values of very different sizes</td></tr>
+<tr><td><b class="ui">Overlay</b></td><td>Draws all of them on one scale</td></tr>
+<tr><td><b class="ui">Width of the graph</b></td><td>5, 10 or 30 seconds, or 1 or 5 minutes</td></tr>
+<tr><td><b class="ui">Pause</b></td><td>Holds the graph still. Point at a curve to read its values at that moment</td></tr>
+<tr><td><b class="ui">Clear</b></td><td>Removes the curves so far and begins anew</td></tr>
+</table></div>
+<p>For an array or a struct, click its name with the dotted outline to see its parts, and choose them one by one, such as <code>history[2]</code> or <code>place.x</code>.</p>
+<p>Each sketch remembers the variables and the width you chose, and shows them again the next time.</p>
+<h3 id="which">Which variables can be shown</h3>
+<div class="table"><table><tr><th>Variable</th><th>Shown?</th></tr>
+<tr><td>Declared outside all functions (global)</td><td>Yes</td></tr>
+<tr><td>Declared with <code>static</code> inside a function</td><td>Yes</td></tr>
+<tr><td>Other variables inside a function</td><td>No. To see one, make it <code>static</code> or move it out of the function</td></tr>
+<tr><td>One whose value never changes</td><td>The value is shown with <b class="ui">constant</b></td></tr>
+<tr><td>One that the compiler left out as not needed</td><td><b class="ui">optimized out</b> is shown in place of the value</td></tr>
+<tr><td>One whose contents are not known, such as a class of a library</td><td><b class="ui">unsupported type</b> is shown</td></tr>
+</table></div>
+<h3 id="pace">How often they are read</h3>
+<ul><li>Variables in the graph are read about 50 times a second. The real number is shown above the graph</li>
+<li>Changes that come and go between two readings are not in the graph. To catch a very short event, record it in the sketch or use an oscilloscope</li>
+<li><strong>While the page is out of sight, reading pauses</strong>: when you are in another tab, when other windows cover it completely, or when the display is off. For a long recording, keep the page in view. The serial monitor goes on receiving even then</li>
 </ul>
 <h2 id="libraries">Libraries</h2>
-<p>Servo, EEPROM, TimerOne, MsTimer2, Wire and SPI come with the core. Use them as they are.</p>
-<p>Other libraries are added to each sketch, in <b class="ui">Manage Libraries</b>:</p>
-<ul><li>paste an address on GitHub and press Enter, or</li>
-<li>choose a downloaded <code>.zip</code> with <b class="ui">Add .ZIP Library</b></li>
+<h3 id="bundled">Ready to use</h3>
+<p>These come with the core. Just <code>#include</code> them.</p>
+<ul><li><code>Wire</code> (I2C), <code>SPI</code></li>
+<li><code>Servo</code>, <code>EEPROM</code></li>
+<li><code>TimerOne</code>, <code>MsTimer2</code></li>
 </ul>
-<p>Searching Arduino’s list of libraries is off on the published page for now (Arduino has been asked). Libraries with precompiled parts (<code>.a</code>) and those made only for AVR do not work.</p>
-<h2 id="share">Sharing, and opening from GitHub</h2>
-<ul><li><b class="ui">Share as Link</b> copies a link that carries the whole sketch. The sketch is not sent to a server. Whoever opens the link gets a copy. Libraries added from a <code>.zip</code> are not in it</li>
-<li>Paste a shared link, or an address on GitHub (a repository, folder, <code>.ino</code> or gist), into the field under <b class="ui">Open</b>. This is in the view for experienced users</li>
+<h3 id="addgithub">Add one from GitHub</h3>
+<ol start="1"><li>Open <b class="ui">Manage Libraries</b></li>
+<li>Paste the address of the library on GitHub (<code>https://github.com/…</code>) into the search field and press Enter</li>
+<li>Check the version and click <b class="ui">Add</b></li>
+</ol>
+<p>The field for an address is in the view for experienced users and in Custom.</p>
+<h3 id="addzip">Add one from a .zip</h3>
+<p>Download the <code>.zip</code> of the library and choose it with <b class="ui">Add .ZIP Library</b> in <b class="ui">Manage Libraries</b>. On a GitHub page you get it from “Code” → “Download ZIP”.</p>
+<h3 id="manage">Manage what you have added</h3>
+<ul><li>Libraries belong to a sketch. To use one in another sketch, add it there too</li>
+<li><b class="ui">Manage Libraries</b> lists what you have added, and <b class="ui">Remove</b> takes it out</li>
+<li>The examples of a library can be opened from the same dialog and from <b class="ui">Examples</b></li>
+<li>If a library needs another one, its name is shown. Add that one in the same way</li>
+<li>The first build takes longer, because the library is compiled. Later builds use the result again</li>
 </ul>
-<p>A README can have a link that opens a sketch on GitHub:</p>
-<pre>https://teddokano.github.io/mcx-web-ide/#github=&lt;owner&gt;/&lt;repository&gt;/tree/&lt;branch&gt;/&lt;folder&gt;
-https://teddokano.github.io/mcx-web-ide/#gist=&lt;number&gt;</pre>
-<p class="care">Read a sketch from somebody you do not know before you upload it.</p>
-<h2 id="ai">Working with an AI</h2>
-<h3>Asking a chat AI</h3>
-<p>Press <b class="ui">Ask an AI</b> and write what you want to know.</p>
+<h3 id="unfit">Libraries that do not work</h3>
+<ul><li>Those written only for AVR boards such as the Arduino UNO, including those that use registers such as <code>PORTB</code> directly</li>
+<li>Those that come only as compiled parts (<code>.a</code>)</li>
+<li>A few that build in the Arduino IDE but give errors here. The compiler is a different one and stricter about the language</li>
+</ul>
+<p>The list of Arduino's Library Manager cannot be searched on the published page for now. We have asked Arduino about the terms of use.</p>
+<h2 id="share">Sharing a sketch</h2>
+<h3 id="link">Hand over a link</h3>
+<p><b class="ui">Share as Link</b> copies a link that opens the sketch. Paste it into a mail or a chat. Whoever opens the link gets a copy of the sketch.</p>
+<ul><li>The link itself contains the sketch. It is not stored on a server or sent to one</li>
+<li>If you change the sketch later, the link stays as it was. Copy a new one and send that</li>
+<li>The board, the version of the core, the build settings and libraries from GitHub go along. Libraries from a <code>.zip</code> do not</li>
+<li>A long sketch makes a long link, which some applications cut off. In that case, hand over the saved folder</li>
+</ul>
+<h3 id="github">Open a sketch on GitHub</h3>
+<p>Paste an address on GitHub into the field in <b class="ui">Open</b> (view for experienced users, and Custom). It can be a repository, a folder in it, an <code>.ino</code> file or a Gist. If there are several sketches, you choose from a list.</p>
+<ul><li>Only public ones can be opened</li>
+<li>You get a copy. Your changes do not go back to GitHub</li>
+<li>GitHub allows 60 readings an hour, counted together for all who share your internet connection</li>
+</ul>
+<p class="care">Read a sketch from somebody you do not know before you write it to a board.</p>
+<h3 id="readme">Put a link in a README</h3>
+<p>With an address of this form in a README, one click opens the sketch in mcx-web-ide.</p>
+<pre>https://teddokano.github.io/mcx-web-ide/#github=&lt;user&gt;/&lt;repository&gt;/tree/&lt;branch&gt;/&lt;folder&gt;
+https://teddokano.github.io/mcx-web-ide/#gist=&lt;ID of the Gist&gt;</pre>
+<h2 id="ai">Getting help from an AI</h2>
+<h3 id="ways">Three ways</h3>
+<p>Which one suits you depends on the AI you have and on how much you want to leave to it.</p>
+<div class="table"><table><tr><th>Way</th><th>AI</th><th>What it can do for you</th><th>Preparation</th></tr>
+<tr><td><a href="#chat">1. Copy and paste with a chat</a></td><td>The chat AI that you use anyway, such as ChatGPT, Claude or Gemini</td><td>Explain and correct code. You upload and test it yourself</td><td>None</td></tr>
+<tr><td><a href="#folder">2. Share a folder and let it use the commands</a></td><td>One that works on the same computer, such as Claude Code or GitHub Copilot</td><td>Correct the code, build, upload and test, over and over</td><td>Share the folder of the sketch</td></tr>
+<tr><td><a href="#lan">3. The same, from another computer in your LAN</a></td><td>One of the same kind as in 2, on another computer</td><td>The same as 2</td><td>Run <code>desk.py</code> on that computer</td></tr>
+</table></div>
+<p>“The commands” are typed commands (a CLI) with which an AI can have mcx-web-ide build, upload and so on.</p>
+<p>If this is new to you, begin with 1, which needs no preparation. When you go through many rounds of changing and testing, 2 is much easier. 3 is for when the board is plugged into one computer and the AI is on another.</p>
+<p>In none of them does the page of mcx-web-ide send anything to an AI by itself.</p>
+<h3 id="chat">Way 1: copy and paste with a chat</h3>
+<p>Click <b class="ui">Ask an AI</b> and write what you want to know or make. You can also leave it empty: if there are errors, the question is then to explain and fix them.</p>
 <figure><img src="./pictures/ai.en.webp" width="768" height="610" alt="Asking an AI" loading="lazy"><figcaption>Asking an AI</figcaption></figure>
-<ol start="1"><li><b class="ui">Copy the text</b> puts your question, the code, its errors and the facts of the board into one text. Paste it into the AI that you use</li>
-<li>Copy the whole answer and paste it into the lower field. Look at the changes, then press <b class="ui">Apply</b>. <b class="ui">Undo</b> takes them back</li>
+<ol start="1"><li>Click <b class="ui">Copy the text</b>. Your question, the code, its errors, the facts of the board (which pins can do what, how the LEDs are switched on) and the received text become one text</li>
+<li>Paste it into the chat and send it</li>
+<li>Copy the whole answer, with its explanations</li>
+<li>Return to mcx-web-ide and paste it under <b class="ui">2. Take the answer</b>. The page picks out the code and shows in color what would change</li>
+<li>Look it over and click <b class="ui">Apply</b>. If it does not work as you hoped, <b class="ui">Undo</b> brings back what you had</li>
 </ol>
-<p>The page itself sends nothing to any AI.</p>
-<h3>An AI that changes the files itself</h3>
-<p>You can connect an AI that works on files in a folder, such as Claude Code or GitHub Copilot.</p>
-<ol start="1"><li>Open <b class="ui">AI on This Computer (Claude Code, GitHub Copilot…)</b> at the bottom of <b class="ui">Ask an AI</b>, and press <b class="ui">Connect</b></li>
-<li>Start the AI in that folder, and give it the text from <b class="ui">Copy the text for the AI</b> first</li>
+<figure><img src="./pictures/answer.en.webp" width="768" height="664" alt="The answer pasted, and what would change" loading="lazy"><figcaption>The answer pasted, and what would change</figcaption></figure>
+<ul><li>Before copying, you can open the line below <b class="ui">Copy the text</b> to read the whole text. If the code seems to contain a password, the page warns you. Delete it before sending if you do not want to hand it over</li>
+<li>If the answer has only a piece of the code and it is not clear where it belongs, the button <b class="ui">Copy a Request for Full Files</b> appears. Copy that request and send it to the same AI</li>
+</ul>
+<h3 id="folder">Way 2: share a folder and let the AI use the commands</h3>
+<p><strong>Why a folder is shared.</strong> For your safety, a page in a browser cannot be controlled directly by other applications on the computer. Claude Code and GitHub Copilot, on the other hand, work by reading and writing the files in a folder and by running commands. So the page and the AI both use the same folder, and talk to each other through its files.</p>
+<ul><li>When the AI changes a file of the sketch, the page notices, reads it and builds the sketch</li>
+<li>The page writes the result of the build and the text from the board to <code>.mcx-web-ide</code> in the folder. The AI reads them and decides what to do next</li>
+<li>When the AI runs an <code>ide</code> command, the page builds or uploads for it and returns the result</li>
+</ul>
+<p>The compiler and the tool for writing to the board are both in the page, so the AI needs no other software. In return, keep the page open while you work.</p>
+<p><strong>Steps</strong></p>
+<ol start="1"><li>Open the sketch that you want help with</li>
+<li>Click <b class="ui">Ask an AI</b>, and open <b class="ui">AI on This Computer (Claude Code, GitHub Copilot…)</b> at the bottom</li>
+<li>Click <b class="ui">Connect</b>. If the sketch has not been saved to a folder yet, the button says <b class="ui">Save to a Folder and Connect</b>, and you choose a place first. Allow the browser to edit the files when it asks</li>
+<li>Start the AI in the same folder. For Claude Code, go to the folder of the sketch in a terminal and run <code>claude</code>. For GitHub Copilot, open the folder in VS Code and set the chat to “Agent”</li>
+<li>Click <b class="ui">Copy the text for the AI</b> and give the copied text to the AI first. It then reads <code>.mcx-web-ide/README.md</code> and learns about the board and the commands</li>
+<li>Now tell it in your own words what you want to make</li>
 </ol>
-<p>What the AI changes comes into the page and is built. Your own changes go into the folder only when you save them.</p>
-<h3>Commands for the AI</h3>
-<p>They work in the connected folder while the page is open. On Windows, use <code>ide.ps1</code>. You can use them in a terminal yourself, too.</p>
+<figure><img src="./pictures/folder.en.webp" width="768" height="664" alt="A folder that is being shared" loading="lazy"><figcaption>A folder that is being shared</figcaption></figure>
+<p>The page can read and write only inside the folder that you chose. Which files and commands the AI may use depends on the settings of the AI.</p>
+<p>This has been tried with Claude Code and with GitHub Copilot in VS Code. Any other AI that can edit files and run commands should work too.</p>
+<h3 id="rules">Who changes what, and saving</h3>
+<p>While a folder is shared, a line that begins with <b class="ui">AI link</b> is shown above the code.</p>
+<ul><li><strong>Changes by the AI</strong> come into the page by themselves. To take one back, click <b class="ui">Undo</b>, which appears right after it and is also in <b class="ui">Ask an AI</b>. You can go back up to 20 changes</li>
+<li><strong>Your own changes</strong> go into the folder only when you save (Ctrl + S, or ⌘S on a Mac). The AI does not see them before that, so save before you ask it to go on. You can verify and upload without saving</li>
+<li><strong>If both of you change the same file</strong>, nothing is overwritten and the page reports <b class="ui">Conflicting Changes</b>. Click <b class="ui">Compare</b> to take one of the two or to combine them</li>
+<li>To stop sharing, click <b class="ui">Disconnect</b>. What is in <code>.mcx-web-ide</code> is removed, and your sketch stays as it is</li>
+</ul>
+<p>After a reload, the page may have lost the connection. Click <b class="ui">Connect again</b> then.</p>
+<h3 id="commands">Commands</h3>
+<p>These commands work in the shared folder. You can also run them yourself in a terminal.</p>
 <pre>sh .mcx-web-ide/ide build</pre>
-<div class="table"><table><tr><th>Command</th><th>What it does</th></tr>
-<tr><td><code>status</code></td><td>What is connected, the result of the build, the line where the program stopped</td></tr>
-<tr><td><code>board</code></td><td>Lists the boards, and changes the one in use</td></tr>
-<tr><td><code>examples</code>, <code>pins</code></td><td>Looks up example sketches, and what the pins can do</td></tr>
-<tr><td><code>build</code></td><td>Builds, and shows the errors</td></tr>
-<tr><td><code>upload</code>, <code>reset</code>, <code>send</code></td><td>Writes to the board, resets it, sends it text (needs your approval)</td></tr>
-<tr><td><code>serial</code></td><td>Reads what the board has sent</td></tr>
-<tr><td><code>view</code></td><td>Arranges the Serial Monitor, variables and graph, and reads the values</td></tr>
-<tr><td><code>help</code></td><td>All the details</td></tr>
+<p>On Windows, run them like this.</p>
+<pre>powershell -NoProfile -ExecutionPolicy Bypass -File .mcx-web-ide/ide.ps1 build</pre>
+<div class="table"><table><tr><th>Command</th><th>What it does</th><th>Permission</th></tr>
+<tr><td><code>status</code></td><td>Shows the connected board, the result of the build, the line where the program stopped and more</td><td>Not needed</td></tr>
+<tr><td><code>board</code></td><td>Lists the boards. With a name, as in <code>board N947</code>, it switches to that one</td><td>Not needed</td></tr>
+<tr><td><code>examples</code></td><td>Finds example sketches. With the name of one, it shows the code</td><td>Not needed</td></tr>
+<tr><td><code>pins</code></td><td>Shows what each pin can do</td><td>Not needed</td></tr>
+<tr><td><code>build</code></td><td>Builds the sketch and shows the errors, if any</td><td>Not needed</td></tr>
+<tr><td><code>upload</code></td><td>Builds the sketch, writes it to the board and starts it</td><td><strong>Needed</strong></td></tr>
+<tr><td><code>reset</code></td><td>Starts the program on the board from the beginning</td><td><strong>Needed</strong></td></tr>
+<tr><td><code>send &quot;on&quot;</code></td><td>Sends text to the board</td><td><strong>Needed</strong></td></tr>
+<tr><td><code>serial 5</code></td><td>Shows the text that has come since the last time, and what comes in the next 5 seconds</td><td>Not needed</td></tr>
+<tr><td><code>view</code></td><td>Changes what is shown of the serial monitor, the variables and the graphs, and reads the values of variables</td><td>Not needed</td></tr>
+<tr><td><code>help</code></td><td>Explains everything in detail</td><td>Not needed</td></tr>
 </table></div>
-<h3>Your approval</h3>
-<p><code>upload</code>, <code>reset</code> and <code>send</code> work <strong>only on boards that you have allowed in the page</strong>. It asks you when the AI wants to use one. The approval lasts until you close the tab, and you can take it back at any time by unticking <b class="ui">Let the AI use the board</b>.</p>
-<h3>When the AI is on another computer</h3>
-<p>Within one network, the board and the AI can be on two computers.</p>
-<ol start="1"><li>On the computer with the AI, open this page and download <code>desk.py</code> from <b class="ui">The AI is on another computer</b> under <b class="ui">Ask an AI</b> (it needs Python 3.9 or later)</li>
-<li>Run <code>desk.py</code> with the folder of the sketch. It shows an address and a code</li>
-<li>Enter them on the computer with the board. The code is needed only the first time</li>
+<p>Some useful forms.</p>
+<ul><li><code>serial 10 --until &quot;ready&quot;</code>: waits up to 10 seconds for a line with “ready” in it</li>
+<li><code>view variables=graph lines=count,speed</code>: opens the graph of variables with <code>count</code> and <code>speed</code></li>
+<li><code>view save test1</code>, <code>view load test1</code>: keeps what is shown in a file, and brings it back later</li>
+</ul>
+<p>Commands also report their result as an exit code: 0 is success, 1 an error in the code, 3 a problem with the board, 4 not allowed, and 5 that the page is closed or not connected.</p>
+<h3 id="allow">Permission to use the board</h3>
+<p><code>upload</code>, <code>reset</code> and <code>send</code> work <strong>only on boards that you have allowed on the page</strong>. The page asks you the first time the AI wants to use one.</p>
+<figure><img src="./pictures/allow.en.webp" width="1160" height="720" alt="The page asks before the AI writes to the board" loading="lazy"><figcaption>The page asks before the AI writes to the board</figcaption></figure>
+<ul><li>Permission is for one board at a time. After <b class="ui">Allow this board</b>, you are not asked again for that board</li>
+<li>It lasts until you close the tab. To take it back at any time, clear the check box <b class="ui">Let the AI use the board</b> above the code</li>
+<li>A command waits up to one minute for your answer. If that has passed, allow it and ask the AI to run the command again</li>
+</ul>
+<p class="care">If motors, heaters or the like are connected to the board, make sure that nothing can go wrong when the AI moves them before you allow it.</p>
+<h3 id="lan">Way 3: from another computer in the same LAN</h3>
+<p>The board can be on one computer and the AI on another, as long as both are in the same network. You then work just as in way 2. A small program named <code>desk.py</code> runs on the computer with the AI, and lets the page on the other computer use the folder of the sketch.</p>
+<p><strong>On the computer with the AI</strong></p>
+<ol start="1"><li>Open this page, then <b class="ui">Ask an AI</b> → <b class="ui">AI on This Computer (Claude Code, GitHub Copilot…)</b> → <b class="ui">The AI is on another computer</b>, and click <b class="ui">Download desk.py</b></li>
+<li>In a terminal, run <code>desk.py</code> with the folder of the sketch. It needs Python 3.9 or later, and the folder has to contain an <code>.ino</code> of the same name</li>
 </ol>
-<p class="care">Nothing of this is encrypted. Use it only in a network that you trust, such as the one at home. It has been tried between a Linux PC and a Mac, and not yet with Windows.</p>
-<h2 id="look">Colors, fonts and language</h2>
-<p>Press <b class="ui">Settings</b> at the lower left, or <b class="ui">Appearance</b> in the menu.</p>
-<ul><li><strong>Colors</strong>: <b class="ui">Light</b>, <b class="ui">Dark</b>, <b class="ui">Paper</b>, <b class="ui">High contrast (black)</b> or <b class="ui">As the computer is set</b>. You can also change single colors and save them under a name</li>
-<li><strong>Fonts</strong> and their sizes, for the code, the output and the Serial Monitor</li>
-<li><strong>Language</strong>: English, 日本語 or 简体中文</li>
-<li><strong><b class="ui">Open in Own Window</b></strong> opens the page like an app. Keys that the browser keeps for itself then work too</li>
+<pre>python3 desk.py Blink</pre>
+<p>It shows an address and a code. Leave it running until you have finished.</p>
+<p><strong>On the computer with the board</strong></p>
+<ol start="1"><li>Open the page in Chrome, and go to <b class="ui">The AI is on another computer</b> in the same way. This needs Chrome 142 or later</li>
+<li>Enter the address and the code, and click <b class="ui">Connect</b>. Allow access to the local network when the browser asks</li>
+</ol>
+<p>Both computers say so when they are connected. Then use the same commands as in way 2, in the folder on the computer with the AI. Permission to write to the board is asked for on the computer with the board.</p>
+<ul><li>You need the code only the first time with each computer. The address is remembered too</li>
+<li>To shut out everyone who has connected before, add <code>--new-code</code>, as in <code>python3 desk.py --new-code Blink</code></li>
 </ul>
-<h2 id="keys">Keys</h2>
-<p>On a Mac, use ⌘ in place of Ctrl.</p>
-<div class="table"><table><tr><th>Key</th><th>What it does</th></tr>
-<tr><td>Ctrl + U, Ctrl + Enter</td><td><b class="ui">Upload</b></td></tr>
-<tr><td>Ctrl + S</td><td><b class="ui">Save to Folder</b></td></tr>
-<tr><td>Ctrl + F</td><td><b class="ui">Find and Replace</b></td></tr>
-<tr><td>Ctrl + /</td><td>Comment or uncomment</td></tr>
-<tr><td>Ctrl + Shift + M</td><td><b class="ui">Serial Monitor</b></td></tr>
-<tr><td>⌃T on a Mac, Shift + Alt + F elsewhere</td><td><b class="ui">Auto Format</b></td></tr>
+<p class="care">The sketch crosses the network without encryption. Use this only in a network that you trust, such as the one at home or at your own workplace. It does not work over the internet.</p>
+<p>It has been tried with the board on a Linux computer and <code>desk.py</code> on a Mac. Windows has not been tried yet.</p>
+<h2 id="look">Appearance</h2>
+<p>Change it under <b class="ui">Appearance</b> in the menu. In the view for experienced users, <b class="ui">Settings</b> at the bottom left leads there too. Changes take effect at once and do not touch your code.</p>
+<figure><img src="./pictures/look.en.webp" width="720" height="635" alt="The settings for the appearance" loading="lazy"><figcaption>The settings for the appearance</figcaption></figure>
+<h3 id="theme">Themes and colors</h3>
+<p>There are four themes, <b class="ui">Light</b>, <b class="ui">Dark</b>, <b class="ui">Paper</b> and <b class="ui">High contrast (black)</b>, and also <b class="ui">As the computer is set</b>, which follows the light or dark setting of your computer.</p>
+<p>Under <b class="ui">Change single colors</b> you can change the color of the background, the text, comments, functions and more, one by one.</p>
+<h3 id="owntheme">Make your own theme</h3>
+<p>When you change a color, <b class="ui">Save as Theme</b> appears. A saved theme joins the list, where you can choose it at any time. With <b class="ui">Share as Link</b> you can hand it to others.</p>
+<h3 id="font">Fonts and sizes</h3>
+<p>Choose the font and the size separately for the code, the output and the serial monitor. For a font that is not in the list, take <b class="ui">Another font…</b> and type its name.</p>
+<p>To enlarge everything, with the buttons and the menu, use the zoom of the browser (Ctrl and “+”, or ⌘ and “+” on a Mac).</p>
+<h3 id="language">Language</h3>
+<p>Choose from 日本語, English and 简体中文. You can switch at any time in the line at the bottom or in the menu.</p>
+<h2 id="keys">Keyboard shortcuts</h2>
+<h3 id="keysall">In every view</h3>
+<div class="table"><table><tr><th>What</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td><b class="ui">Upload</b></td><td>⌘U, ⌘Enter</td><td>Ctrl + U, Ctrl + Enter</td></tr>
+<tr><td><b class="ui">Save to Folder</b></td><td>⌘S</td><td>Ctrl + S</td></tr>
+<tr><td><b class="ui">Find and Replace</b></td><td>⌘F</td><td>Ctrl + F</td></tr>
+<tr><td><b class="ui">Auto Format</b></td><td>⌃T</td><td>Shift + Alt + F</td></tr>
+<tr><td>Show or hide the <b class="ui">Serial Monitor</b></td><td>⇧⌘M</td><td>Ctrl + Shift + M</td></tr>
 </table></div>
-<p>These work in the view for experienced users:</p>
-<div class="table"><table><tr><th>Key</th><th>What it does</th></tr>
-<tr><td>Ctrl + R</td><td><b class="ui">Verify</b> (it no longer reloads the page)</td></tr>
-<tr><td>Ctrl + O</td><td><b class="ui">Open</b></td></tr>
-<tr><td>Ctrl + G, Ctrl + Shift + G</td><td>Find next, find previous</td></tr>
-<tr><td>Ctrl + B</td><td>Show or hide the bar on the left</td></tr>
-<tr><td>Ctrl + Shift + I</td><td><b class="ui">Manage Libraries</b></td></tr>
-<tr><td>Ctrl + Shift + B</td><td><b class="ui">Build Settings</b></td></tr>
-<tr><td>Ctrl + ,</td><td><b class="ui">Appearance</b></td></tr>
+<h3 id="keysmore">In the view for experienced users</h3>
+<p>They are mostly those of the Arduino IDE. In Custom, they work when you switch them on under <b class="ui">Keys</b>.</p>
+<div class="table"><table><tr><th>What</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td><b class="ui">Verify</b></td><td>⌘R</td><td>Ctrl + R</td></tr>
+<tr><td><b class="ui">Open</b></td><td>⌘O</td><td>Ctrl + O</td></tr>
+<tr><td>Find next</td><td>⌘G</td><td>Ctrl + G</td></tr>
+<tr><td>Find previous</td><td>⇧⌘G</td><td>Ctrl + Shift + G</td></tr>
+<tr><td>Find the selected text</td><td>⌘E</td><td>Ctrl + E</td></tr>
+<tr><td>Show or hide the bar on the left</td><td>⌘B</td><td>Ctrl + B</td></tr>
+<tr><td><b class="ui">Manage Libraries</b></td><td>⇧⌘I</td><td>Ctrl + Shift + I</td></tr>
+<tr><td><b class="ui">Build Settings</b></td><td>⇧⌘B</td><td>Ctrl + Shift + B</td></tr>
+<tr><td><b class="ui">Appearance</b></td><td>⌘,</td><td>Ctrl + ,</td></tr>
 </table></div>
-<h2 id="trouble">When something does not work</h2>
-<div class="table"><table><tr><th>What happens</th><th>What to try</th></tr>
-<tr><td>There is no “MCU-LINK…” in the list</td><td>Is the cable in the connector marked “MCU-Link”? Is it a cable for charging only?</td></tr>
-<tr><td>Uploading fails</td><td>Unplug the cable and plug it in again, close other apps and tabs that use the board, and press the button again</td></tr>
-<tr><td>No text comes from the board</td><td>Have you chosen the port (<b class="ui">Select Port</b>)? Is another app using it?</td></tr>
-<tr><td>The text is unreadable</td><td>Set <b class="ui">Baud rate</b> to “auto”. If that does not help, choose the speed of <code>Serial.begin()</code> by hand</td></tr>
-<tr><td>The variables do not appear</td><td>Is the program on the board the same as the code in the page? If not, press <b class="ui">Upload</b></td></tr>
-<tr><td>The variables or the graph stand still</td><td>Is the page hidden, or the display off?</td></tr>
-<tr><td>The board is locked (FRDM-MCXC444)</td><td>This can happen when the cable is pulled out during an upload. Press <b class="ui">Erase All and Upload</b></td></tr>
-<tr><td>A build in Edge takes tens of seconds</td><td>“Enhance your security on the web” is at work. Exempt this site alone, as the page explains, or use Chrome</td></tr>
-<tr><td>Folders cannot be used</td><td>The settings of the browser block them. On a computer of a company or school, follow its rules. Saving in the browser still works</td></tr>
-<tr><td>Uploading fails on Linux</td><td><a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.md">Setting up Linux</a></td></tr>
+<p>⌘R (Ctrl + R) verifies the sketch, so it no longer reloads the page. Use the reload button of the browser.</p>
+<h3 id="keysedit">While you write code</h3>
+<div class="table"><table><tr><th>What</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td>Turn lines into comments, and back</td><td>⌘/</td><td>Ctrl + /</td></tr>
+<tr><td>Indent (all the lines selected)</td><td>Tab</td><td>Tab</td></tr>
+<tr><td>Take an indent back</td><td>Shift + Tab</td><td>Shift + Tab</td></tr>
+<tr><td>Undo</td><td>⌘Z</td><td>Ctrl + Z</td></tr>
+<tr><td>Move from the code to the next button</td><td>Esc, then Tab</td><td>Esc, then Tab</td></tr>
 </table></div>
-<p>If that does not help, open <b class="ui">Report a problem</b> in the menu. It makes a text with the version, the board and so on, which you can paste into an <a href="https://github.com/teddokano/mcx-web-ide/issues">issue on GitHub</a>. Nothing is sent by itself.</p>
-<h2 id="data">Your data, and versions</h2>
-<ul><li>Your sketches and settings are in this browser. They do not move to another browser or computer by themselves: use <b class="ui">Export all (.zip)</b> for that</li>
-<li>Your code is never sent out to be built. <b class="ui">How this page works</b> in the menu has the details</li>
-<li>The usual address always has the newest version. Press the number at the right end of the bottom line to read what has changed, or to go back to an earlier version</li>
-<li>This manual is for the newest published version. In its pictures, the board and what it sends are simulated</li>
+<h3 id="window">More keys in a window of its own</h3>
+<p>Browsers use keys such as ⌘T and ⌘N for new tabs and windows, so a page in an ordinary tab never gets them. If you open mcx-web-ide in <strong>a window of its own</strong>, these keys work in addition to those in the tables above.</p>
+<div class="table"><table><tr><th>What</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td><b class="ui">Auto Format</b></td><td>⌘T (⌃T works too)</td><td>Ctrl + T (Shift + Alt + F works too)</td></tr>
+<tr><td><b class="ui">New Sketch</b></td><td>⌘N</td><td>Ctrl + N</td></tr>
+<tr><td><b class="ui">New File</b></td><td>⇧⌘N</td><td>Ctrl + Shift + N</td></tr>
+<tr><td>Previous and next file</td><td>⌥⌘←, ⌥⌘→</td><td>Ctrl + Alt + ←, → (in an ordinary tab too)</td></tr>
+</table></div>
+<p>In an ordinary tab, start a new sketch with the button in the bar on the left, and add a file with “+” beside the tabs.</p>
+<p><strong>How to get it.</strong> In the view for experienced users, choose <b class="ui">Open in Own Window</b> in the menu, and click “Install” when the browser asks. From then on you can open it from your list of applications, like any other.</p>
+<ul><li>There is no address bar and no tabs, which leaves more room. Only the window and the keys in the table differ</li>
+<li>Your sketches and settings are the same as in the ordinary tabs of that browser</li>
+<li><b class="ui">Open in Own Window</b> is in the menu only when the browser can make such a window. It is not there if you already have one, or in the view for beginners</li>
+<li>If you no longer want it, remove it with “⋮” at the top right of the window. Your sketches stay in the browser</li>
 </ul>
-<p>mcx-web-ide is an independent project, not an official one of NXP or Arduino. Arduino is a trademark of Arduino S.r.l. The source code is on <a href="https://github.com/teddokano/mcx-web-ide">GitHub</a> (MIT license).</p>
+<h2 id="trouble">When something goes wrong</h2>
+<h3 id="trouble_board">Cannot connect or upload</h3>
+<div class="table"><table><tr><th>What you see</th><th>What to check</th></tr>
+<tr><td>“MCU-LINK…” is not in the list</td><td>Is the cable in the connector marked “MCU-Link”? Is it a charge-only cable? If there is a USB hub, connect the board directly to the computer</td></tr>
+<tr><td>Uploading fails</td><td>Unplug the cable and plug it in again, close other applications and tabs that use the board, and try again</td></tr>
+<tr><td>The page says that the board is not the one of the sketch</td><td>Check which board is chosen and which one is plugged in</td></tr>
+<tr><td>The board is locked (FRDM-MCXC444)</td><td>This can happen when the cable comes out during writing. Click <b class="ui">Erase All and Upload</b> to recover it</td></tr>
+<tr><td>Uploading fails on Linux</td><td>See <a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.md">Setting up Linux</a></td></tr>
+</table></div>
+<h3 id="trouble_serial">No text or no variables</h3>
+<div class="table"><table><tr><th>What you see</th><th>What to check</th></tr>
+<tr><td>No text arrives</td><td>Does the sketch call <code>Serial.begin()</code>? If <b class="ui">Select Port</b> is shown, choose the port. Close other applications that use the port</td></tr>
+<tr><td>The text is garbled</td><td>Choose the value marked “(auto)” for <b class="ui">Baud rate</b>. If that does not help, choose the same value as in <code>Serial.begin()</code></td></tr>
+<tr><td>No variables are shown</td><td>Is the program on the board the same as the code on the page? If not, click <b class="ui">Upload</b></td></tr>
+<tr><td>One variable is not in the list</td><td>Is it declared inside a function? (<a href="#which">Which variables can be shown</a>)</td></tr>
+<tr><td>Variables or the graph have gaps</td><td>Was the page out of sight or the display off?</td></tr>
+</table></div>
+<h3 id="edge">Building is slow in Edge</h3>
+<p>When “Enhance your security on the web” is active in Edge, building takes many times longer. The result is the same.</p>
+<p>To make it fast, add only <code>https://teddokano.github.io</code> to the exceptions of that setting, or use Chrome. When building is slow, the page shows how to add the exception. There is no need to switch the whole setting off. On a computer managed by a company or a school, leave the settings alone and use Chrome.</p>
+<h3 id="trouble_folder">Folders cannot be used</h3>
+<p>The browser may be set to forbid pages to use folders. On a computer managed by a company or a school, follow the rules there. Automatic saving in the browser and <b class="ui">Export all (.zip)</b> work all the same.</p>
+<h3 id="trouble_ai">Working with an AI fails</h3>
+<div class="table"><table><tr><th>What you see</th><th>What to check</th></tr>
+<tr><td>The AI says that the page does not answer (exit code 5)</td><td>Is the page still open? If the line above the code says that the connection is lost, click <b class="ui">Connect again</b></td></tr>
+<tr><td>The AI says that it is not allowed (exit code 4)</td><td>See whether the page is asking you something. Allow it and ask the AI again</td></tr>
+<tr><td>The AI does not notice your changes</td><td>Have you saved them? It cannot see them before that</td></tr>
+<tr><td>Another computer cannot be reached</td><td>Is <code>desk.py</code> running? Are both computers in the same network? Check also whether a firewall or a VPN is in the way</td></tr>
+</table></div>
+<h3 id="report">Report a problem</h3>
+<p>If nothing helps, open <b class="ui">Report a problem</b> in the menu. Describe what happened and click <b class="ui">Copy the text</b>: you get a text that also has the version and the board in it. Paste it into an <a href="https://github.com/teddokano/mcx-web-ide/issues">issue on GitHub</a>.</p>
+<p>You need a GitHub account to post one. Anyone can read issues, so you choose whether your code is included. The page sends nothing by itself.</p>
+<h2 id="data">Data and versions</h2>
+<h3 id="where">Where things are kept</h3>
+<div class="table"><table><tr><th>What</th><th>Where</th></tr>
+<tr><td>Sketches, settings of the screen, your own themes</td><td>In the browser. Sketches that you saved to a folder are also on your computer</td></tr>
+<tr><td>Libraries you have added</td><td>In the browser. Saving to a folder puts a copy there</td></tr>
+<tr><td>The compiler and the cores</td><td>In the browser</td></tr>
+</table></div>
+<p>Clearing the browser's data deletes everything that is in the browser. Use <b class="ui">Export all (.zip)</b> before you do that.</p>
+<h3 id="network">What goes out</h3>
+<p>Your code is never sent away to be built. The page uses the network only in these cases.</p>
+<ul><li>To load the page, the compiler and the cores</li>
+<li>To open a sketch or a library from an address on GitHub</li>
+<li>To work with a folder on another computer (only within the same network)</li>
+<li>To count how often the page is opened. It uses a service named GoatCounter, which is told the language and the view, and the site you came from. Your sketches are not sent, and there are no cookies</li>
+</ul>
+<p><b class="ui">How this page works</b> in the menu explains in detail how it all works.</p>
+<h3 id="versions">Switch versions</h3>
+<p>The usual address always gives you the latest version. Click the version number at the bottom right to see what has changed, and to switch to an earlier version. Your sketches work with any of them.</p>
+<h3 id="about">About this manual</h3>
+<p>This manual is kept in step with the latest published version. The board and the data in the pictures are simulated.</p>
+<p>mcx-web-ide is a community project. Its source code is on <a href="https://github.com/teddokano/mcx-web-ide">GitHub</a> (MIT license). Arduino is a trademark of Arduino S.r.l.</p>
 </main>
+<script>// The contents follow what is being read, and the other language opens at the same place. Without this, the page is complete too
+const nav = document.querySelector('nav'), heads = [...document.querySelectorAll('main [id]')];
+const wide = matchMedia('(min-width: 62rem)');
+const fold = () => { nav.querySelector('details').open = wide.matches; };
+fold();
+wide.addEventListener('change', fold);
+let now = null;
+function follow() {
+  const head = heads.findLast((h) => h.getBoundingClientRect().top < innerHeight / 4) ?? heads[0];
+  if (head === now) return;
+  now = head;
+  nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const link = nav.querySelector(`a[href="#${head.id}"]`);
+  link.setAttribute('aria-current', 'true');
+  const [at, box] = [link.getBoundingClientRect(), nav.getBoundingClientRect()];
+  if (wide.matches && (at.top < box.top + 40 || at.bottom > box.bottom - 40)) nav.scrollTop += at.top - box.top - box.height / 3;
+}
+addEventListener('scroll', follow, { passive: true });
+addEventListener('resize', follow);
+follow();
+for (const a of nav.querySelectorAll('[hreflang]')) a.addEventListener('click', () => { a.hash = now === heads[0] ? '' : now.id; });
+nav.querySelector('ol').addEventListener('click', (e) => { if (e.target.closest('a') && !wide.matches) nav.querySelector('details').open = false; });
+</script>
 </body>
 </html>

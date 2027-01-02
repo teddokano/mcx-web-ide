@@ -4,92 +4,174 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>mcx-web-ide ユーザーマニュアル</title>
-<meta name="description" content="NXP FRDM-MCXボードのプログラムを、ブラウザーの中だけで書いて動かす開発環境の使い方。">
+<meta name="description" content="NXP FRDM-MCXボードのプログラムを、ブラウザだけで書いて、ビルドして、動かせる開発環境「mcx-web-ide」の使い方です。">
 <meta name="color-scheme" content="light dark">
 <link rel="alternate" hreflang="en" href="https://teddokano.github.io/mcx-web-ide/manual/">
 <link rel="alternate" hreflang="ja" href="https://teddokano.github.io/mcx-web-ide/manual/index.ja.html">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header><p class="languages"><a href="./index.html" lang="en" hreflang="en">English</a> · <b>日本語</b></p>
-<h1>mcx-web-ide ユーザーマニュアル</h1>
-<p>NXP FRDM-MCXボードのプログラムを、ブラウザーの中だけで書いて動かす開発環境の使い方。</p>
+<header><h1>mcx-web-ide ユーザーマニュアル</h1>
+<p>NXP FRDM-MCXボードのプログラムを、ブラウザだけで書いて、ビルドして、動かせる開発環境「mcx-web-ide」の使い方です。</p>
 <p class="release">バージョン0.2.0用<a class="go" href="../">mcx-web-ideを開く</a></p></header>
-<nav aria-label="目次"><h2>目次</h2><ol>
-<li><a href="#need">使うもの</a></li>
-<li><a href="#first">はじめて動かす</a></li>
-<li><a href="#screen">画面の見かた</a></li>
-<li><a href="#sketch">スケッチを書く</a></li>
-<li><a href="#build">ビルドと書き込み</a></li>
-<li><a href="#serial">シリアルモニタとグラフ</a></li>
-<li><a href="#variables">変数を見る</a></li>
-<li><a href="#libraries">ライブラリ</a></li>
-<li><a href="#share">人に渡す、GitHubから開く</a></li>
-<li><a href="#ai">AIといっしょに書く</a></li>
-<li><a href="#look">見た目を変える</a></li>
-<li><a href="#keys">キー</a></li>
-<li><a href="#trouble">困ったとき</a></li>
-<li><a href="#data">データとバージョン</a></li>
-</ol></nav>
+<nav aria-label="目次"><p class="languages"><a href="./index.html" lang="en" hreflang="en">English</a> · <b>日本語</b></p>
+<details open><summary>目次</summary><ol>
+<li><a href="#need">準備するもの</a><ol><li><a href="#boards">対応しているボード</a></li><li><a href="#cable">USBケーブル</a></li><li><a href="#browser">パソコンとブラウザ</a></li><li><a href="#download">最初のビルドでダウンロードするもの</a></li><li><a href="#tested">動作を確認した環境</a></li></ol></li>
+<li><a href="#first">はじめて動かす</a><ol><li><a href="#openpage">ページを開いて画面を選ぶ</a></li><li><a href="#plug">ボードをつなぐ</a></li><li><a href="#firstrun">書き込んで動かす</a></li><li><a href="#permission">「MCU-LINK…」を2回選ぶ理由</a></li><li><a href="#lessons">次に試すこと</a></li><li><a href="#noboard">ボードが手元にないとき</a></li></ol></li>
+<li><a href="#screen">画面の見かた</a><ol><li><a href="#beginner">はじめての人向けの画面</a></li><li><a href="#experienced">経験者向けの画面</a></li><li><a href="#rail">左のバー</a></li><li><a href="#menu">メニュー</a></li><li><a href="#custom">自分で組み合わせる（カスタム）</a></li><li><a href="#layout">欄の大きさと並べ方</a></li><li><a href="#names">2つの画面での呼び方の違い</a></li></ol></li>
+<li><a href="#sketch">スケッチを書く</a><ol><li><a href="#new">新しく作る</a></li><li><a href="#opening">スケッチを開く</a></li><li><a href="#examples">スケッチ例を使う</a></li><li><a href="#files">ファイルを分ける</a></li><li><a href="#autosave">自動保存</a></li><li><a href="#save">フォルダに保存する</a></li><li><a href="#backup">すべてのスケッチをまとめて書き出す</a></li><li><a href="#mistakes">間違いを見つけて直す</a></li><li><a href="#find">検索と置換</a></li><li><a href="#tidy">自動整形</a></li></ol></li>
+<li><a href="#build">ビルドと書き込み</a><ol><li><a href="#run">検証、書き込み、リセットの違い</a></li><li><a href="#board">ボードを選ぶ</a></li><li><a href="#several">複数のボードをつなぐ</a></li><li><a href="#output">出力を読む</a></li><li><a href="#settings">ビルドの設定</a></li><li><a href="#made">ビルドしたファイルをダウンロードする</a></li><li><a href="#stop">プログラムが途中で止まったとき</a></li></ol></li>
+<li><a href="#serial">シリアルモニタ</a><ol><li><a href="#port">接続</a></li><li><a href="#heard">表示と操作</a></li><li><a href="#sending">文字を送る</a></li><li><a href="#record">受信した内容を保存する</a></li><li><a href="#plot">グラフで見る</a></li></ol></li>
+<li><a href="#variables">変数の値を見る</a><ol><li><a href="#watch">表示する</a></li><li><a href="#table">表の見かた</a></li><li><a href="#trace">グラフで見る</a></li><li><a href="#which">表示できる変数、できない変数</a></li><li><a href="#pace">読み取りの速さ</a></li></ol></li>
+<li><a href="#libraries">ライブラリ</a><ol><li><a href="#bundled">はじめから使えるもの</a></li><li><a href="#addgithub">GitHubから追加する</a></li><li><a href="#addzip">.zipから追加する</a></li><li><a href="#manage">追加したライブラリを管理する</a></li><li><a href="#unfit">使えないライブラリ</a></li></ol></li>
+<li><a href="#share">スケッチを共有する</a><ol><li><a href="#link">リンクで渡す</a></li><li><a href="#github">GitHubのスケッチを開く</a></li><li><a href="#readme">READMEにリンクを置く</a></li></ol></li>
+<li><a href="#ai">AIに手伝ってもらう</a><ol><li><a href="#ways">3つの方法</a></li><li><a href="#chat">方法1: チャットとコピー&amp;ペースト</a></li><li><a href="#folder">方法2: フォルダを共有して、CLIで自動操作</a></li><li><a href="#rules">編集と保存の決まり</a></li><li><a href="#commands">CLIのコマンド</a></li><li><a href="#allow">ボード操作の許可</a></li><li><a href="#lan">方法3: 同じLANにある別のパソコンから操作する</a></li></ol></li>
+<li><a href="#look">見た目を変える</a><ol><li><a href="#theme">テーマと色</a></li><li><a href="#owntheme">自分のテーマを作る</a></li><li><a href="#font">フォントと文字の大きさ</a></li><li><a href="#language">言語</a></li></ol></li>
+<li><a href="#keys">キーボード・ショートカット</a><ol><li><a href="#keysall">どの画面でも使えるもの</a></li><li><a href="#keysmore">経験者向けの画面で使えるもの</a></li><li><a href="#keysedit">コードの入力中に使うもの</a></li><li><a href="#window">専用ウィンドウで増えるキー</a></li></ol></li>
+<li><a href="#trouble">困ったとき</a><ol><li><a href="#trouble_board">つながらない、書き込めない</a></li><li><a href="#trouble_serial">文字や変数が表示されない</a></li><li><a href="#edge">Edgeでビルドが遅い</a></li><li><a href="#trouble_folder">フォルダが使えない</a></li><li><a href="#trouble_ai">AIとの連携がうまくいかない</a></li><li><a href="#report">問題を報告する</a></li></ol></li>
+<li><a href="#data">データとバージョン</a><ol><li><a href="#where">どこに保存されるか</a></li><li><a href="#network">外部との通信</a></li><li><a href="#versions">バージョンを切り替える</a></li><li><a href="#about">このマニュアルについて</a></li></ol></li>
+</ol></details></nav>
 <main>
-<h2 id="need">使うもの</h2>
-<div class="table"><table><tr><th>もの</th><th>条件</th></tr>
-<tr><td>ボード</td><td>FRDM-MCXA153、FRDM-MCXA156、FRDM-MCXC444、FRDM-MCXN236、FRDM-MCXN947のどれか</td></tr>
-<tr><td>USBケーブル</td><td>データ通信ができるもの。充電専用のものは使えません</td></tr>
-<tr><td>パソコンとブラウザー</td><td>PCのChromeかEdge（バージョン129以降）。FirefoxとSafariは、ボードに書き込めません</td></tr>
-<tr><td>インターネット</td><td>最初のビルドで約22.5MBをダウンロードします。次からは、ブラウザーに残したものを使います</td></tr>
+<h2 id="need">準備するもの</h2>
+<p>ボード、USBケーブル、パソコンの3つがあれば始められます。ソフトのインストールもユーザー登録も要りません。</p>
+<h3 id="boards">対応しているボード</h3>
+<div class="table"><table><tr><th>ボード</th><th>CPU</th><th>スケッチに使えるメモリ（フラッシュ / RAM）</th><th>載っているセンサー</th></tr>
+<tr><td>FRDM-MCXA153</td><td>Cortex-M33、96 MHz</td><td>112 KB / 24 KB</td><td>温度</td></tr>
+<tr><td>FRDM-MCXA156</td><td>Cortex-M33、96 MHz</td><td>1,008 KB / 120 KB</td><td>温度</td></tr>
+<tr><td>FRDM-MCXC444</td><td>Cortex-M0+、48 MHz</td><td>248 KB / 32 KB</td><td>加速度</td></tr>
+<tr><td>FRDM-MCXN236</td><td>Cortex-M33、150 MHz</td><td>960 KB / 224 KB</td><td>加速度</td></tr>
+<tr><td>FRDM-MCXN947</td><td>Cortex-M33、150 MHz</td><td>1,984 KB / 384 KB</td><td>温度</td></tr>
 </table></div>
-<ul><li>ソフトのインストールは要りません</li>
-<li>Linuxでは、USBを使うための設定が1回だけ必要です: <a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.ja.md">Linuxの設定</a></li>
-<li>確かめた組み合わせ: MacのChrome（5種類のボードすべて）、Windows 11とLinuxのChrome（書き込みとシリアルモニタ。FRDM-MCXA153）。WindowsのEdgeでは、ビルド、書き込み、変数のグラフを確かめました</li>
+<p class="care">ボードの端子は3.3Vです。5Vの信号を直接つなぐと、壊れることがあります。</p>
+<h3 id="cable">USBケーブル</h3>
+<p>データ通信に対応したケーブルを使ってください。充電専用のケーブルでは、パソコンがボードを認識しません。</p>
+<p>ボードにはUSB端子が2つあります。USB端子を上に向けたとき<strong>右側にくる「MCU-Link」</strong>のほうにつなぎます。書き込みも、文字の送受信も、この1本で済みます。</p>
+<h3 id="browser">パソコンとブラウザ</h3>
+<div class="table"><table><tr><th>ブラウザ</th><th>使えるか</th></tr>
+<tr><td>パソコン版のChrome</td><td>使えます（バージョン129以降）</td></tr>
+<tr><td>パソコン版のEdge</td><td>使えます（バージョン129以降）。設定によっては<a href="#edge">ビルドが遅くなります</a></td></tr>
+<tr><td>Firefox、Safari</td><td>ボードに書き込めません。USB機器を扱う機能（WebUSB）がないためです。コードの編集と検証だけならできます</td></tr>
+</table></div>
+<p>Linuxでは、USB機器を使えるようにする設定が最初に1回だけ必要です。手順は<a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.ja.md">Linuxの設定</a>をご覧ください。</p>
+<h3 id="download">最初のビルドでダウンロードするもの</h3>
+<p>はじめてビルドするとき、ビルドに必要な部品を<strong>約22.5MB</strong>ダウンロードします。中身は次の2つです。</p>
+<div class="table"><table><tr><th>部品</th><th>役割</th><th>大きさ</th></tr>
+<tr><td>コンパイラとリンカ</td><td>書いたコードを、マイコンが実行できる形に変換します。パソコン用の開発ツール（clangとlld）を、ブラウザの中で動くようにしたものです</td><td>約19.5MB</td></tr>
+<tr><td>ボード用のコア</td><td><code>digitalWrite()</code>や<code>Serial</code>など、Arduinoの関数の本体です（mcx-arduino-coreと標準ライブラリ）。ボードの種類ごとに分かれています</td><td>約3MB</td></tr>
+</table></div>
+<p>ダウンロードしたものは、パソコンにインストールされるのではなく、ブラウザの中に保存されます。2回目からはそれを使うので、待たずに始められます。ブラウザのデータを消去すると、次のビルドでもう一度ダウンロードします。</p>
+<p>次のものは、必要になったときに追加でダウンロードします。</p>
+<ul><li>別の種類のボード用のコア: 1種類につき約3MB</li>
+<li>ボードに書き込むためのツール: 約3.5MB</li>
+<li>自動整形のツール: 約1MB</li>
 </ul>
-<p class="care">スケッチを書き込むと、ボードに入っていたプログラムは消えて、新しいものに置きかわります。</p>
+<p>ビルドはブラウザの中で行いますが、ページを開くときにはインターネット接続が必要です。</p>
+<h3 id="tested">動作を確認した環境</h3>
+<div class="table"><table><tr><th>環境</th><th>確認した内容</th></tr>
+<tr><td>MacのChrome</td><td>5種類のボードすべてで、書き込み、シリアルモニタ、変数の表示</td></tr>
+<tr><td>Windows 11のChrome</td><td>FRDM-MCXA153で、書き込み、シリアルモニタ、変数の表示、フォルダへの保存</td></tr>
+<tr><td>Windows 11のEdge</td><td>FRDM-MCXA153で、書き込みと変数のグラフ</td></tr>
+<tr><td>LinuxのChrome</td><td>FRDM-MCXA153で、書き込み、シリアルモニタ、変数の読み取り</td></tr>
+</table></div>
 <h2 id="first">はじめて動かす</h2>
-<p>LEDを点滅させるお手本を、ボードで動かします。</p>
+<p>緑のLEDを点滅させるお手本を、ボードで動かしてみましょう。</p>
+<p class="care">書き込むと、いまボードに入っているプログラムは消えて、新しいものに置き換わります。</p>
+<h3 id="openpage">ページを開いて画面を選ぶ</h3>
 <ol start="1"><li>ChromeかEdgeで <a href="https://teddokano.github.io/mcx-web-ide/">https://teddokano.github.io/mcx-web-ide/</a> を開きます</li>
-<li>始める画面を選びます。迷ったら<b class="ui">はじめての人向け</b>を選んでください。あとから、いつでも変えられます</li>
+<li>どちらの画面で始めるかを選びます。迷ったら<b class="ui">はじめての人向け</b>がおすすめです。あとからいつでも変えられます</li>
 </ol>
-<figure><img src="./pictures/welcome.ja.webp" width="1160" height="720" alt="最初に開いたとき" loading="lazy"><figcaption>最初に開いたとき</figcaption></figure>
-<ol start="3"><li>ボードをUSBケーブルでつなぎます。USBの口を上にして、<strong>右側の「MCU-Link」</strong>と書かれた口に差します</li>
-<li><b class="ui">ボードで動かす</b>を押します</li>
-<li>ブラウザーが出す一覧から「MCU-LINK…」を選び、「接続」を押します。一覧が出るのは、そのボードをはじめて使うときだけです</li>
-<li>続けて、文字を受け取るためのポートも選びます。<b class="ui">ポートを選ぶ</b>を押し、もう一度「MCU-LINK…」を選びます。これも、ボードごとに1回だけです</li>
+<figure><img src="./pictures/welcome.ja.webp" width="1160" height="720" alt="最初に開いたときの画面" loading="lazy"><figcaption>最初に開いたときの画面</figcaption></figure>
+<h3 id="plug">ボードをつなぐ</h3>
+<p>ボードの「MCU-Link」側のUSB端子と、パソコンをケーブルでつなぎます。どちらの端子か迷ったら、画面の右にあるボードの図を見てください。つなぐ場所が光っています。</p>
+<h3 id="firstrun">書き込んで動かす</h3>
+<ol start="1"><li><b class="ui">ボードで動かす</b>をクリックします</li>
+<li>ブラウザに機器の一覧が表示されたら、「MCU-LINK…」を選んで「接続」をクリックします</li>
+<li>書き込みが終わると、プログラムが動き始めます。続けて<b class="ui">ポートを選ぶ</b>をクリックし、もう一度「MCU-LINK…」を選びます。ボードから届く文字を表示するためです</li>
 </ol>
-<p>緑のLEDが点滅し、ボードから届いた文字が右下に出れば成功です。</p>
-<figure><img src="./pictures/running.ja.webp" width="1160" height="720" alt="動いているところ" loading="lazy"><figcaption>動いているところ</figcaption></figure>
-<p>次は、黄色い欄の<b class="ui">やってみよう</b>のとおりにコードを変えて、もう一度<b class="ui">ボードで動かす</b>を押してみてください。</p>
-<ul><li>一覧に「MCU-LINK…」が出ないときは、<a href="#trouble">困ったとき</a>を見てください</li>
-<li>ボードが手元になければ、<b class="ui">ボードなしで試す</b>（メニューの中）で、ブラウザーの中のボードを使えます</li>
-</ul>
+<p>緑のLEDが点滅し、右下に点滅の回数が表示されれば成功です。</p>
+<figure><img src="./pictures/running.ja.webp" width="1160" height="720" alt="お手本が動いているところ" loading="lazy"><figcaption>お手本が動いているところ</figcaption></figure>
+<p>一覧に「MCU-LINK…」が見当たらないときは、<a href="#trouble_board">つながらない、書き込めない</a>をご覧ください。</p>
+<h3 id="permission">「MCU-LINK…」を2回選ぶ理由</h3>
+<p>ブラウザは、ページが勝手に機器を使わないように、利用者の許可を求めます。ボードへの書き込み（USB）と、文字の受信（シリアルポート）は別の機能なので、許可もそれぞれ必要です。</p>
+<p>一度許可すれば、次からは自動でつながります。許可はボード1枚ごとです。同じ種類のボードでも、2枚目をはじめて使うときは、あらためて選んでください。</p>
+<h3 id="lessons">次に試すこと</h3>
+<p>動いたら、黄色い欄の<b class="ui">やってみよう</b>を見てください。コードのどこを変えると何が起きるかが書いてあります。変えたら、もう一度<b class="ui">ボードで動かす</b>をクリックします。</p>
+<p>配線なしで試せるお手本は、全部で5つあります。<b class="ui">開く</b>から選べます。</p>
+<div class="table"><table><tr><th>お手本</th><th>内容</th><th>使えるボード</th></tr>
+<tr><td><b class="ui">LEDを点滅させる</b></td><td>LEDを点滅させ、回数をパソコンに送る</td><td>すべて</td></tr>
+<tr><td><b class="ui">ボタンで光らせる</b></td><td>ボタンを押している間だけLEDをつける</td><td>すべて</td></tr>
+<tr><td><b class="ui">温度をグラフで見る</b></td><td>ボード上の温度センサーの値をグラフにする</td><td>A153、A156、N947</td></tr>
+<tr><td><b class="ui">傾きをグラフで見る</b></td><td>ボード上の加速度センサーの値をグラフにする</td><td>C444、N236</td></tr>
+<tr><td><b class="ui">文字でLEDの色を変える</b></td><td>パソコンから文字を送ってLEDの色を変える</td><td>すべて</td></tr>
+</table></div>
+<h3 id="noboard">ボードが手元にないとき</h3>
+<p>メニューの<b class="ui">ボードなしで試す</b>を選ぶと、別のページ「MCX Playground」が開き、ブラウザの中の仮想のボードでスケッチを試せます。mcx-web-ideでも、コードを書いて、ビルドできるかどうかを確かめるところまでは、ボードなしでできます。</p>
 <h2 id="screen">画面の見かた</h2>
-<p>画面は2種類あり、いちばん下の行でいつでも切り替えられます。できることは同じで、見せ方と言葉が違います。</p>
-<h3>はじめての人向け</h3>
+<p>画面は3種類あります。<b class="ui">はじめての人向け</b>、<b class="ui">経験者向け</b>、そして自分で組み合わせる<b class="ui">カスタム</b>です。どれを選んでも、扱うコードやボードは同じです。</p>
+<h3 id="beginner">はじめての人向けの画面</h3>
 <figure><img src="./pictures/beginner.ja.webp" width="1160" height="720" alt="はじめての人向けの画面" loading="lazy"><figcaption>はじめての人向けの画面</figcaption></figure>
-<ol start="1"><li><strong><b class="ui">ボードで動かす</b></strong>: ビルド、書き込み、起動を一度に行います。下に、今の状態と次にすることが出ます</li>
-<li><strong>ボードの図</strong>: ケーブルを差す所と、コードで使っているLED、ボタン、ピンが分かります。ボードの名前を押すと、ほかのボードを選べます</li>
-<li><strong>コード</strong>: 関数や定数を押すと、下の行に意味が出ます</li>
-<li><strong><b class="ui">メニュー</b></strong>: 保存、共有、ライブラリ、AIへの相談、設定など</li>
-<li><strong>言語と画面の切り替え</strong>: 右端の番号は、このページのバージョンです</li>
+<ol start="1"><li><strong><b class="ui">開く</b></strong>: 作ったプログラムやお手本を開きます。新しく作るときも、ここから始めます</li>
+<li><strong>プログラムの名前</strong>: クリックすると変えられます</li>
+<li><strong><b class="ui">メニュー</b></strong>: 保存、共有、ライブラリ、AIへの相談、設定などがまとまっています</li>
+<li><strong>コード</strong>: ここにプログラムを書きます。間違いがあると、その行の下に説明が表示されます</li>
+<li><strong>ボードの図</strong>: ケーブルをつなぐ場所と、コードで使っているLED、ボタン、端子を示します。ボードの名前をクリックすると、別のボードを選べます</li>
+<li><strong><b class="ui">ボードで動かす</b></strong>: ビルド、書き込み、起動をまとめて行います</li>
+<li><strong>案内</strong>: いまの状態と、次にすることを表示します。プログラムが動くと、この下にボードから届いた文字やグラフも表示されます</li>
+<li><strong>コードの意味</strong>: コードの中の関数や定数をクリックすると、その説明を表示します</li>
+<li><strong>言語と画面の切り替え</strong>: いつでも変えられます</li>
+<li><strong>バージョン</strong>: クリックすると、変更点を読んだり、前のバージョンに切り替えたりできます</li>
 </ol>
-<h3>経験者向け</h3>
-<p>Arduino IDEに慣れた人のための画面です。ボタンはアイコンで、カーソルを乗せると名前が出ます。</p>
+<h3 id="experienced">経験者向けの画面</h3>
+<p>Arduino IDEに慣れた人のための画面です。ボタンはアイコンで、マウスカーソルを重ねると名前とショートカットが表示されます。</p>
 <figure><img src="./pictures/experienced.ja.webp" width="1160" height="720" alt="経験者向けの画面" loading="lazy"><figcaption>経験者向けの画面</figcaption></figure>
-<ol start="1"><li><strong><b class="ui">検証</b></strong>: ビルドだけをします。ボードは要りません</li>
-<li><strong><b class="ui">書き込む</b></strong>: ビルドして書き込みます。右の矢印の輪は<b class="ui">ボードリセット</b>です</li>
-<li><strong>ボード</strong>: 使うボードを選びます。緑の点は、つながっていることを表します</li>
-<li><strong>左のバー</strong>: <b class="ui">新規</b>、<b class="ui">開く</b>、<b class="ui">保存</b>、<b class="ui">お手本</b>、<b class="ui">ライブラリ</b>、<b class="ui">検索</b>、<b class="ui">整形</b>、<b class="ui">AIに相談</b>。いちばん下は<b class="ui">設定</b>です</li>
-<li><strong>コード</strong>: 上のタブでファイルを切り替え、「＋」でファイルを足します</li>
-<li><strong>出力</strong>: 使ったメモリーの量と、かかった時間。エラーもここに出ます</li>
-<li><strong><b class="ui">シリアルモニタ</b></strong>: ボードとの文字のやりとり</li>
-<li><strong><b class="ui">シリアルモニタ</b></strong>を出す・隠す</li>
-<li><strong><b class="ui">変数</b></strong>を出す・隠す。横の「⌄」で、2つの欄の並べ方を選べます</li>
-<li><strong>下の行</strong>: カーソルの位置、ボード、コアのバージョン、ビルドの設定、言語、画面の種類</li>
+<ol start="1"><li><strong>左のバー</strong>: 新規作成や保存など、よく使う操作が並んでいます（<a href="#rail">次の項目</a>）。いちばん上のボタンで、バーを隠したり表示したりできます</li>
+<li><strong><b class="ui">検証</b></strong>: ビルドできるかどうかを調べます。ボードは要りません</li>
+<li><strong><b class="ui">書き込む</b></strong>: ビルドしてボードに書き込みます</li>
+<li><strong><b class="ui">ボードリセット</b></strong>: ボードのプログラムを最初から動かし直します</li>
+<li><strong>ボード</strong>: 使うボードを選びます。緑の丸は、つながっているしるしです</li>
+<li><strong>スケッチ名</strong>: クリックすると変えられます</li>
+<li><strong><b class="ui">シリアルモニタ</b></strong>の表示・非表示</li>
+<li><strong><b class="ui">変数</b></strong>の表示・非表示</li>
+<li><strong><b class="ui">シリアルモニタと変数の並べ方</b></strong>を選びます</li>
+<li><strong><b class="ui">メニュー</b></strong>: すべての操作がここからも選べます</li>
+<li><strong>タブ</strong>: スケッチのファイルを切り替えます。「＋」でファイルを追加します</li>
+<li><strong>コード</strong></li>
+<li><strong>出力</strong>: メモリの使用量、かかった時間、エラーなどを表示します</li>
+<li><strong><b class="ui">シリアルモニタ</b></strong>: ボードと文字をやりとりします</li>
+<li><strong>下の行</strong>: カーソルの位置、ビルドの設定、言語、画面の種類、バージョン。クリックすると変えられます</li>
 </ol>
-<p>欄の境目をドラッグすると大きさが変わり、ダブルクリックで元に戻ります。</p>
-<h3>自分で組み合わせる</h3>
-<p>下の行で<b class="ui">カスタム</b>を選ぶと、出すものと置き場所を1つずつ決められます。</p>
-<h3>2つの画面での呼び方</h3>
-<p>このマニュアルの残りでは、経験者向けの言葉を使います。「スケッチ」は、Arduinoでのプログラムの呼び名です。</p>
+<h3 id="rail">左のバー</h3>
+<p>経験者向けの画面の左端に並ぶボタンです。上から順に次のとおりです。</p>
+<div class="table"><table><tr><th>ボタン</th><th>働き</th></tr>
+<tr><td><b class="ui">新規</b></td><td>空のスケッチを作る</td></tr>
+<tr><td><b class="ui">開く</b></td><td>保存済みのスケッチ、フォルダ、GitHubのスケッチを開く</td></tr>
+<tr><td><b class="ui">保存</b></td><td>パソコンのフォルダに保存する</td></tr>
+<tr><td><b class="ui">例</b></td><td>スケッチ例を探す</td></tr>
+<tr><td><b class="ui">ライブラリ</b></td><td>ライブラリを追加・削除する</td></tr>
+<tr><td><b class="ui">検索</b></td><td>検索と置換</td></tr>
+<tr><td><b class="ui">整形</b></td><td>コードの字下げや空白を整える</td></tr>
+<tr><td><b class="ui">AIに相談</b></td><td>AIを使って書く、直す</td></tr>
+<tr><td><b class="ui">設定</b>（いちばん下）</td><td>ビルドの設定、画面の設定、保存先のフォルダ</td></tr>
+</table></div>
+<h3 id="menu">メニュー</h3>
+<p>右上のボタンで開きます。右側には、いま使えるショートカットキーが表示されます。</p>
+<figure><img src="./pictures/menu.ja.webp" width="352" height="676" alt="経験者向けの画面のメニュー" loading="lazy"><figcaption>経験者向けの画面のメニュー</figcaption></figure>
+<h3 id="custom">自分で組み合わせる（カスタム）</h3>
+<p><b class="ui">カスタム</b>を選ぶと、次のようなことを1つずつ決められます。</p>
+<ul><li>ボタンや出力の置き場所（上か左のバーか、コードの下か右の列か）</li>
+<li>ボードの図、コードの意味、出力、下の行など、何を表示するか</li>
+<li>ボタンをアイコンにするか、文字にするか</li>
+<li>言葉づかい（やさしい言葉か、Arduino IDEなどで使われる言葉か）</li>
+<li>Arduino IDEと同じショートカットキーを使うか</li>
+</ul>
+<p>はじめて選んだときは、それまで使っていた画面の形から始まります。やり直したいときは、<b class="ui">画面の設定</b>の<b class="ui">選び直す</b>で、はじめての人向けか経験者向けの形に戻せます。</p>
+<h3 id="layout">欄の大きさと並べ方</h3>
+<ul><li>欄の境目をドラッグすると、大きさが変わります。ダブルクリックすると元に戻ります</li>
+<li>右上の「⌄」で、シリアルモニタと変数を上下に並べるか、左右に並べるか、どちらを先に置くかを選べます。シリアルモニタと変数のボタンそのものをドラッグしても変えられます</li>
+<li>出力の欄は、見出しの右にある「⌄」でたためます。エラーが出ると自動で開きます</li>
+</ul>
+<h3 id="names">2つの画面での呼び方の違い</h3>
+<p>同じ機能でも、画面によって呼び方が違います。<strong>ここから先は、経験者向けの画面の言葉で説明します。</strong> なお「スケッチ」は、Arduinoでの「プログラム」の呼び名です。</p>
 <div class="table"><table><tr><th>経験者向け</th><th>はじめての人向け</th></tr>
 <tr><td><b class="ui">書き込む</b></td><td><b class="ui">ボードで動かす</b></td></tr>
 <tr><td><b class="ui">検証（コンパイルのみ）</b></td><td><b class="ui">変換できるか確かめる</b></td></tr>
@@ -97,189 +179,459 @@
 <tr><td><b class="ui">スケッチ例</b></td><td><b class="ui">ほかのお手本</b></td></tr>
 <tr><td><b class="ui">フォルダに保存</b></td><td><b class="ui">パソコンに保存</b></td></tr>
 <tr><td><b class="ui">リンクで共有</b></td><td><b class="ui">リンクで人に渡す</b></td></tr>
+<tr><td><b class="ui">検索・置換</b></td><td><b class="ui">文字をさがす・置きかえる</b></td></tr>
 <tr><td><b class="ui">自動整形</b></td><td><b class="ui">コードの形をととのえる</b></td></tr>
 <tr><td><b class="ui">ライブラリの管理</b></td><td><b class="ui">ライブラリを足す</b></td></tr>
+<tr><td><b class="ui">変数の値を表示</b></td><td><b class="ui">変数の値を見る</b></td></tr>
+<tr><td><b class="ui">保存先のフォルダ</b></td><td><b class="ui">保存するフォルダー</b></td></tr>
 <tr><td><b class="ui">ビルドの設定</b></td><td><b class="ui">くわしい設定</b></td></tr>
 </table></div>
 <h2 id="sketch">スケッチを書く</h2>
-<h3>新しく作る、開く</h3>
-<ul><li><b class="ui">新規</b>: 空のスケッチを作ります</li>
-<li><b class="ui">開く</b>: 前に作ったもの、配線なしで動く例、パソコンのフォルダーから選びます。<b class="ui">フォルダを開く</b>では、<code>.ino</code>と同じ名前のフォルダーを選びます（Arduino IDEと同じ形）</li>
-<li><b class="ui">お手本</b>: コアとライブラリに付いているスケッチ例を、言葉で探せます</li>
+<h3 id="new">新しく作る</h3>
+<p><b class="ui">新規</b>をクリックすると、空のスケッチができます。画面の上にあるスケッチ名をクリックすると、名前を変えられます。経験者向けの画面では、<code>.ino</code>ファイルの名前も一緒に変わります（フォルダに保存したあとは、ファイル名は変わりません）。</p>
+<h3 id="opening">スケッチを開く</h3>
+<p><b class="ui">開く</b>をクリックすると、次の画面が表示されます。</p>
+<figure><img src="./pictures/shelf.ja.webp" width="768" height="317" alt="スケッチを開く画面" loading="lazy"><figcaption>スケッチを開く画面</figcaption></figure>
+<ul><li><strong><b class="ui">保存済みのスケッチ</b></strong>: このブラウザに残っているスケッチです。クリックすると開きます</li>
+<li><strong><b class="ui">フォルダを開く</b></strong>: パソコンのフォルダから開きます。<code>Blink/Blink.ino</code>のように、フォルダと<code>.ino</code>の名前が同じになっているもの（Arduino IDEと同じ形）を選んでください</li>
+<li><strong>アドレスの欄</strong>: 共有のリンクやGitHubのアドレスを貼り付けて開きます（<a href="#github">GitHubのスケッチを開く</a>）</li>
 </ul>
-<h3>保存</h3>
-<p><strong>書いたものは、ブラウザーの中に自動で保存されます。</strong> 保存のボタンを押し忘れても、次に開いたときに残っています。</p>
-<p>ただし、ブラウザーのデータを消すと、いっしょに消えます。大事なものは、次のどちらかで残してください。</p>
-<ul><li><b class="ui">フォルダに保存</b>（Ctrl/⌘ + S）: Arduino IDEと同じ形のフォルダーに書きます。使ったコアのバージョン、設定、ライブラリは<code>sketch.yaml</code>に入ります。<b class="ui">保存先のフォルダ</b>を決めておくと、毎回場所を聞かれません</li>
-<li><b class="ui">すべて書き出す（.zip）</b>（<b class="ui">開く</b>の中）: 作ったものすべてを1つのファイルに書き出します。<b class="ui">書き出したファイルから復元</b>で戻せます</li>
+<p>文字コードがUTF-8でないファイルは開けません。Arduino IDEなどでUTF-8に変換してから開いてください。</p>
+<h3 id="examples">スケッチ例を使う</h3>
+<p><b class="ui">例</b>には、配線なしで動く基本の例、追加したライブラリの例、コアに付属する例が並んでいます。「servo」「温度」のように、名前や説明の言葉で絞り込めます。</p>
+<p>例を開くと、自分用のコピーができます。自由に書き換えて構いません。基本の例は、メニューの<b class="ui">例を最初の状態に戻す</b>で元の状態に戻せます。</p>
+<h3 id="files">ファイルを分ける</h3>
+<p>タブの横の「＋」で、スケッチにファイルを追加できます。</p>
+<ul><li>使える種類は、<code>.ino</code>、<code>.h</code>、<code>.cpp</code>、<code>.c</code>などのコードと、<code>.txt</code>、<code>.md</code>、<code>.json</code>です。拡張子を省くと<code>.ino</code>になります</li>
+<li><code>src/filter.cpp</code>のように入力すると、フォルダの中に作れます。コンパイルされるのは、スケッチの直下と<code>src</code>の中のファイルです（Arduino IDEと同じです）</li>
+<li>タブの<b class="ui">削除</b>は、スケッチからファイルを外すだけです。フォルダに保存済みのファイルは、消えずに残ります</li>
 </ul>
-<h3>間違いを見つける</h3>
-<p>書く手を少し止めると、裏でコンパイルして、間違いをその行に出します。直し方が分かるものは、ボタンを押すだけで直ります。</p>
-<figure><img src="./pictures/mistake.ja.webp" width="1117" height="481" alt="間違いの知らせ" loading="lazy"><figcaption>間違いの知らせ</figcaption></figure>
-<h3>書くのを助けるもの</h3>
-<ul><li><b class="ui">検索・置換</b>: Ctrl/⌘ + F</li>
-<li><b class="ui">自動整形</b>: 字下げと空白をそろえます。コードの働きは変わりません</li>
-<li>行をコメントにする・戻す: Ctrl/⌘ + /</li>
-<li>言葉の意味: はじめての人向けの画面では、コードを押すと下に説明が出ます</li>
+<h3 id="autosave">自動保存</h3>
+<p><strong>書いた内容は、ブラウザの中に自動で保存されます。</strong> 保存の操作をしなくても、次にページを開けば続きから始められます。</p>
+<p>ただし、保存されるのは、いま使っているブラウザの中だけです。ほかのパソコンやほかのブラウザからは見えず、ブラウザのデータを消去すると一緒に消えます。大事なスケッチは、次の2つのどちらかでパソコンにも残してください。</p>
+<h3 id="save">フォルダに保存する</h3>
+<p><b class="ui">フォルダに保存</b>（Ctrl + S、Macは⌘S）で、パソコンのフォルダに保存します。最初に保存するときは、保存先を選びます。</p>
+<ul><li>保存の形はArduino IDEと同じです。保存したフォルダは、そのままArduino IDEでも開けます</li>
+<li>使っているボード、コアのバージョン、ビルドの設定、ライブラリは、<code>sketch.yaml</code>というファイルに記録されます</li>
+<li><code>.zip</code>やGitHubから追加したライブラリは、コピーが一緒に保存されます</li>
+<li>フォルダに書き込むのは、保存の操作をしたときだけです。勝手に書き換えることはありません</li>
 </ul>
+<p>メニューの<b class="ui">保存先のフォルダ</b>を決めておくと、新しいスケッチを保存するたびに場所を選ばずに済みます。Arduino IDEの「スケッチブック」のフォルダも指定できます。</p>
+<h3 id="backup">すべてのスケッチをまとめて書き出す</h3>
+<p><b class="ui">開く</b>の中の<b class="ui">すべて書き出す（.zip）</b>で、ブラウザにあるスケッチ全部を1つの<code>.zip</code>ファイルに書き出します。パソコンを移るときや、ブラウザのデータを消す前のバックアップに使えます。</p>
+<p>戻すときは<b class="ui">書き出したファイルから復元</b>を使います。すでに同じものがあれば、重複しては追加されません。</p>
+<h3 id="mistakes">間違いを見つけて直す</h3>
+<p>書く手を少し止めると、裏で自動的にコンパイルし、間違いがあればその行の下に説明を表示します。直し方がはっきりしているものには、修正するボタンも表示されます。クリックすれば直ります。</p>
+<figure><img src="./pictures/mistake.ja.webp" width="1117" height="481" alt="エラーの説明と、直すためのボタン" loading="lazy"><figcaption>エラーの説明と、直すためのボタン</figcaption></figure>
+<p>複数のエラーがあるときは、最初の1つから直してください。1つ直すと、残りも消えることがよくあります。</p>
+<h3 id="find">検索と置換</h3>
+<p><b class="ui">検索・置換</b>（Ctrl + F、Macは⌘F）で、いま開いているファイルの中を検索します。</p>
+<ul><li>Enterで次、Shift + Enterで前の候補に移ります。Escで閉じます</li>
+<li><b class="ui">置換</b>は1つだけ、<b class="ui">すべて</b>は全部を置き換えます。間違えても、Ctrl + Z（Macは⌘Z）で戻せます</li>
+<li>先に文字を選んでから検索を開くと、その文字が検索欄に入ります</li>
+</ul>
+<h3 id="tidy">自動整形</h3>
+<p><b class="ui">自動整形</b>で、いま開いているファイルの字下げ（空白2つ）と空白をそろえます。変わるのは空白と改行だけで、コードの動作は変わりません。元に戻すには、Ctrl + Z（Macは⌘Z）を押します。</p>
+<p><code>;</code>が抜けているなど、エラーが残っていると、思わぬ字下げになることがあります。先にエラーを直してから使ってください。</p>
 <h2 id="build">ビルドと書き込み</h2>
-<ul><li><b class="ui">検証</b>は、コードがビルドできるかだけを調べます</li>
-<li><b class="ui">書き込む</b>は、ビルド、書き込み、読み返しての照合、起動までを続けて行います</li>
-<li><b class="ui">ボードリセット</b>は、ボードのプログラムを最初から動かし直します</li>
-</ul>
-<p>ビルドはブラウザーの中で行い、コードをサーバーに送りません。</p>
-<h3>ボードを選ぶ</h3>
-<ul><li>スケッチごとに、どのボード用かを覚えています。ボードの名前を押すと変えられます</li>
-<li>はじめてのボードは、<b class="ui">新しいボードを接続…</b>から接続します</li>
-<li>何枚つないでいても、選んだボードにだけ書き込みます</li>
-<li>スケッチと違う種類のボードだけがつながっているときは、何が置きかわるかを知らせます</li>
-</ul>
-<h3>大きさと設定</h3>
-<p>メニューの<b class="ui">ビルドの設定</b>で、次のものを変えられます。ふだんは、そのままで大丈夫です。</p>
-<div class="table"><table><tr><th>設定</th><th>使うとき</th></tr>
-<tr><td><b class="ui">コア（mcx-arduino-core）</b></td><td>前のバージョンでしか動かないスケッチがあるとき</td></tr>
-<tr><td><b class="ui">最適化</b></td><td>大きすぎて入らないときは<b class="ui">小ささ優先（-Os）</b></td></tr>
-<tr><td><b class="ui">EEPROM</b></td><td>選べるボードだけ。<b class="ui">なし（フラッシュ +16KB）</b>にすると、プログラムの場所が16KB増えます</td></tr>
+<h3 id="run">検証、書き込み、リセットの違い</h3>
+<div class="table"><table><tr><th>ボタン</th><th>すること</th><th>ボード</th></tr>
+<tr><td><b class="ui">検証</b></td><td>ビルドできるかどうかだけを調べる</td><td>不要</td></tr>
+<tr><td><b class="ui">書き込む</b></td><td>ビルドし、ボードに書き込み、正しく書けたかを照合して、プログラムを起動する</td><td>必要</td></tr>
+<tr><td><b class="ui">ボードリセット</b></td><td>書き込みはせず、ボードのプログラムを最初から動かし直す</td><td>必要</td></tr>
 </table></div>
-<p>同じ画面から、できたファイル（<code>.elf</code>など）をダウンロードできます。</p>
-<h3>動いている途中で止まったとき</h3>
-<p>配列の外に書いたなどの理由でプログラムが続けられなくなると、ボードの赤いLEDが点滅します。画面には、止まった行と理由が出ます。</p>
-<h2 id="serial">シリアルモニタとグラフ</h2>
-<p><code>Serial.print()</code>で送った文字が出ます。書き込みのあと、自動でつながります。</p>
-<div class="table"><table><tr><th>操作</th><th>働き</th></tr>
-<tr><td><b class="ui">通信速度</b></td><td>「自動」なら、スケッチの<code>Serial.begin()</code>に合わせます</td></tr>
-<tr><td><b class="ui">改行コード</b></td><td>送る文字の終わりに付けるもの。ふつうはLF</td></tr>
-<tr><td><b class="ui">タイムスタンプ</b></td><td>届いた時刻を行の先頭に出します</td></tr>
-<tr><td><b class="ui">自動スクロール</b></td><td>いつも最後の行を見せます</td></tr>
-<tr><td><b class="ui">受信データを保存</b></td><td>数の行はCSV、文字はそのままTXTで保存します</td></tr>
-<tr><td><b class="ui">出力をクリア</b></td><td>届いた文字を消します</td></tr>
+<p>書き込んでいる間は、ケーブルを抜かないでください。</p>
+<p>ビルドは、すべてブラウザの中で行います。書いたコードが、ビルドのためにサーバーへ送られることはありません。</p>
+<h3 id="board">ボードを選ぶ</h3>
+<p>画面の上のボード名（メニューでは<b class="ui">ボードの選択</b>）をクリックして選びます。どのボード用かは、スケッチごとに記録されます。</p>
+<ul><li>つながっているボードには<b class="ui">接続中</b>と表示されます</li>
+<li>はじめてのボードは、いちばん下の<b class="ui">新しいボードを接続…</b>から接続します</li>
+<li>スケッチと違う種類のボードだけがつながっているときは、そのことをお知らせします。そのまま書き込むと、スケッチもつないだボード用に変わります</li>
+</ul>
+<h3 id="several">複数のボードをつなぐ</h3>
+<p>何枚つないでいても、書き込みや文字の受信は、選んだ1枚だけが対象です。同じ種類のボードが2枚以上あるときは、<code>FRDM-MCXA153 #1234</code>のように、シリアル番号の末尾4文字を付けて区別します。</p>
+<p>別々のボードを同時に使うときは、ブラウザのウィンドウをもう1つ開いて、それぞれで別のスケッチを開き、別のボードを選びます。</p>
+<h3 id="output">出力を読む</h3>
+<p>ビルドが終わると、出力の欄に次のような内容が表示されます。</p>
+<ul><li><strong>フラッシュ、RAM</strong>: プログラムの大きさと、使うメモリの量。ボードに対する割合も示します</li>
+<li><strong>時間</strong>: コンパイルとリンク、書き込みと照合にかかった時間</li>
+<li><strong>警告とエラー</strong>: クリックすると、コードのその行に移ります</li>
+</ul>
+<p>見出しの右の<b class="ui">ビルド中のメッセージ</b>ボタンを押すと、実行したコマンドなど、コンパイラの詳しいメッセージも表示されます。</p>
+<h3 id="settings">ビルドの設定</h3>
+<p>メニューの<b class="ui">ビルドの設定</b>で変えられます。ふだんは、変える必要はありません。設定はスケッチごとに保存されます。</p>
+<figure><img src="./pictures/settings.ja.webp" width="688" height="475" alt="ビルドの設定" loading="lazy"><figcaption>ビルドの設定</figcaption></figure>
+<div class="table"><table><tr><th>設定</th><th>内容</th><th>変えるとき</th></tr>
+<tr><td><b class="ui">コア（mcx-arduino-core）</b></td><td>Arduinoの関数の本体のバージョン</td><td>前のバージョンでしか動かないスケッチがあるとき</td></tr>
+<tr><td><b class="ui">最適化</b></td><td>速さを優先するか、小ささを優先するか</td><td>大きすぎてボードに入らないとき。<b class="ui">小ささ優先（-Os）</b>を選びます</td></tr>
+<tr><td><b class="ui">EEPROM</b></td><td>電源を切っても消えない1KBの記憶領域（FRDM-MCXA153だけ）</td><td>使わないとき。<b class="ui">なし（フラッシュ +16KB）</b>にすると、プログラムに使える領域が16KB増えます</td></tr>
 </table></div>
-<p>ボードに文字を送るには、いちばん下の欄に書いてEnterを押します。</p>
-<h3>グラフにする</h3>
-<p><b class="ui">グラフを表示</b>を押すと、数の行がグラフになります。グラフは8本までです。</p>
+<h3 id="made">ビルドしたファイルをダウンロードする</h3>
+<p>同じ画面の<b class="ui">ダウンロード</b>から、<code>.elf</code>と<code>.bin</code>を保存できます。ほかのツールで書き込むときや、逆アセンブルして中身を調べるときに使います。</p>
+<p><b class="ui">ほかの方法で書き込む</b>を開くと、外部のページ「probe-webのFlasher」で<code>.elf</code>を書き込む手順が表示されます。</p>
+<h3 id="stop">プログラムが途中で止まったとき</h3>
+<p>配列の範囲を超えて書き込んだときなど、プログラムが続けられなくなると、ボードの赤いLEDが点滅します。このとき画面には、<strong>止まった行と、考えられる原因</strong>が表示されます。原因を直して、もう一度書き込んでください。</p>
+<p>止まったのがコアやライブラリの中だったときは、その関数の名前を示します。その関数を呼んでいる場所で、渡している値を確かめてください。</p>
+<h2 id="serial">シリアルモニタ</h2>
+<p>ボードとパソコンの間で、文字をやりとりする欄です。<code>Serial.print()</code>で送った文字がここに表示されます。</p>
+<h3 id="port">接続</h3>
+<p>シリアルモニタを開いておけば、選んだボードに自動でつながります。接続ボタンはありません。</p>
+<ul><li>はじめてのボードでは、<b class="ui">ポートを選択</b>をクリックして「MCU-LINK…」を選びます。ボードごとに1回だけです</li>
+<li>閉じると、ポートを手放します。ほかのアプリで同じポートを使いたいときは、シリアルモニタを閉じてください</li>
+</ul>
+<h3 id="heard">表示と操作</h3>
+<div class="table"><table><tr><th>ボタン</th><th>働き</th></tr>
+<tr><td><b class="ui">グラフを表示</b></td><td>数値の行をグラフにします（<a href="#plot">グラフで見る</a>）</td></tr>
+<tr><td><b class="ui">通信速度</b></td><td>ふだんは「（自動）」と付いた値のままで構いません。スケッチの<code>Serial.begin()</code>に合わせて変わります</td></tr>
+<tr><td><b class="ui">改行コード</b></td><td>送信する文字の最後に付ける改行です。ふつうはLFで構いません</td></tr>
+<tr><td><b class="ui">タイムスタンプ</b></td><td>受信した時刻を、行の先頭に表示します</td></tr>
+<tr><td><b class="ui">自動スクロール</b></td><td>新しい行が届くたびに、いちばん下まで動かします。前の行をゆっくり読みたいときはオフにします</td></tr>
+<tr><td><b class="ui">受信データを保存</b></td><td>受信した内容をファイルに保存します</td></tr>
+<tr><td><b class="ui">出力をクリア</b></td><td>受信した内容を消します。保存用の記録も一緒に消えます</td></tr>
+</table></div>
+<h3 id="sending">文字を送る</h3>
+<p>受信した文字のすぐ下にある「›」の行に入力し、Enterを押すと送信します。スケッチ側では、<code>Serial.read()</code>などで受け取ります。送った文字は、先頭に「›」が付き、受信した文字とは違う色で表示されます。</p>
+<h3 id="record">受信した内容を保存する</h3>
+<p><b class="ui">受信データを保存</b>をクリックして、形式を選びます。</p>
+<ul><li><strong><b class="ui">CSVで保存</b></strong>: 数値の行だけを、受信した時刻と一緒に表の形で保存します。Excelなどの表計算ソフトで開けます</li>
+<li><strong><b class="ui">テキストで保存</b></strong>: 受信した文字を、そのまま全部保存します</li>
+</ul>
+<p>画面に表示されるのは最近の分だけですが、保存用には約2,000万文字まで残しています。スケッチを書き込むと、記録は新しく始まります。必要なものは、書き込む前に保存してください。</p>
+<h3 id="plot">グラフで見る</h3>
+<p>数値だけの行を送ると、グラフにできます。何行か届くと<b class="ui">グラフを表示</b>ボタンが現れるので、クリックしてください。1行に複数の値を書けば、線が複数になります。</p>
 <pre>23.5,40
 temp:23.5,hum:40</pre>
-<p>名前を付けるには、2つめのように<code>名前:値</code>を「,」でつなぎます。</p>
-<figure><img src="./pictures/plotter.ja.webp" width="537" height="265" alt="シリアルで届いた数のグラフ" loading="lazy"><figcaption>シリアルで届いた数のグラフ</figcaption></figure>
-<h2 id="variables">変数を見る</h2>
-<p><strong>動いているプログラムの変数を、止めずに、コードに何も足さずに見られます。</strong> 右上の目の形のボタンか、メニューの<b class="ui">変数の値を表示</b>で開きます。</p>
+<p>2つ目のように<code>名前:値</code>の形で送ると、線に名前が付きます。スケッチでは、次のように書きます。</p>
+<pre>Serial.print(&quot;temp:&quot;);
+Serial.print(t);
+Serial.print(&quot;,hum:&quot;);
+Serial.println(h);</pre>
+<figure><img src="./pictures/plotter.ja.webp" width="537" height="265" alt="シリアルで受信した数値のグラフ" loading="lazy"><figcaption>シリアルで受信した数値のグラフ</figcaption></figure>
+<ul><li>線は8本までです</li>
+<li>横幅は、50、200、1000、5000行から選べます</li>
+<li><b class="ui">一時停止</b>をクリックすると、グラフの動きが止まります。線の上にマウスカーソルを重ねると、その時点の値を読めます</li>
+<li>数値以外の文字が混ざった行は、グラフには描かれません</li>
+</ul>
+<h2 id="variables">変数の値を見る</h2>
+<p><strong>動いているプログラムの変数の値を、プログラムを止めずに見られます。</strong> <code>Serial.print()</code>などをコードに書き足す必要はありません。</p>
+<h3 id="watch">表示する</h3>
+<p>右上の目の形のボタンか、メニューの<b class="ui">変数の値を表示</b>で開きます。ボードに書き込んだスケッチの変数が一覧になり、値が変わるとすぐに更新されます。</p>
 <figure><img src="./pictures/table.ja.webp" width="537" height="391" alt="変数の表" loading="lazy"><figcaption>変数の表</figcaption></figure>
-<ul><li><b class="ui">詳しく</b>を入れると、最小、最大、読む回数、型が出ます</li>
-<li><b class="ui">速く</b>を押した変数は、できるだけ短い間隔で読みます</li>
-<li>配列や構造体は、名前を押すと中身が並びます</li>
+<p>ボードに入っているプログラムと、画面のコードが同じときに表示できます。コードを書き換えたあとや、ほかの方法で書き込んだあとは、一度<b class="ui">書き込む</b>をクリックしてください。</p>
+<h3 id="table">表の見かた</h3>
+<ul><li>配列、構造体、クラスは、中身も表示します。長くて入りきらない値は、マウスカーソルを重ねると全体を読めます</li>
+<li><b class="ui">詳しく</b>をオンにすると、<b class="ui">最小</b>、<b class="ui">最大</b>、<b class="ui">読む回数</b>、<b class="ui">型</b>の列が増えます（経験者向けの画面）</li>
+<li><b class="ui">速く</b>をオンにした変数は、できるだけ短い間隔で読み取ります</li>
+<li><b class="ui">最小と最大を消す</b>をクリックすると、最小と最大を記録し直します</li>
 </ul>
-<h3>グラフにする</h3>
-<p><b class="ui">グラフ</b>を押し、見たい変数の名前を押します。16個まで出せます。</p>
+<h3 id="trace">グラフで見る</h3>
+<p><b class="ui">グラフ</b>をクリックすると、グラフに切り替わります。上に並んだ変数の名前をクリックして、表示するものを選びます。16個まで同時に表示できます。</p>
 <figure><img src="./pictures/graph.ja.webp" width="537" height="391" alt="変数のグラフ" loading="lazy"><figcaption>変数のグラフ</figcaption></figure>
-<ul><li><b class="ui">別々に</b>は変数ごとに目盛りを分け、<b class="ui">重ねる</b>は1つの目盛りに重ねます</li>
-<li>横幅は5秒から5分まで選べます</li>
-<li><b class="ui">一時停止</b>の間は、動きが止まります。<b class="ui">クリア</b>は、ここまでの線を消します</li>
-<li>右上の数は、1秒に実際に読めた回数です。その間に起きた速い変化は、グラフに出ません</li>
-</ul>
-<h3>見られるもの、見られないもの</h3>
-<ul><li>見られるのは、関数の外の変数と、<code>static</code>を付けた変数です。関数の中のふつうの変数は見られません</li>
-<li>ボードに入っているプログラムと、画面のコードが同じときに見られます。違うときは、一度<b class="ui">書き込む</b>を押してください</li>
-<li><strong>ページが隠れている間は、読むのを休みます。</strong> ほかのタブに切り替えたとき、窓を最小にしたとき、画面が消えたときです。シリアルモニタは、隠れていても受け取り続けます</li>
+<div class="table"><table><tr><th>操作</th><th>働き</th></tr>
+<tr><td><b class="ui">別々に</b></td><td>変数ごとに段を分け、それぞれに合った目盛りで描きます。大きさの違う値を比べるときに便利です</td></tr>
+<tr><td><b class="ui">重ねる</b></td><td>1つの目盛りに重ねて描きます</td></tr>
+<tr><td><b class="ui">グラフの横幅</b></td><td>5秒、10秒、30秒、1分、5分から選びます</td></tr>
+<tr><td><b class="ui">一時停止</b></td><td>グラフを止めます。線にマウスカーソルを重ねると、その時点の値を読めます</td></tr>
+<tr><td><b class="ui">クリア</b></td><td>それまでの線を消して、描き直します</td></tr>
+</table></div>
+<p>配列や構造体は、点線で囲まれた名前をクリックすると中身が並び、<code>history[2]</code>や<code>place.x</code>のように1つずつ選べます。</p>
+<p>選んだ変数や横幅は、スケッチごとに記録され、次に開いたときも同じ状態になります。</p>
+<h3 id="which">表示できる変数、できない変数</h3>
+<div class="table"><table><tr><th>変数</th><th>表示</th></tr>
+<tr><td>関数の外で宣言した変数（グローバル変数）</td><td>できます</td></tr>
+<tr><td>関数の中で<code>static</code>を付けて宣言した変数</td><td>できます</td></tr>
+<tr><td>関数の中のふつうの変数</td><td>できません。見たいときは、<code>static</code>を付けるか、関数の外に出します</td></tr>
+<tr><td>値が変わらない変数</td><td>値と一緒に<b class="ui">定数</b>と表示します</td></tr>
+<tr><td>コンパイラが不要と判断して省いた変数</td><td>値の代わりに<b class="ui">最適化で削除</b>と表示します</td></tr>
+<tr><td>ライブラリのクラスなど、中身が分からないもの</td><td><b class="ui">未対応の型</b>と表示します</td></tr>
+</table></div>
+<h3 id="pace">読み取りの速さ</h3>
+<ul><li>グラフに表示している変数は、1秒に約50回読み取ります。実際の回数は、グラフの上に表示されます</li>
+<li>読み取りと読み取りの間の短い変化は、グラフに出ません。一瞬の変化を調べるには、スケッチの中で記録するか、オシロスコープなどを使ってください</li>
+<li><strong>ページが見えていない間は、読み取りを休みます。</strong> 別のタブに切り替えたとき、ウィンドウがすっかり隠れたとき、画面が消えたときです。長く記録したいときは、ページを表示したままにしてください。シリアルモニタは、ページが見えていなくても受信を続けます</li>
 </ul>
 <h2 id="libraries">ライブラリ</h2>
-<p>Servo、EEPROM、TimerOne、MsTimer2、Wire、SPIは、コアに付いているので、そのまま使えます。</p>
-<p>ほかのライブラリは、<b class="ui">ライブラリの管理</b>で、スケッチごとに足します。</p>
-<ul><li>GitHubのアドレスを貼って、Enterを押す</li>
-<li>ダウンロードした<code>.zip</code>を、<b class="ui">.zip形式のライブラリを追加</b>で選ぶ</li>
+<h3 id="bundled">はじめから使えるもの</h3>
+<p>次のライブラリはコアに付属しているので、<code>#include</code>するだけで使えます。</p>
+<ul><li><code>Wire</code>（I2C）、<code>SPI</code></li>
+<li><code>Servo</code>、<code>EEPROM</code></li>
+<li><code>TimerOne</code>、<code>MsTimer2</code></li>
 </ul>
-<p>Arduinoのライブラリの一覧からの検索は、今の公開ページでは使えません（Arduinoに問い合わせ中です）。コンパイル済みの部品（<code>.a</code>）を含むライブラリと、AVR専用のライブラリは使えません。</p>
-<h2 id="share">人に渡す、GitHubから開く</h2>
-<ul><li><b class="ui">リンクで共有</b>: スケッチがそのまま入ったリンクをコピーします。スケッチは、サーバーに送られません。開いた人には、その写しができます。<code>.zip</code>から足したライブラリは入りません</li>
-<li><b class="ui">開く</b>の欄に、共有のリンクか、GitHubのアドレス（リポジトリ、フォルダー、<code>.ino</code>、Gist）を貼ると開けます。経験者向けの画面で使えます</li>
+<h3 id="addgithub">GitHubから追加する</h3>
+<ol start="1"><li><b class="ui">ライブラリの管理</b>を開きます</li>
+<li>ライブラリのGitHubのアドレス（<code>https://github.com/…</code>）を検索欄に貼り付け、Enterを押します</li>
+<li>バージョンを確かめて、<b class="ui">追加</b>をクリックします</li>
+</ol>
+<p>アドレスの欄があるのは、経験者向けとカスタムの画面です。</p>
+<h3 id="addzip">.zipから追加する</h3>
+<p>ライブラリの<code>.zip</code>をダウンロードし、<b class="ui">ライブラリの管理</b>の<b class="ui">.zip形式のライブラリを追加</b>で選びます。GitHubのページなら、「Code」→「Download ZIP」で入手できます。</p>
+<h3 id="manage">追加したライブラリを管理する</h3>
+<ul><li>ライブラリは、スケッチごとに追加します。別のスケッチで使うときは、そちらでも追加してください</li>
+<li>追加したライブラリは、<b class="ui">ライブラリの管理</b>の一覧で確認でき、<b class="ui">削除</b>で外せます</li>
+<li>ライブラリに付属する例は、同じ画面と<b class="ui">例</b>から開けます</li>
+<li>そのライブラリが別のライブラリを必要とするときは、名前が表示されます。同じ方法で追加してください</li>
+<li>最初のビルドでは、ライブラリのコンパイルに時間がかかります。2回目からは、その結果を再利用します</li>
 </ul>
-<p>READMEなどに、GitHubのスケッチを開くリンクを置けます。</p>
-<pre>https://teddokano.github.io/mcx-web-ide/#github=&lt;持ち主&gt;/&lt;リポジトリ&gt;/tree/&lt;ブランチ&gt;/&lt;フォルダー&gt;
-https://teddokano.github.io/mcx-web-ide/#gist=&lt;番号&gt;</pre>
-<p class="care">知らない人のスケッチは、書き込む前に中身を読んでください。</p>
-<h2 id="ai">AIといっしょに書く</h2>
-<h3>チャットのAIに聞く</h3>
-<p><b class="ui">AIに相談</b>を押して、聞きたいことを書きます。</p>
-<figure><img src="./pictures/ai.ja.webp" width="768" height="610" alt="AIに相談" loading="lazy"><figcaption>AIに相談</figcaption></figure>
-<ol start="1"><li><b class="ui">文章をコピー</b>を押すと、質問、コード、エラー、ボードの情報が1つの文になります。それを、いつも使うAIに貼ります</li>
-<li>AIの返事をまるごとコピーして、下の欄に貼ります。変わる所を見てから<b class="ui">反映</b>を押します。<b class="ui">元に戻す</b>で戻せます</li>
+<h3 id="unfit">使えないライブラリ</h3>
+<ul><li>AVR（Arduino UNOなど）専用に書かれたもの。<code>PORTB</code>のようなレジスタを直接操作するものも含みます</li>
+<li>コンパイル済みの部品（<code>.a</code>）だけを配布しているもの</li>
+<li>まれに、Arduino IDEではビルドできても、ここではエラーになるものがあります。コンパイラの種類が違い、文法の検査が厳しいためです</li>
+</ul>
+<p>Arduinoのライブラリマネージャの一覧からの検索は、いま公開しているページでは使えません。Arduinoに利用条件を問い合わせているところです。</p>
+<h2 id="share">スケッチを共有する</h2>
+<h3 id="link">リンクで渡す</h3>
+<p><b class="ui">リンクで共有</b>をクリックすると、スケッチを開くためのリンクがコピーされます。メールやチャットに貼り付けて渡してください。受け取った人がリンクを開くと、スケッチのコピーができます。</p>
+<ul><li>スケッチの中身は、リンクそのものに含まれています。サーバーに保存されることも、送られることもありません</li>
+<li>渡したあとでスケッチを直しても、リンクの中身は変わりません。もう一度コピーして渡してください</li>
+<li>ボード、コアのバージョン、ビルドの設定と、GitHubから追加したライブラリも引き継がれます。<code>.zip</code>から追加したライブラリは含まれません</li>
+<li>長いスケッチではリンクも長くなり、アプリによっては途中で切れることがあります。その場合は、フォルダに保存したものを渡してください</li>
+</ul>
+<h3 id="github">GitHubのスケッチを開く</h3>
+<p><b class="ui">開く</b>の欄に、GitHubのアドレスを貼り付けます（経験者向けとカスタムの画面）。リポジトリ、その中のフォルダ、<code>.ino</code>ファイル、Gistのどれでも構いません。スケッチがいくつもあるときは、一覧から選べます。</p>
+<ul><li>開けるのは、公開されているものだけです</li>
+<li>開いたスケッチはコピーです。変更しても、GitHubには反映されません</li>
+<li>GitHubから読み込める回数には、1時間に60回までという制限があります（同じ回線を使う人の合計）</li>
+</ul>
+<p class="care">知らない人が作ったスケッチは、書き込む前に中身を確かめてください。</p>
+<h3 id="readme">READMEにリンクを置く</h3>
+<p>次の形のアドレスをREADMEなどに書いておくと、クリックするだけで、そのスケッチがmcx-web-ideで開きます。</p>
+<pre>https://teddokano.github.io/mcx-web-ide/#github=&lt;ユーザー名&gt;/&lt;リポジトリ&gt;/tree/&lt;ブランチ&gt;/&lt;フォルダ&gt;
+https://teddokano.github.io/mcx-web-ide/#gist=&lt;GistのID&gt;</pre>
+<h2 id="ai">AIに手伝ってもらう</h2>
+<h3 id="ways">3つの方法</h3>
+<p>AIの種類と、どこまで任せたいかによって、3つの方法から選べます。</p>
+<div class="table"><table><tr><th>方法</th><th>使うAI</th><th>AIに任せられること</th><th>準備</th></tr>
+<tr><td><a href="#chat">1. チャットとコピー&amp;ペースト</a></td><td>ChatGPT、Claude、Geminiなど、ふだん使っているチャットのAI</td><td>コードの説明と修正。書き込みや動作の確認は自分でします</td><td>不要</td></tr>
+<tr><td><a href="#folder">2. フォルダを共有して、CLIで自動操作</a></td><td>同じパソコンで動く、Claude CodeやGitHub Copilotなど</td><td>コードの修正、ビルド、書き込み、動作の確認までの繰り返し</td><td>スケッチのフォルダを共有する</td></tr>
+<tr><td><a href="#lan">3. 同じLANにある別のパソコンからCLIで操作</a></td><td>別のパソコンで動く、2と同じ種類のAI</td><td>2と同じ</td><td>そのパソコンで<code>desk.py</code>を動かす</td></tr>
+</table></div>
+<p>CLIは、文字で打ち込むコマンドのことです。mcx-web-ideには、ビルドや書き込みなどをAIが実行するためのコマンドがあります。</p>
+<p>はじめてなら、準備の要らない1から試すのがおすすめです。何度も直しては動かす作業が続くなら、2のほうがはるかに楽になります。3は、ボードをつないだパソコンと、AIを使うパソコンが別のときのためのものです。</p>
+<p>どの方法でも、mcx-web-ideのページが自分からAIにデータを送ることはありません。</p>
+<h3 id="chat">方法1: チャットとコピー&amp;ペースト</h3>
+<p><b class="ui">AIに相談</b>をクリックして、聞きたいことや作りたいものを書きます。空欄のままでも、エラーがあれば「原因を説明して直して」という質問になります。</p>
+<figure><img src="./pictures/ai.ja.webp" width="768" height="610" alt="AIに相談する画面" loading="lazy"><figcaption>AIに相談する画面</figcaption></figure>
+<ol start="1"><li><b class="ui">文章をコピー</b>をクリックします。質問、コード、エラー、ボードの特徴（使える端子、LEDの光らせ方など）、受信した文字が、1つの文章にまとまります</li>
+<li>AIのチャットに貼り付けて送信します</li>
+<li>AIの返事を、説明も含めてまるごとコピーします</li>
+<li>mcx-web-ideに戻り、<b class="ui">2. 返事を取り込む</b>の欄に貼り付けます。コードだけを取り出して、変わるところを色分けして表示します</li>
+<li>内容を確かめて、<b class="ui">反映</b>をクリックします。思ったとおりに動かなければ、<b class="ui">元に戻す</b>で戻せます</li>
 </ol>
-<p>このページから、AIに何かを送ることはありません。</p>
-<h3>パソコンのAIに、直接直してもらう</h3>
-<p>Claude CodeやGitHub Copilotのように、フォルダーのファイルを書きかえるAIとつなげます。</p>
-<ol start="1"><li><b class="ui">AIに相談</b>の下のほうの<b class="ui">パソコン上のAI（Claude Code、GitHub Copilotなど）との連携</b>を開き、<b class="ui">接続</b>を押します</li>
-<li>AIをそのフォルダーで動かし、<b class="ui">AIに渡す文をコピー</b>でコピーした文を最初に渡します</li>
+<figure><img src="./pictures/answer.ja.webp" width="768" height="664" alt="AIの返事を貼り付けて、変わるところを確かめる" loading="lazy"><figcaption>AIの返事を貼り付けて、変わるところを確かめる</figcaption></figure>
+<ul><li>コピーする前に、<b class="ui">文章をコピー</b>の下にある行を開くと、文章の全体を確認できます。パスワードらしいものがコードに入っていると、注意が表示されます。渡したくなければ、送る前に消してください</li>
+<li>返事のコードが一部だけで、どこに入れるか判断できないときは、<b class="ui">全文を依頼する文をコピー</b>ボタンが表示されます。コピーして、同じAIに続けて送ってください</li>
+</ul>
+<h3 id="folder">方法2: フォルダを共有して、CLIで自動操作</h3>
+<p><strong>なぜフォルダを共有するのか。</strong> ブラウザで開いたページは、安全のため、パソコンのほかのアプリからは直接操作できません。一方、Claude CodeやGitHub Copilotは、フォルダの中のファイルを読み書きし、コマンドを実行して作業を進めます。そこで、同じフォルダをページとAIの両方から使い、ファイルを通してやりとりします。</p>
+<ul><li>AIがスケッチのファイルを書き換えると、ページが気づいて読み込み、自動でビルドします</li>
+<li>ページは、ビルドの結果とボードから届いた文字を、フォルダの中の<code>.mcx-web-ide</code>に書き出します。AIはそれを読んで、次にすることを決めます</li>
+<li>AIが<code>ide</code>コマンドを実行すると、ページが代わりにビルドや書き込みを行い、結果を返します</li>
+</ul>
+<p>コンパイラも書き込みツールもページの側にあるので、AIのために別のソフトを用意する必要はありません。その代わり、作業中はページを開いたままにしておきます。</p>
+<p><strong>手順</strong></p>
+<ol start="1"><li>AIに手伝ってほしいスケッチを開きます</li>
+<li><b class="ui">AIに相談</b>をクリックし、いちばん下の<b class="ui">パソコン上のAI（Claude Code、GitHub Copilotなど）との連携</b>を開きます</li>
+<li><b class="ui">接続</b>をクリックします。まだフォルダに保存していないスケッチでは、ボタンが<b class="ui">フォルダに保存して接続</b>になり、先に保存先を選びます。ブラウザがファイルの編集の許可を求めたら、許可してください</li>
+<li>同じフォルダでAIを起動します。Claude Codeなら、ターミナルでスケッチのフォルダに移動して<code>claude</code>を実行します。GitHub Copilotなら、VS Codeでスケッチのフォルダを開き、チャットを「Agent」にします</li>
+<li><b class="ui">AIに渡す文をコピー</b>をクリックし、コピーした文をAIに最初に渡します。AIは<code>.mcx-web-ide/README.md</code>を読んで、ボードの特徴とコマンドの使い方を知ります</li>
+<li>あとは、作りたいものをふだんの言葉で伝えます</li>
 </ol>
-<p>AIがファイルを直すと、画面に入ってビルドされます。あなたがここで書いた変更は、保存するまでフォルダーに入りません。</p>
-<h3>AIが使えるコマンド</h3>
-<p>つないだフォルダーで使えます。ページは開いたままにしてください。Windowsでは<code>ide.ps1</code>を使います。人がターミナルから使ってもかまいません。</p>
+<figure><img src="./pictures/folder.ja.webp" width="768" height="664" alt="フォルダを共有したところ" loading="lazy"><figcaption>フォルダを共有したところ</figcaption></figure>
+<p>ページが読み書きできるのは、選んだフォルダの中だけです。AIがどこまでのファイルやコマンドを使えるかは、AIの側の設定で決まります。</p>
+<p>動作を確かめたのは、Claude CodeとGitHub Copilot（VS Code）です。ファイルの編集とコマンドの実行ができるAIなら、ほかのものでも使えるはずです。</p>
+<h3 id="rules">編集と保存の決まり</h3>
+<p>フォルダを共有している間は、コードの上に<b class="ui">AI連携</b>という行が表示されます。</p>
+<ul><li><strong>AIの変更</strong>は、自動でページに入ります。取り消すには、直後に表示される<b class="ui">元に戻す</b>か、<b class="ui">AIに相談</b>の画面の同じボタンをクリックします。20回前までさかのぼれます</li>
+<li><strong>自分の変更</strong>は、保存（Ctrl + S、Macは⌘S）するまでフォルダに入りません。AIにも見えないので、AIに続きを頼む前に保存してください。検証や書き込みは、保存しなくてもできます</li>
+<li><strong>同じファイルを両方が変えたとき</strong>は、どちらも上書きせずに<b class="ui">変更の競合</b>をお知らせします。<b class="ui">差分を確認</b>をクリックして、どちらを使うか、両方を合わせるかを選びます</li>
+<li>共有をやめるには、<b class="ui">切断</b>をクリックします。<code>.mcx-web-ide</code>の中身は消え、スケッチはそのまま残ります</li>
+</ul>
+<p>ページを開き直すとつながりが切れることがあります。そのときは、<b class="ui">再接続</b>をクリックしてください。</p>
+<h3 id="commands">CLIのコマンド</h3>
+<p>共有したフォルダでは、次のコマンドが使えます。AIだけでなく、自分でターミナルから実行しても構いません。</p>
 <pre>sh .mcx-web-ide/ide build</pre>
-<div class="table"><table><tr><th>コマンド</th><th>働き</th></tr>
-<tr><td><code>status</code></td><td>つながっているもの、ビルドの結果、止まった行</td></tr>
-<tr><td><code>board</code></td><td>ボードの一覧と、使うボードの変更</td></tr>
-<tr><td><code>examples</code>、<code>pins</code></td><td>スケッチ例と、ピンの働きを調べる</td></tr>
-<tr><td><code>build</code></td><td>ビルドして、エラーを出す</td></tr>
-<tr><td><code>upload</code>、<code>reset</code>、<code>send</code></td><td>書き込み、リセット、文字の送信（許可が必要）</td></tr>
-<tr><td><code>serial</code></td><td>ボードから届いた文字を読む</td></tr>
-<tr><td><code>view</code></td><td>シリアルモニタ、変数、グラフの出し方を変え、値を読む</td></tr>
-<tr><td><code>help</code></td><td>くわしい使い方（英語）</td></tr>
+<p>Windowsでは、次のように実行します。</p>
+<pre>powershell -NoProfile -ExecutionPolicy Bypass -File .mcx-web-ide/ide.ps1 build</pre>
+<div class="table"><table><tr><th>コマンド</th><th>働き</th><th>許可</th></tr>
+<tr><td><code>status</code></td><td>接続しているボード、ビルドの結果、プログラムが止まった行などを表示する</td><td>不要</td></tr>
+<tr><td><code>board</code></td><td>ボードの一覧を表示する。<code>board N947</code>のように名前を付けると、そのボードに切り替える</td><td>不要</td></tr>
+<tr><td><code>examples</code></td><td>スケッチ例を探す。名前を付けるとコードを表示する</td><td>不要</td></tr>
+<tr><td><code>pins</code></td><td>各端子でできることを表示する</td><td>不要</td></tr>
+<tr><td><code>build</code></td><td>ビルドし、エラーがあれば表示する</td><td>不要</td></tr>
+<tr><td><code>upload</code></td><td>ビルドして書き込み、起動する</td><td><strong>必要</strong></td></tr>
+<tr><td><code>reset</code></td><td>ボードのプログラムを最初から動かし直す</td><td><strong>必要</strong></td></tr>
+<tr><td><code>send &quot;on&quot;</code></td><td>ボードに文字を送る</td><td><strong>必要</strong></td></tr>
+<tr><td><code>serial 5</code></td><td>前回から届いた文字と、これから5秒間に届く文字を表示する</td><td>不要</td></tr>
+<tr><td><code>view</code></td><td>シリアルモニタ、変数、グラフの表示を変えたり、変数の値を読んだりする</td><td>不要</td></tr>
+<tr><td><code>help</code></td><td>詳しい使い方を表示する（英語）</td><td>不要</td></tr>
 </table></div>
-<h3>ボードを動かす許可</h3>
-<p><code>upload</code>、<code>reset</code>、<code>send</code>は、<strong>あなたが画面で許可したボードにだけ</strong>使えます。AIが使おうとしたときに聞かれます。許可はタブを閉じるまで続き、<b class="ui">AIにボード操作を許可</b>のチェックを外すと、いつでも取り消せます。</p>
-<h3>AIが別のパソコンにあるとき</h3>
-<p>同じネットワークの中なら、ボードをつないだパソコンと、AIのあるパソコンを分けられます。</p>
-<ol start="1"><li>AIのあるパソコンでこのページを開き、<b class="ui">AIに相談</b>の<b class="ui">AIが別のパソコンにあるとき</b>から<code>desk.py</code>をダウンロードします（Python 3.9以降が必要）</li>
-<li>スケッチのフォルダーを指定して<code>desk.py</code>を動かすと、アドレスとコードが出ます</li>
-<li>ボードをつないだパソコンで、そのアドレスとコードを入れます。コードが要るのは最初だけです</li>
+<p>覚えておくと便利な使い方です。</p>
+<ul><li><code>serial 10 --until &quot;ready&quot;</code>: 「ready」を含む行が届くまで、最大10秒待ちます</li>
+<li><code>view variables=graph lines=count,speed</code>: 変数のグラフを開き、<code>count</code>と<code>speed</code>を表示します</li>
+<li><code>view save test1</code>、<code>view load test1</code>: 表示の状態をファイルに保存し、あとで同じ状態に戻します</li>
+</ul>
+<p>コマンドは、結果を終了コードでも返します。0は成功、1はコードのエラー、3はボードの問題、4は許可されていない、5はページが閉じているか接続が切れている、という意味です。</p>
+<h3 id="allow">ボード操作の許可</h3>
+<p><code>upload</code>、<code>reset</code>、<code>send</code>は、<strong>あなたがページ上で許可したボードに対してだけ</strong>使えます。AIがはじめて使おうとしたときに、確認が表示されます。</p>
+<figure><img src="./pictures/allow.ja.webp" width="1160" height="720" alt="AIが書き込もうとしたときの確認" loading="lazy"><figcaption>AIが書き込もうとしたときの確認</figcaption></figure>
+<ul><li>許可はボード1枚ごとです。<b class="ui">このボードを許可</b>を選ぶと、同じボードについては以後たずねません</li>
+<li>許可は、ページのタブを閉じるまで有効です。コードの上の<b class="ui">AIにボード操作を許可</b>のチェックを外すと、いつでも取り消せます</li>
+<li>コマンドは、答えを1分まで待ちます。その間に答えなかったときは、許可してから、AIにもう一度実行するよう頼んでください</li>
+</ul>
+<p class="care">ボードにモーターやヒーターなどをつないでいるときは、AIに動かされても危険がない状態にしてから許可してください。</p>
+<h3 id="lan">方法3: 同じLANにある別のパソコンから操作する</h3>
+<p>ボードをつないだパソコンと、AIを使うパソコンが別でも、同じネットワークの中にあれば、方法2と同じように作業できます。AIの側のパソコンで<code>desk.py</code>という小さなプログラムを動かし、スケッチのフォルダを、ボードの側のページに見せるしくみです。</p>
+<p><strong>AIを使うパソコンで</strong></p>
+<ol start="1"><li>このページを開き、<b class="ui">AIに相談</b>→<b class="ui">パソコン上のAI（Claude Code、GitHub Copilotなど）との連携</b>→<b class="ui">AIが別のパソコンにあるとき</b>の順に開いて、<b class="ui">desk.pyをダウンロード</b>をクリックします</li>
+<li>ターミナルで、スケッチのフォルダを指定して<code>desk.py</code>を動かします。Python 3.9以降が必要です。フォルダには、同じ名前の<code>.ino</code>が入っていなければなりません</li>
 </ol>
-<p class="care">内容は暗号化されません。自宅など、信頼できるネットワークの中だけで使ってください。この使い方は、LinuxのパソコンとMacの間で確かめました。Windowsでは、まだ確かめていません。</p>
+<pre>python3 desk.py Blink</pre>
+<p>アドレス（Address）とコード（Code）が表示されます。このプログラムは、作業が終わるまで動かしたままにします。</p>
+<p><strong>ボードをつないだパソコンで</strong></p>
+<ol start="1"><li>Chromeでページを開き、同じ順に<b class="ui">AIが別のパソコンにあるとき</b>を開きます。Chrome 142以降が必要です</li>
+<li>表示されたアドレスとコードを入力し、<b class="ui">接続</b>をクリックします。ブラウザがローカルネットワークへのアクセスの許可を求めたら、許可してください</li>
+</ol>
+<p>つながると、両方のパソコンにそのことが表示されます。あとは、AIを使うパソコンのフォルダで、方法2と同じコマンドを使えます。書き込みの許可は、ボードをつないだパソコンの画面で求められます。</p>
+<ul><li>コードの入力は、そのパソコンと最初につなぐときだけです。次からはアドレスも覚えています</li>
+<li>これまでの接続をすべて無効にするには、<code>python3 desk.py --new-code Blink</code>のように、<code>--new-code</code>を付けて動かします</li>
+</ul>
+<p class="care">スケッチの内容は、暗号化されずにネットワークを流れます。自宅や自分の職場など、信頼できるネットワークの中だけで使ってください。インターネット越しには使えません。</p>
+<p>この方法は、ボードをつないだLinuxのパソコンと、<code>desk.py</code>を動かしたMacの組み合わせで確かめました。Windowsでは、まだ確かめていません。</p>
 <h2 id="look">見た目を変える</h2>
-<p>左下の<b class="ui">設定</b>か、メニューの<b class="ui">画面の設定</b>で変えます。</p>
-<ul><li><strong>色</strong>: <b class="ui">明るい</b>、<b class="ui">暗い</b>、<b class="ui">紙の色</b>、<b class="ui">くっきり（黒地）</b>、<b class="ui">パソコンの設定に合わせる</b>。1色ずつ変えて、名前を付けて残すこともできます</li>
-<li><strong>文字</strong>: コード、出力、シリアルモニタのフォントと大きさ</li>
-<li><strong>言語</strong>: 日本語、English、简体中文</li>
-<li><strong><b class="ui">専用ウィンドウで開く</b></strong>: ページをアプリのように開きます。ブラウザーに取られるキーも使えるようになります</li>
+<p>メニューの<b class="ui">画面の設定</b>で変えます。経験者向けの画面では、左下の<b class="ui">設定</b>からも開けます。選ぶとすぐに変わり、コードには影響しません。</p>
+<figure><img src="./pictures/look.ja.webp" width="720" height="635" alt="画面の設定" loading="lazy"><figcaption>画面の設定</figcaption></figure>
+<h3 id="theme">テーマと色</h3>
+<p><b class="ui">明るい</b>、<b class="ui">暗い</b>、<b class="ui">紙の色</b>、<b class="ui">くっきり（黒地）</b>の4つと、<b class="ui">パソコンの設定に合わせる</b>があります。最後のものは、パソコンの明るい・暗いの設定に合わせて自動で切り替わります。</p>
+<p><b class="ui">各部の色</b>を開くと、背景、文字、コメント、関数などの色を1つずつ変えられます。</p>
+<h3 id="owntheme">自分のテーマを作る</h3>
+<p>色を変えると<b class="ui">名前を付けて保存</b>が表示されます。保存したテーマは一覧に加わり、いつでも選べます。<b class="ui">リンクで共有</b>で、ほかの人に渡すこともできます。</p>
+<h3 id="font">フォントと文字の大きさ</h3>
+<p>コード、出力、シリアルモニタのそれぞれについて、フォントと文字の大きさを選べます。一覧にないフォントは、<b class="ui">ほかのフォント…</b>を選んで名前を入力します。</p>
+<p>ボタンやメニューも含めて全体を大きくしたいときは、ブラウザの拡大機能（Ctrl + 「+」、Macは⌘ + 「+」）を使います。</p>
+<h3 id="language">言語</h3>
+<p>日本語、English、简体中文から選べます。画面のいちばん下の行か、メニューでいつでも切り替えられます。</p>
+<h2 id="keys">キーボード・ショートカット</h2>
+<h3 id="keysall">どの画面でも使えるもの</h3>
+<div class="table"><table><tr><th>操作</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td><b class="ui">書き込む</b></td><td>⌘U、⌘Enter</td><td>Ctrl + U、Ctrl + Enter</td></tr>
+<tr><td><b class="ui">フォルダに保存</b></td><td>⌘S</td><td>Ctrl + S</td></tr>
+<tr><td><b class="ui">検索・置換</b></td><td>⌘F</td><td>Ctrl + F</td></tr>
+<tr><td><b class="ui">自動整形</b></td><td>⌃T</td><td>Shift + Alt + F</td></tr>
+<tr><td><b class="ui">シリアルモニタ</b>の表示・非表示</td><td>⇧⌘M</td><td>Ctrl + Shift + M</td></tr>
+</table></div>
+<h3 id="keysmore">経験者向けの画面で使えるもの</h3>
+<p>Arduino IDEとほぼ同じ割り当てです。カスタムの画面でも、<b class="ui">キー</b>の項目をオンにすると使えます。</p>
+<div class="table"><table><tr><th>操作</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td><b class="ui">検証</b></td><td>⌘R</td><td>Ctrl + R</td></tr>
+<tr><td><b class="ui">開く</b></td><td>⌘O</td><td>Ctrl + O</td></tr>
+<tr><td>次を検索</td><td>⌘G</td><td>Ctrl + G</td></tr>
+<tr><td>前を検索</td><td>⇧⌘G</td><td>Ctrl + Shift + G</td></tr>
+<tr><td>選んだ文字を検索</td><td>⌘E</td><td>Ctrl + E</td></tr>
+<tr><td>左のバーの表示・非表示</td><td>⌘B</td><td>Ctrl + B</td></tr>
+<tr><td><b class="ui">ライブラリの管理</b></td><td>⇧⌘I</td><td>Ctrl + Shift + I</td></tr>
+<tr><td><b class="ui">ビルドの設定</b></td><td>⇧⌘B</td><td>Ctrl + Shift + B</td></tr>
+<tr><td><b class="ui">画面の設定</b></td><td>⌘,</td><td>Ctrl + ,</td></tr>
+</table></div>
+<p>⌘R（Ctrl + R）は検証に使うので、ページの再読み込みには使えなくなります。再読み込みは、ブラウザのボタンで行ってください。</p>
+<h3 id="keysedit">コードの入力中に使うもの</h3>
+<div class="table"><table><tr><th>操作</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td>行をコメントにする・戻す</td><td>⌘/</td><td>Ctrl + /</td></tr>
+<tr><td>字下げ（選んだ行をまとめて）</td><td>Tab</td><td>Tab</td></tr>
+<tr><td>字下げを戻す</td><td>Shift + Tab</td><td>Shift + Tab</td></tr>
+<tr><td>元に戻す</td><td>⌘Z</td><td>Ctrl + Z</td></tr>
+<tr><td>コードの欄から次のボタンへ移る</td><td>Escのあとに Tab</td><td>Escのあとに Tab</td></tr>
+</table></div>
+<h3 id="window">専用ウィンドウで増えるキー</h3>
+<p>⌘Tや⌘Nなどのキーは、ブラウザが「新しいタブ」「新しいウィンドウ」に使うので、ふつうのタブで開いたページには届きません。mcx-web-ideを<strong>専用ウィンドウ</strong>で開くと、ここまでの表のキーに加えて、次のキーが使えるようになります。</p>
+<div class="table"><table><tr><th>操作</th><th>Mac</th><th>Windows / Linux</th></tr>
+<tr><td><b class="ui">自動整形</b></td><td>⌘T（⌃Tも使えます）</td><td>Ctrl + T（Shift + Alt + Fも使えます）</td></tr>
+<tr><td><b class="ui">新規スケッチ</b></td><td>⌘N</td><td>Ctrl + N</td></tr>
+<tr><td><b class="ui">ファイルの追加</b></td><td>⇧⌘N</td><td>Ctrl + Shift + N</td></tr>
+<tr><td>前のファイル、次のファイル</td><td>⌥⌘←、⌥⌘→</td><td>Ctrl + Alt + ←、→（ふつうのタブでも使えます）</td></tr>
+</table></div>
+<p>ふつうのタブでは、新規スケッチは左のバーのボタン、ファイルの追加はタブの横の「＋」を使います。</p>
+<p><strong>作り方。</strong> 経験者向けの画面で、メニューの<b class="ui">専用ウィンドウで開く</b>を選び、ブラウザの確認で「インストール」をクリックします。次からは、ほかのアプリと同じように、アプリの一覧から直接開けます。</p>
+<ul><li>アドレス欄やタブがなくなり、画面が広く使えます。違うのはウィンドウの形と、上の表のキーだけです</li>
+<li>スケッチや設定は、同じブラウザのふつうのタブと共通です</li>
+<li>メニューに<b class="ui">専用ウィンドウで開く</b>が表示されるのは、ブラウザが専用ウィンドウを作れるときだけです。すでに作ってあるときや、はじめての人向けの画面では、表示されません</li>
+<li>要らなくなったら、専用ウィンドウの右上の「⋮」から削除できます。スケッチは、ブラウザの中に残ります</li>
 </ul>
-<h2 id="keys">キー</h2>
-<p>MacではCtrlの代わりに⌘を使います。</p>
-<div class="table"><table><tr><th>キー</th><th>働き</th></tr>
-<tr><td>Ctrl + U、Ctrl + Enter</td><td><b class="ui">書き込む</b></td></tr>
-<tr><td>Ctrl + S</td><td><b class="ui">フォルダに保存</b></td></tr>
-<tr><td>Ctrl + F</td><td><b class="ui">検索・置換</b></td></tr>
-<tr><td>Ctrl + /</td><td>コメントにする・戻す</td></tr>
-<tr><td>Ctrl + Shift + M</td><td><b class="ui">シリアルモニタ</b></td></tr>
-<tr><td>Macは⌃T、ほかはShift + Alt + F</td><td><b class="ui">自動整形</b></td></tr>
-</table></div>
-<p>次のキーは、経験者向けの画面で使えます。</p>
-<div class="table"><table><tr><th>キー</th><th>働き</th></tr>
-<tr><td>Ctrl + R</td><td><b class="ui">検証</b>（ページの再読み込みには使えなくなります）</td></tr>
-<tr><td>Ctrl + O</td><td><b class="ui">開く</b></td></tr>
-<tr><td>Ctrl + G、Ctrl + Shift + G</td><td>次を検索、前を検索</td></tr>
-<tr><td>Ctrl + B</td><td>左のバーを隠す・出す</td></tr>
-<tr><td>Ctrl + Shift + I</td><td><b class="ui">ライブラリの管理</b></td></tr>
-<tr><td>Ctrl + Shift + B</td><td><b class="ui">ビルドの設定</b></td></tr>
-<tr><td>Ctrl + ,</td><td><b class="ui">画面の設定</b></td></tr>
-</table></div>
 <h2 id="trouble">困ったとき</h2>
-<div class="table"><table><tr><th>起きたこと</th><th>試すこと</th></tr>
-<tr><td>一覧に「MCU-LINK…」が出ない</td><td>ケーブルを「MCU-Link」の口に差しているか。充電専用のケーブルでないか</td></tr>
-<tr><td>書き込めない</td><td>ケーブルを抜き差しし、ボードを使うほかのアプリやタブを閉じて、もう一度押す</td></tr>
-<tr><td>文字が届かない</td><td>ポートを選んだか（<b class="ui">ポートを選択</b>）。ほかのアプリがポートを使っていないか</td></tr>
-<tr><td>文字が化ける</td><td><b class="ui">通信速度</b>を「自動」にする。自動でも化けるときは、スケッチの<code>Serial.begin()</code>の速さを手で選ぶ</td></tr>
-<tr><td>変数が出ない</td><td>ボードのプログラムが画面のコードと同じか。違えば<b class="ui">書き込む</b>を押す</td></tr>
-<tr><td>変数やグラフが止まる</td><td>ページが隠れていないか。画面が消えていないか</td></tr>
-<tr><td>ボードがロックされた（FRDM-MCXC444）</td><td>書き込みの途中でケーブルが抜けると起きることがあります。<b class="ui">全消去して再書き込み</b>を押す</td></tr>
-<tr><td>Edgeでビルドが何十秒もかかる</td><td>Edgeの「Web上のセキュリティを強化する」が働いています。画面の案内のとおり、このサイトだけを外すか、Chromeを使う</td></tr>
-<tr><td>フォルダーを使えない</td><td>ブラウザーの設定で止められています。会社や学校のパソコンでは、管理者の決まりに従ってください。ブラウザーの中の自動保存は使えます</td></tr>
-<tr><td>Linuxで書き込めない</td><td><a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.ja.md">Linuxの設定</a></td></tr>
+<h3 id="trouble_board">つながらない、書き込めない</h3>
+<div class="table"><table><tr><th>症状</th><th>確かめること</th></tr>
+<tr><td>一覧に「MCU-LINK…」がない</td><td>ケーブルは「MCU-Link」側の端子につながっていますか。充電専用のケーブルではありませんか。USBハブを使っているなら、パソコンに直接つないでみてください</td></tr>
+<tr><td>書き込みに失敗する</td><td>ケーブルを抜き差しし、ボードを使っているほかのアプリやタブを閉じてから、もう一度試してください</td></tr>
+<tr><td>「スケッチと違うボード」と表示される</td><td>選んでいるボードと、つないでいるボードの種類を確かめてください</td></tr>
+<tr><td>ボードがロックされた（FRDM-MCXC444）</td><td>書き込みの途中でケーブルが抜けると起きることがあります。<b class="ui">全消去して再書き込み</b>をクリックすると元に戻ります</td></tr>
+<tr><td>Linuxで書き込めない</td><td><a href="https://github.com/teddokano/mcx-web-ide/blob/main/LINUX.ja.md">Linuxの設定</a>をしてください</td></tr>
 </table></div>
-<p>それでもだめなときは、メニューの<b class="ui">問題の報告</b>を開いてください。バージョンやボードの情報を入れた文をコピーして、<a href="https://github.com/teddokano/mcx-web-ide/issues">GitHubのIssue</a>に貼れます。自動で送られるものはありません。</p>
+<h3 id="trouble_serial">文字や変数が表示されない</h3>
+<div class="table"><table><tr><th>症状</th><th>確かめること</th></tr>
+<tr><td>文字が届かない</td><td>スケッチに<code>Serial.begin()</code>はありますか。<b class="ui">ポートを選択</b>が表示されていたら、ポートを選んでください。ほかのアプリがポートを使っているときは、そちらを閉じます</td></tr>
+<tr><td>文字が化ける</td><td><b class="ui">通信速度</b>で「（自動）」と付いた値を選んでください。それでも化けるなら、スケッチの<code>Serial.begin()</code>と同じ値を選びます</td></tr>
+<tr><td>変数が表示されない</td><td>ボードのプログラムが、画面のコードと同じか確かめてください。違っていれば<b class="ui">書き込む</b>をクリックします</td></tr>
+<tr><td>見たい変数が一覧にない</td><td>関数の中の変数ではありませんか（<a href="#which">表示できる変数</a>）</td></tr>
+<tr><td>変数やグラフが途切れる</td><td>ページが隠れたり、画面が消えたりしていなかったか確かめてください</td></tr>
+</table></div>
+<h3 id="edge">Edgeでビルドが遅い</h3>
+<p>Edgeの「Web上のセキュリティを強化する」という設定が働いていると、ビルドに何倍もの時間がかかります。時間がかかるだけで、できあがるものは同じです。</p>
+<p>速くするには、この設定の例外に<code>https://teddokano.github.io</code>だけを加えるか、Chromeを使います。遅くなっているときは、画面に例外の加え方が表示されます。設定全体をオフにする必要はありません。会社や学校が管理しているパソコンでは、設定を変えずにChromeを使ってください。</p>
+<h3 id="trouble_folder">フォルダが使えない</h3>
+<p>ブラウザの設定で、フォルダへのアクセスが禁止されていることがあります。会社や学校のパソコンでは、管理者の方針に従ってください。その場合も、ブラウザの中への自動保存と、<b class="ui">すべて書き出す（.zip）</b>は使えます。</p>
+<h3 id="trouble_ai">AIとの連携がうまくいかない</h3>
+<div class="table"><table><tr><th>症状</th><th>確かめること</th></tr>
+<tr><td>AIが「ページが応答しない」と言う（終了コード5）</td><td>ページを開いたままにしていますか。コードの上に接続が切れたと表示されていたら、<b class="ui">再接続</b>をクリックします</td></tr>
+<tr><td>AIが「許可されていない」と言う（終了コード4）</td><td>ページに確認が表示されていないか見てください。許可したら、AIにもう一度頼みます</td></tr>
+<tr><td>AIが自分の変更に気づかない</td><td>保存しましたか。保存するまで、AIには見えません</td></tr>
+<tr><td>別のパソコンにつながらない</td><td><code>desk.py</code>は動いていますか。2台は同じネットワークにありますか。ファイアウォールやVPNが通信を止めていないかも確かめてください</td></tr>
+</table></div>
+<h3 id="report">問題を報告する</h3>
+<p>解決しないときは、メニューの<b class="ui">問題の報告</b>を開いてください。起きたことを書いて<b class="ui">文章をコピー</b>をクリックすると、バージョンやボードの情報を含む文章がコピーされます。<a href="https://github.com/teddokano/mcx-web-ide/issues">GitHubのIssue</a>に貼り付けて報告してください。</p>
+<p>投稿にはGitHubのアカウントが必要です。Issueは誰でも読めるので、コードを含めるかどうかは選べるようになっています。ページから自動で送信されるものはありません。</p>
 <h2 id="data">データとバージョン</h2>
-<ul><li>作ったスケッチと設定は、このブラウザーの中にあります。別のブラウザーやパソコンには移りません。移すときは<b class="ui">すべて書き出す（.zip）</b>を使います</li>
-<li>コードをビルドのために外へ送ることはありません。くわしくは、メニューの<b class="ui">動作のしくみ</b>にあります</li>
-<li>いつものアドレスは、いつも最新のバージョンです。下の行の右端の番号を押すと、変わった点を読んだり、前のバージョンに切り替えたりできます</li>
-<li>このマニュアルは、公開中の最新のバージョンのものです。画像のボードと、届いているデータは、シミュレーションです</li>
+<h3 id="where">どこに保存されるか</h3>
+<div class="table"><table><tr><th>もの</th><th>場所</th></tr>
+<tr><td>スケッチ、画面の設定、自分で作ったテーマ</td><td>ブラウザの中。フォルダに保存したスケッチは、パソコンにもあります</td></tr>
+<tr><td>追加したライブラリ</td><td>ブラウザの中。フォルダに保存すると、コピーが一緒に入ります</td></tr>
+<tr><td>コンパイラとコア</td><td>ブラウザの中</td></tr>
+</table></div>
+<p>ブラウザのデータを消去すると、ブラウザの中のものはすべて消えます。その前に<b class="ui">すべて書き出す（.zip）</b>で書き出しておきましょう。</p>
+<h3 id="network">外部との通信</h3>
+<p>書いたコードを、ビルドのために外へ送ることはありません。通信するのは、次のときだけです。</p>
+<ul><li>ページ、コンパイラ、コアを読み込むとき</li>
+<li>GitHubのアドレスから、スケッチやライブラリを開くとき</li>
+<li>別のパソコンのフォルダにつないだとき（同じネットワークの中だけ）</li>
+<li>ページが開かれた回数を数えるとき。GoatCounterというサービスを使い、画面の言語と種類、どのサイトから来たかを送ります。スケッチの内容は送らず、クッキーも使いません</li>
 </ul>
-<p>mcx-web-ideは独立したプロジェクトで、NXPやArduinoの公式のものではありません。ArduinoはArduino S.r.l.の商標です。ソースコードは<a href="https://github.com/teddokano/mcx-web-ide">GitHub</a>にあります（MITライセンス）。</p>
+<p>しくみの詳しい説明は、メニューの<b class="ui">動作のしくみ</b>にあります。</p>
+<h3 id="versions">バージョンを切り替える</h3>
+<p>いつものアドレスを開けば、常に最新のバージョンが使えます。画面の右下のバージョン番号をクリックすると、変更点の一覧が表示され、前のバージョンにも切り替えられます。スケッチは、どのバージョンからでもそのまま使えます。</p>
+<h3 id="about">このマニュアルについて</h3>
+<p>このマニュアルは、公開中の最新バージョンに合わせて更新しています。画像に写っているボードと、受信しているデータは、シミュレーションによるものです。</p>
+<p>mcx-web-ideはコミュニティ・プロジェクトです。ソースコードは<a href="https://github.com/teddokano/mcx-web-ide">GitHub</a>で公開しています（MITライセンス）。ArduinoはArduino S.r.l.の商標です。</p>
 </main>
+<script>// The contents follow what is being read, and the other language opens at the same place. Without this, the page is complete too
+const nav = document.querySelector('nav'), heads = [...document.querySelectorAll('main [id]')];
+const wide = matchMedia('(min-width: 62rem)');
+const fold = () => { nav.querySelector('details').open = wide.matches; };
+fold();
+wide.addEventListener('change', fold);
+let now = null;
+function follow() {
+  const head = heads.findLast((h) => h.getBoundingClientRect().top < innerHeight / 4) ?? heads[0];
+  if (head === now) return;
+  now = head;
+  nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+  const link = nav.querySelector(`a[href="#${head.id}"]`);
+  link.setAttribute('aria-current', 'true');
+  const [at, box] = [link.getBoundingClientRect(), nav.getBoundingClientRect()];
+  if (wide.matches && (at.top < box.top + 40 || at.bottom > box.bottom - 40)) nav.scrollTop += at.top - box.top - box.height / 3;
+}
+addEventListener('scroll', follow, { passive: true });
+addEventListener('resize', follow);
+follow();
+for (const a of nav.querySelectorAll('[hreflang]')) a.addEventListener('click', () => { a.hash = now === heads[0] ? '' : now.id; });
+nav.querySelector('ol').addEventListener('click', (e) => { if (e.target.closest('a') && !wide.matches) nav.querySelector('details').open = false; });
+</script>
 </body>
 </html>
