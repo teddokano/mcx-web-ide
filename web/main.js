@@ -1278,6 +1278,9 @@ function clearTalk() {
   showTalk();
 }
 
+/** What a button says. Not anew each time: where its text is put in again between press and release, there is no click */
+const letter = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+
 function showTalk() {
   if (!program) return;
   const text = kept > 0;
@@ -1302,9 +1305,9 @@ function showTalk() {
   const graph = numbers >= 3 ? graphWanted ?? view.graph : graphWanted === true && !$('plot').hidden;
   $('plot').hidden = !graph;
   $('graph').hidden = numbers < 3 && !graph;
-  $('graph').textContent = say(graph ? 'talk.text' : 'talk.graph');
+  letter('graph', say(graph ? 'talk.text' : 'talk.graph'));
   $('graph').dataset.icon = graph ? 'text' : 'graph';
-  $('plot-pause').textContent = say(plotter.paused ? 'talk.resume' : 'talk.pause');
+  letter('plot-pause', say(plotter.paused ? 'talk.resume' : 'talk.pause'));
   $('plot-pause').dataset.icon = plotter.paused ? 'resume' : 'pause';
   const waiting = listening !== null || searching || seeking;
   $('listen').hidden = waiting || !boardHere || !['choosePort', 'notItsPort', 'busy'].includes(trouble) || portKnown;
@@ -1670,7 +1673,7 @@ function showWatch() {
   const graph = graphed && !none;
   table.hidden = state !== 'live' || !list.length || graph;
   $('watch-graph').hidden = none;
-  $('watch-graph').textContent = say(graph ? 'watch.table' : 'watch.graph');
+  letter('watch-graph', say(graph ? 'watch.table' : 'watch.graph'));
   $('watch-head').querySelector('label').hidden = viewMode() !== 'experienced' || graph;
   $('watch-clear').hidden = !more || table.hidden;
   $('watch-plot').hidden = !graph;
@@ -1829,8 +1832,8 @@ function showLines() {
   if (!can.length) $('watch-legend').textContent = say('watch.noNumbers');
   trace.lines = drawn.map((v) => ({ name: ticksAs(v), label: label(v), slot: lines.get(ticksAs(v)), binary: v.shape.kind === 'bool', text: (level) => textOfLevel(v.shape, level) }));
   $('watch-apart').hidden = drawn.length < 2;
-  $('watch-apart').textContent = say(apart ? 'watch.together' : 'watch.apart');
-  $('watch-pause').textContent = say(trace.paused ? 'talk.resume' : 'talk.pause');
+  letter('watch-apart', say(apart ? 'watch.together' : 'watch.apart'));
+  letter('watch-pause', say(trace.paused ? 'talk.resume' : 'talk.pause'));
 }
 $('watch-graph').onclick = () => {
   graphed = !graphed;
@@ -1887,7 +1890,7 @@ function showPanes() {
   $('dock-grip').hidden = !view.below || (folded && $('panes').hidden);
   $('talk-grip').hidden = $('panes').hidden || folded;
   $('fold').hidden = !view.below;
-  $('fold').textContent = say(folded ? 'guide.unfold' : 'guide.fold');
+  letter('fold', say(folded ? 'guide.unfold' : 'guide.fold'));
   $('fold').dataset.icon = folded ? 'unfold' : 'fold';
   $('fold').setAttribute('aria-expanded', !folded);
   $('panes').classList.toggle('side', side);

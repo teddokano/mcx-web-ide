@@ -16,7 +16,7 @@ packs, by their hashes (web/assets.js).
 
 The release is the first one in web/releases.json. --onto: the folder of the site as it is published now;
 its releases stay as they are. notes/RELEASES.md has the steps.
---next: not a release, but the trial in next/, in place of the one before. A release takes the trial away: its
+--next: not a release, but the trial in next/, in place of the one before, whose files stay until the next one. A release takes the trial away: its
 address then leads to the page. notes/REMOTE.md
 --library-list: let the page search and fetch from Arduino's download server. Off, since its terms
 of service may ask for a permission: see notes/PUBLISHING.md.
@@ -121,6 +121,12 @@ if opt.onto:
     shutil.copytree(opt.onto, site, ignore=shutil.ignore_patterns('.git'))
     if (site / 'next').exists():
         shutil.rmtree(site / 'next')
+        # A page that is open loads some of its files only when they are needed, those for writing to a board among them
+        old = re.search(r'<base href="\./v/(\w+)/">', (opt.onto / 'next/index.html').read_text())
+        if opt.next and old and old[1] != version:
+            shutil.copytree(opt.onto / 'next/v' / old[1], site / 'next/v' / old[1])
+            if (opt.onto / 'next/parts').exists():
+                shutil.copytree(opt.onto / 'next/parts', site / 'next/parts')
         if not opt.next:
             (site / 'next').mkdir()
             (site / 'next/index.html').write_text('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="robots" content="noindex">\n'
