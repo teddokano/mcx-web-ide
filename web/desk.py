@@ -23,6 +23,7 @@ import re
 import secrets
 import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -243,7 +244,8 @@ class Desk(ThreadingHTTPServer):
             self.seen[page].add(n)
             if what == 'open':
                 if self.page != page:
-                    tell(f'connected: {sender}')
+                    browser = re.sub(r'[^\x20-\x7e]', '', str(asked.get('browser') or ''))[:150]
+                    tell(f'connected: {sender}{browser and ", " + browser}')
                 self.page = page
                 system = {'darwin': 'mac', 'win32': 'windows'}.get(sys.platform, 'linux')
                 return {'name': self.folder.root.name, 'platform': system, 'now': time.time() * 1000}
@@ -318,10 +320,24 @@ def own_address():
             return '127.0.0.1'
 
 
+def own_addresses():
+    """All of them, the one that leads to the internet first: a cable between two computers, say, has another one"""
+    first, found = own_address(), []
+    for command in (['ipconfig'],) if sys.platform == 'win32' else (['ip', '-4', 'addr'], ['ifconfig']):
+        try:
+            text = subprocess.run(command, capture_output=True, text=True, errors='replace', timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        found = re.findall(r'IPv4[^\n]*?: *([\d.]+)' if sys.platform == 'win32' else r'inet ([\d.]+)', text)
+        if found:
+            break
+    return [a for a in dict.fromkeys([first, *found]) if OWN.fullmatch(a) and not a.startswith('127.')]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('folder', type=Path)
-    ap.add_argument('--address', default=None, help='of this computer, when it has several')
+    ap.add_argument('--address', default=None, help='only at this one of the addresses of this computer')
     ap.add_argument('--port', type=int, default=PORT)
     opt = ap.parse_args()
     if not SCRIPTS:
@@ -329,12 +345,14 @@ def main():
     if not (opt.folder.resolve() / f'{opt.folder.resolve().name}.ino').is_file():
         raise SystemExit(f'{opt.folder} is not the folder of a sketch: there is no {opt.folder.resolve().name}.ino in it')
     code = '-'.join(''.join(secrets.choice(LETTERS) for _ in range(5)) for _ in range(2))
-    address = opt.address or own_address()
-    if not OWN.fullmatch(address):
-        raise SystemExit(f'{address} is not an address of a local network: this is for use within one only. Another one can be given with --address')
-    desk = Desk((address, opt.port), Folder(opt.folder), code)
-    print(f'Folder:   {desk.folder.root}\nAddress:  {address}{"" if opt.port == PORT else f":{opt.port}"}\nCode:     {code}\n\n'
-          'Type the address and the code in mcx-web-ide on the other computer. Leave this open; Ctrl+C ends it.', flush=True)
+    if opt.address and not OWN.fullmatch(opt.address):
+        raise SystemExit(f'{opt.address} is not an address of a local network: this is for use within one only')
+    addresses = [opt.address] if opt.address else own_addresses()
+    if not addresses:
+        raise SystemExit('This computer is in no local network now')
+    desk = Desk((opt.address or '', opt.port), Folder(opt.folder), code)
+    print(f'Folder:   {desk.folder.root}\nAddress:  {" or ".join(a + ("" if opt.port == PORT else f":{opt.port}") for a in addresses)}\nCode:     {code}\n\n'
+          f'Type {"the address" if len(addresses) == 1 else "one of the addresses (the one of the network that the other computer is in)"} and the code in mcx-web-ide on the other computer. Leave this open; Ctrl+C ends it.', flush=True)
     try:
         desk.serve_forever()
     except KeyboardInterrupt:

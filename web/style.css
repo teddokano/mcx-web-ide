@@ -49,6 +49,8 @@
 [hidden] { display: none !important; }
 body { background: var(--paper); color: var(--ink); font: 15px/1.6 system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif; margin: 0; }
 /* Its own characters: else some of them come from a font for Japanese */
+/* In the code: without it Windows takes MS Gothic, whose small letters are made of dots */
+:root:lang(ja) { --han: "Hiragino Sans", "BIZ UDGothic", "Yu Gothic"; }
 :root:lang(zh) { --han: "PingFang SC", "Microsoft YaHei", "Noto Sans SC"; }
 :root:lang(zh) body { font-family: system-ui, var(--han), sans-serif; }
 .app { display: grid; grid-template: 100dvh / minmax(0, 1fr) auto var(--side); }

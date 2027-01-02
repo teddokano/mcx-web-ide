@@ -3,6 +3,7 @@
 // agent.js, cli.js, files.js. notes/REMOTE.md
 import { pause } from './clock.js';
 import { say } from './lang.js';
+import { browser } from './report.js';
 
 const PORT = 8160;
 const ROUNDS = 300_000; // as in desk.py
@@ -59,7 +60,7 @@ class Desk {
 
   /** From now on it is this page that the desk listens to */
   async open() {
-    const { name, platform, now } = await this.ask('open');
+    const { name, platform, now } = await this.ask('open', { browser: await browser() });
     this.#late = Date.now() - now;
     Object.assign(this, { name, platform });
   }

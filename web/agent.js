@@ -11,6 +11,8 @@ import { folderAt, folderOf } from './desk.js';
 import { PLACE as OTHER, folders } from './folders.js';
 import { list, say } from './lang.js';
 import { foldersIn } from './project.js';
+import { releaseNow } from './release.js';
+import { browser } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -383,6 +385,8 @@ export class AgentLink {
     await this.#page.board.settled();
     return [
       `page: connected${known ? '' : ', but it cannot read the files now'}`,
+      `release: ${releaseNow()}`,
+      `browser: ${await browser()}`, // the page may be on another computer
       ...this.#page.board.facts(),
       `upload, reset and send: ${this.#commands.may ? 'allowed for this board' : 'not allowed yet for this board (the page will ask the person)'}`,
       `last build: ${(await this.#build({ files: false })).trimEnd()}`,
