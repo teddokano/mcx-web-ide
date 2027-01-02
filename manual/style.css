@@ -3,7 +3,6 @@
   :root { --paper: #1e212a; --ink: #e4e7ee; --quiet: #a3abba; --line: #363c4a; --soft: #282c37; --accent: #8ea0ff; --on-accent: #11142a; --button: #2b3259; --button-ink: #cdd6ff; --care: #3d3418; }
 }
 :root:lang(ja) { --han: "Hiragino Sans", "BIZ UDGothic", "Yu Gothic"; }
-:root:lang(zh) { --han: "PingFang SC", "Microsoft YaHei", "Noto Sans SC"; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
 body { margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2.5rem) 5rem; max-width: 76rem; background: var(--paper); color: var(--ink); font: 1rem/1.75 system-ui, var(--han, sans-serif), sans-serif; overflow-wrap: break-word; }
