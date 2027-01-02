@@ -92,6 +92,7 @@ void setup() {
 <p>Lines of names and numbers, such as <code>x:0.1,y:0.2</code>, can be drawn as a graph.</p>
 
 <p>When a program cannot go on, the core sends the reason and the <b>address</b> where it stopped, and blinks the red LED. The page finds the line of your code for that address in a table that the compiler has put into the <code>.elf</code>. The table is used in the browser only, and is not written to the board.</p>
+<p>Watching <b>variables</b> does not use the serial port. The page reads the memory of the microcontroller through the same debug port that it writes by. The program goes on, and nothing is added to the code. Where each variable is in the memory, the compiler has put into the <code>.elf</code>. Only variables that stay in one place can be read: those outside functions, and those that are <code>static</code>.</p>
 
 <h2>6. Help with writing</h2>
 <ul>
@@ -100,13 +101,14 @@ void setup() {
 <li><b>Auto format</b> is done by clang-format, as WebAssembly too</li>
 <li><b>Asking an AI</b> only puts your question, the code and the errors into one text. The page sends nothing to any AI</li>
 <li><b>Working with an AI on your computer</b> goes through files in the folder that you have connected. When the AI runs a command, a file with the request comes into <code>.mcx-web-ide</code> there. The page reads it, builds or writes to the board, and puts the result into another file</li>
+<li><b>When the AI is on another computer</b> (experimental), <code>desk.py</code> runs there and shows the page the folder of one sketch, and nothing else. It works within one local network only. Each message is signed with a key made from the code that you enter the first time</li>
 </ul>
 
 <h2>What is kept where, and what goes out</h2>
 <table>
 <tr><th>What</th><th>Where it is kept</th></tr>
 <tr><td>Your sketches, and how you have set the page, your own themes included</td><td>In the browser (localStorage). Sketches are on your computer too if you save them in a folder</td></tr>
-<tr><td>Libraries that you have added, and what was compiled of them; which folder to save in, and its path if you have pasted it</td><td>In the browser (IndexedDB)</td></tr>
+<tr><td>Libraries that you have added, and what was compiled of them; the folders that you have connected, and the keys for them; which folder to save in, and its path if you have pasted it</td><td>In the browser (IndexedDB)</td></tr>
 <tr><td>The compiler and the core</td><td>In the browser (Cache API)</td></tr>
 </table>
 <p>If you clear the browser’s data, these go too. Save the sketches that matter in a folder as well, or export all of them to one file with the button under “Open”.</p>
@@ -116,6 +118,7 @@ void setup() {
 <li>when you search for or add a library (Arduino’s download server; only where the search is turned on)</li>
 <li>when you open a sketch or a library by its address on GitHub</li>
 <li>when you publish a Gist yourself (only where this is turned on)</li>
+<li>when you have connected a folder on another computer: the sketch and the results of builds go to and from that computer, within your local network. They are signed, but not encrypted</li>
 <li class="counted" hidden>to count how often the page is opened. It loads a picture of one dot from <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>, whose address says the language, the view, and the site that you came from. Nothing of your sketch is sent. GoatCounter also tallies things such as the country and the browser; it does not store your IP address, and sets no cookie</li>
 </ul>
 <p>A link that shares a sketch has the sketch itself in it, after the <code>#</code>. Browsers do not send that part to the server. A link that shares a theme has only its name and its colors in it.</p>

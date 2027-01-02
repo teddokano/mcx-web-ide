@@ -11,9 +11,9 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 
 <p align="center"><img src="img/beginner.en.jpg" alt="The view for beginners: the code on the left; on the right a drawing of the board with the LED that the code uses, the button that runs it, what to try next, and the text from the board" width="720"></p>
 
-**For those who know the Arduino IDE**: verify and upload, the compiler's output, and the serial monitor with its plotter
+**For those who know the Arduino IDE**: verify and upload, the compiler's output, the serial monitor with its plotter, and the variables of the running program
 
-<p align="center"><img src="img/experienced.en.jpg" alt="The view for experienced users: buttons as icons at the top and in a bar on the left, the code, below it the sizes and times of the build, and the serial monitor that draws the x, y and z of an acceleration sensor" width="720"></p>
+<p align="center"><img src="img/experienced.en.jpg" alt="The view for experienced users: buttons as icons at the top and in a bar on the left, the code, and below it the serial monitor that draws the x, y and z of an acceleration sensor, next to a graph of the variables of the running program" width="720"></p>
 
 <p align="center"><sub>In these pictures the board and what it sends are simulated.</sub></p>
 
@@ -23,7 +23,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
 
 **No board yet? → [MCX Playground](https://teddokano.github.io/mcx-arduino-core/play/?lang=en)** (sketches on a board inside the browser)
 
-> **This is an early version** (0.1.x), tried mostly on a Mac with Chrome: see [what you need](#what-you-need).
+> **This is an early version** (0.2.x), tried mostly on a Mac with Chrome: see [what you need](#what-you-need).
 
 ## What it does
 
@@ -43,7 +43,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
   Library Manager is off on the published page for now (Arduino has been asked), and on when you run the page yourself
 - **Three views**. The page asks at first which to begin with; later, change it at the bottom of the page or in the menu: for beginners (the drawing, and what to do next), for
   those who know the Arduino IDE (verify and upload buttons, the compiler's output and the serial
-  monitor side by side), and one that you put together yourself. In the second, a bar on the left has the usual
+  monitor and the variables beside each other or one above the other), and one that you put together yourself. In the second, a bar on the left has the usual
   things to do, and the settings at its bottom
 - **Asking an AI**: the page puts your question, the code, its errors and the facts of the board into one text for the chat AI
   that you use. Paste its answer back to see what would change, take it, or undo it. The page itself sends nothing to any AI
@@ -52,7 +52,8 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
   into the folder only when you save them
 - **Commands for that AI**: in the connected folder it can run `sh .mcx-web-ide/ide build` and the like (`ide.ps1` on Windows) to build,
   upload, reset, read and send serial text, and look up examples and pins. The open page does the work. What moves the board needs your
-  approval once for each board, and you can take it back at any time
+  approval once for each board, and you can take it back at any time. *Experimental:* the AI may also be on another computer of the same
+  network. Run `desk.py` there (the page has it to download; Python 3.9 or later), and enter the address and the code that it shows in the page
 - **Auto format**, from the menu or with a key, puts the indents and spaces in order
 - **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
   its tabs: they work when the page is installed in a window of its own. In a tab, auto format is ⌃T on a Mac and Shift+Alt+F elsewhere
@@ -88,7 +89,7 @@ The page itself tells it in full, under “Menu → How this page works” ([web
 - A connection to the internet. The first build downloads about 22.5 MB; after that, what the browser has kept is used
 - On Linux, also the settings that let a browser use a USB device (udev rules): [how to set them](LINUX.md)
 
-Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, building and writing have been tried; the settings of Edge on that computer blocked the use of folders.
+Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, building, writing and the graph of variables have been tried; the settings of Edge on that computer blocked the use of folders.
 
 > **Writing a sketch replaces the one on the board.**
 
