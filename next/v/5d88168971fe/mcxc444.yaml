@@ -1,0 +1,56 @@
+# Made by tools/make_ftfa.py from tools/flash_c444.c. The upper three quarters of the RAM are enough for it; the
+# lower one, from 0x1fffe000, is another block, and no access may go over the border between them.
+# Not called MCX...: probe-rs would connect to it as to an MCXA or MCXN, which fails
+name: Kinetis C
+manufacturer:
+  id: 0x15
+  cc: 0x0
+variants:
+- name: C444
+  cores:
+  - name: main
+    type: armv6m
+    core_access_options: !Arm
+      ap: !v1 0
+  memory_map:
+  - !Nvm
+    name: PROGRAM_FLASH
+    range:
+      start: 0x0
+      end: 0x40000
+    cores:
+    - main
+    access:
+      write: false
+      boot: true
+  - !Ram
+    name: SRAM_U
+    range:
+      start: 0x20000000
+      end: 0x20006000
+    cores:
+    - main
+  flash_algorithms:
+  - ftfa_256
+flash_algorithms:
+- name: ftfa_256
+  description: MCXC444 FTFA 256kB Flash
+  default: true
+  instructions: D0kQSxp4UrIAKhDacCIacA1KC0kQYIAiGnAaeFKyACoK2hh4cSMYQEMemEED4AE5ACnn0QIgcEcBOQAp7dH554CEHgAAAAJABAACQAAgBEsEShhgpCMRaBsCC0MTYHBHAIEEQAwwAPAAIHBHgCNwtdsCBAADIJxCDNKQIKQKpAIABSBD//e8/4AjBQDbAJxCAdAoAHC9BEsESgVIGmD/96//AC310fXnCAACQP47//8MBAAG97UDIxYAgCIEANICGACUQifSEhuKQiTTHEIi0cAnJQDJGJlDCxkBk/8EAZudQgHTACAW4A1JMxtbWSpojUIC0QtJi0IO0ZNCAdEENe3nATIK0TgAB0ooQxNg//d3/wAo89D+vQUg/OcEIPrnDAQAAP47//8IAAJA
+  load_address: 0x20000008
+  pc_init: 0x4d
+  pc_uninit: 0x69
+  pc_program_page: 0xb5
+  pc_erase_sector: 0x6d
+  data_section_offset: 0x12c
+  flash_properties:
+    address_range:
+      start: 0x0
+      end: 0x40000
+    page_size: 0x400
+    erased_byte_value: 0xff
+    program_page_timeout: 3000
+    erase_sector_timeout: 3000
+    sectors:
+    - size: 0x400
+      address: 0x0
