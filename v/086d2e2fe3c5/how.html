@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>How this page works — mcx-web-ide</title>
+<script src="./early.js"></script>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="page how">
+<p><a href="./how.ja.html" lang="ja" hreflang="ja">日本語</a> · <a href="./how.zh.html" lang="zh" hreflang="zh">简体中文</a></p>
+<h1>How this page works</h1>
+<p>With mcx-web-ide you write a program for a microcontroller, build it, put it on the board and read what the board says, all inside the browser. No server does the building, and your code is not sent anywhere to be built. This page tells, step by step, what goes on inside.</p>
+
+<div class="map">
+  <section><h3>Web host (server)</h3><p>Only keeps the files of the page, the compiler and the core. It computes nothing</p></section>
+  <span>→<small>download</small></span>
+  <section class="main"><h3>The browser on your computer</h3>
+    <ol><li>Write the code</li><li>Make C++ of the <code>.ino</code></li><li>Compile it with clang</li><li>Link it with lld → <code>.elf</code></li><li>Write it with probe-rs, read it back and compare</li><li>Show the text that arrives, or draw it</li></ol></section>
+  <span>⇄<small>USB</small></span>
+  <section><h3>The board</h3><p><b>MCU-Link</b><br>passes on what is written and said</p><p><b>MCX</b><br>the microcontroller that runs the sketch</p></section>
+</div>
+
+<h2>From the button to a running sketch</h2>
+<table class="times">
+<tr><th>Step</th><th>What is done</th><th>Takes about</th></tr>
+<tr><td>Prepare</td><td>Load the compiler and the core. The download of about 22 MB is needed once; after that the browser has them</td><td>depends on the connection</td></tr>
+<tr><td>Compile</td><td>Make C++ of the sketch, and machine code of that</td><td>0.5 s</td></tr>
+<tr><td>Link</td><td>Join it with the core and the libraries into one program</td><td>0.1 s or less</td></tr>
+<tr><td>Write and verify</td><td>Erase the flash, write it, read it back and compare</td><td>3 s</td></tr>
+<tr><td>Start</td><td>Reset the chip. The sketch begins to run</td><td>at once</td></tr>
+</table>
+<p>These times are from the Mac used for development (M1 Pro), with a small sketch of about 40 KB. When you stop typing for a moment, the page compiles in the background to look for mistakes. If that result can be used when you press the button, it goes straight on to writing.</p>
+
+<h2>1. Making C++ of the sketch</h2>
+<p>A sketch (<code>.ino</code>) is nearly C++, but a compiler cannot take it as it is. As the Arduino IDE does, the page adds three things:</p>
+<ul>
+<li><code>#include &lt;Arduino.h&gt;</code> at the top, which brings <code>pinMode()</code>, <code>Serial</code> and so on</li>
+<li>a declaration of each function, so that it can be called above the place where it is written</li>
+<li><code>#line</code> lines, so that errors have the line numbers of your sketch</li>
+</ul>
+<div class="pair">
+<figure><figcaption>What you write (<code>Blink.ino</code>)</figcaption><pre>void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+}
+void loop() {
+  blink(500);
+}
+void blink(int ms) {
+  …
+}</pre></figure>
+<figure><figcaption>What the compiler gets</figcaption><pre>#include &lt;Arduino.h&gt;
+#line 1 "Blink.ino"
+#line 1 "Blink.ino"
+void setup();
+#line 4 "Blink.ino"
+void loop();
+#line 7 "Blink.ino"
+void blink(int ms);
+#line 1 "Blink.ino"
+void setup() {
+  …</pre></figure>
+</div>
+<p>The <code>main()</code> that calls <code>setup()</code> and <code>loop()</code> is in the core.</p>
+
+<h2>2. Compiling</h2>
+<p>The compiler is <b>clang</b>. It is usually a program that you install; here it has been turned into <b>WebAssembly</b>, a form that browsers can run. It runs in a worker, apart from the page, so that the page does not freeze.</p>
+<p>What the Arduino functions do is in a “core”, <a href="https://github.com/teddokano/mcx-arduino-core">mcx-arduino-core</a>. It is not compiled each time: it has been compiled with gcc beforehand, and packed with its headers and the C and C++ standard libraries into one file for each board (about 3 MB). The browser compiles only your sketch and the libraries that you have added. That is why it is quick.</p>
+<p>What gcc made and what clang makes can be joined because both follow the same rules of Arm, on how functions are called and how large types are. Where the two differ, options make clang do as gcc does.</p>
+<p><b>Libraries</b>: the page looks at which headers the compiler has really read, and links only the libraries that are used. One that you have added is compiled the first time only; the result is kept in the browser.</p>
+
+<h2>3. Linking</h2>
+<p><b>lld</b> joins the sketch, the libraries and the core, and decides what goes where in the flash and the RAM. The result is an <code>.elf</code> file. Its size is counted here too: if it does not fit into the flash or the RAM, you are told before anything is written.</p>
+
+<h2>4. Writing to the board</h2>
+<p>Besides its microcontroller, an FRDM board has another small one, the <b>MCU-Link</b>. That is what the USB cable goes to. The data takes this way:</p>
+<p class="way">browser (probe-rs) → WebUSB → MCU-Link → SWD (two wires) → debug port of the MCX</p>
+<ol>
+<li><b>Check.</b> The name that the MCU-Link gives and the number of the chip tell whether it is the board you chose (for the A153, the name alone). Nothing is written to another one</li>
+<li><b>Erase.</b> Flash can only be written after it has been erased. Only the part that is needed is erased, sector by sector</li>
+<li><b>Write.</b> A small program for writing flash is put into the RAM of the microcontroller. It is handed the data piece by piece, and the microcontroller writes its own flash</li>
+<li><b>Verify.</b> What was written is read back, and every byte is compared</li>
+<li><b>Start.</b> The chip is reset</li>
+</ol>
+<p><b>probe-rs</b> does this: a debugging tool written in Rust, which <a href="https://github.com/beriberikix/probe-web">probe-web</a> has turned into WebAssembly. WebUSB reaches only devices that you have allowed. That is why the browser shows its list for a new board.</p>
+<p>The MCXC444 has a trait of its own: if it is reset while a certain place in its flash is erased, the chip “locks”, and refuses to be read or written from outside. The page writes in an order that avoids this, and does not write anything that would lock it. If the cable was pulled out halfway and the chip is locked, the page offers to erase all of it, which opens it again.</p>
+
+<h2>5. Talking with the board</h2>
+<p>The text of <code>Serial.print()</code> goes from the microcontroller through the MCU-Link, and arrives by another path in the same USB cable, a serial port. The browser’s part of this is <b>WebSerial</b>. It is separate from the one for writing, so it needs a permission of its own, once.</p>
+<p>The browser does not tell which board a port belongs to. So the page has the board send a few signal characters, by way of the debug port, and takes the port where they arrive. That is how you see the text of the board you chose, however many are plugged in.</p>
+<p>Lines of names and numbers, such as <code>x:0.1,y:0.2</code>, can be drawn as a graph.</p>
+
+<p>When a program cannot go on, the core sends the reason and the <b>address</b> where it stopped, and blinks the red LED. The page finds the line of your code for that address in a table that the compiler has put into the <code>.elf</code>. The table is used in the browser only, and is not written to the board.</p>
+<p>Watching <b>variables</b> does not use the serial port. The page reads the memory of the microcontroller through the same debug port that it writes by. The program goes on, and nothing is added to the code. Where each variable is in the memory, the compiler has put into the <code>.elf</code>. Only variables that stay in one place can be read: those outside functions, and those that are <code>static</code>.</p>
+
+<h2>6. Help with writing</h2>
+<ul>
+<li><b>The editor</b> is an ordinary text field of the browser, with the same text in color laid behind it</li>
+<li><b>Mistakes</b>: for the common errors of the compiler, the page has plainer words. It is the real compiler that finds them</li>
+<li><b>Auto format</b> is done by clang-format, as WebAssembly too</li>
+<li><b>Asking an AI</b> only puts your question, the code and the errors into one text. The page sends nothing to any AI</li>
+<li><b>Working with an AI on your computer</b> goes through files in the folder that you have connected. When the AI runs a command, a file with the request comes into <code>.mcx-web-ide</code> there. The page reads it, builds or writes to the board, and puts the result into another file</li>
+<li><b>When the AI is on another computer</b>, <code>desk.py</code> runs there and shows the page the folder of one sketch, and nothing else. It works within one local network only. Each message is signed with a key made from the code that you enter the first time</li>
+</ul>
+
+<h2>What is kept where, and what goes out</h2>
+<table>
+<tr><th>What</th><th>Where it is kept</th></tr>
+<tr><td>Your sketches, and how you have set the page, your own themes included</td><td>In the browser (localStorage). Sketches are on your computer too if you save them in a folder</td></tr>
+<tr><td>Libraries that you have added, and what was compiled of them; the folders that you have connected, and the keys for them; which folder to save in, and its path if you have pasted it</td><td>In the browser (IndexedDB)</td></tr>
+<tr><td>The compiler and the core</td><td>In the browser (Cache API)</td></tr>
+</table>
+<p>If you clear the browser’s data, these go too. Save the sketches that matter in a folder as well, or export all of them to one file with the button under “Open”.</p>
+<p>The page uses the network only:</p>
+<ul>
+<li>to load the page, the compiler and the core from where the page is hosted</li>
+<li>when you search for or add a library (Arduino’s download server; only where the search is turned on)</li>
+<li>when you open a sketch or a library by its address on GitHub</li>
+<li>when you publish a Gist yourself (only where this is turned on)</li>
+<li>when you have connected a folder on another computer: the sketch and the results of builds go to and from that computer, within your local network. They are signed, but not encrypted</li>
+<li class="counted" hidden>to count how often the page is opened. It loads a picture of one dot from <a href="https://www.goatcounter.com/help/privacy">GoatCounter</a>, whose address says the language, the view, and the site that you came from. Nothing of your sketch is sent. GoatCounter also tallies things such as the country and the browser; it does not store your IP address, and sets no cookie</li>
+</ul>
+<p>A link that shares a sketch has the sketch itself in it, after the <code>#</code>. Browsers do not send that part to the server. A link that shares a theme has only its name and its colors in it.</p>
+
+<h2>What it cannot do</h2>
+<ul>
+<li>Write from Firefox or Safari, which have no WebUSB</li>
+<li>Use libraries that come only as compiled files (<code>.a</code>)</li>
+<li>Build everything that the Arduino IDE builds: clang is stricter than gcc in places, so now and then a library does not compile</li>
+<li>Stop a sketch and look inside it: there is no debugger</li>
+</ul>
+
+<h2>To read more</h2>
+<ul>
+<li><a href="https://github.com/teddokano/mcx-web-ide">The source code</a>: <code>web/builder.js</code> builds, <code>web/sketch.js</code> makes the C++, <code>web/flash.js</code> writes to the board, <code>web/serial.js</code> receives</li>
+<li><a href="https://github.com/teddokano/mcx-web-ide/tree/main/notes">Development notes</a> (in Japanese): what was found out, why things are as they are, what has been tested and what has not</li>
+<li><a href="./licenses.html">What this page is made of, and the licenses</a></li>
+</ul>
+<p><a href="../../">Back</a></p>
+<script>
+// Back to the release that somebody has come from
+const from = document.referrer.split(/[?#]/)[0];
+if (from.startsWith(location.origin) && from.endsWith('/')) document.querySelector('main > p:last-of-type a').href = from;
+</script>
+<script type="module" src="./count.js"></script>
+</main>
+</body>
+</html>

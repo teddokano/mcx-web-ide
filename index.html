@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<base href="./v/d288a5017337/">
+<base href="./v/086d2e2fe3c5/">
 <meta name="viewport" content="width=device-width">
 <title>mcx-web-ide</title>
 <meta name="description" content="Write programs for NXP's FRDM-MCX boards and run them there, with nothing but the browser. NXPのFRDM-MCXボードのプログラムを、ブラウザーだけで書いて動かすページ。 只用浏览器，编写并运行NXP FRDM-MCX开发板的程序。">
@@ -33,7 +33,8 @@
     <button id="bar-search" data-icon="search" class="bar" hidden data-say="bar.search"></button>
     <button id="bar-tidy" data-icon="tidy" class="bar" hidden data-say="bar.tidy"></button>
     <button id="bar-ai" data-icon="ai" class="bar" hidden data-say="bar.ai"></button>
-    <div id="last"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
+    <div id="last"><div id="pair" class="pair"><button id="bar-monitor" data-icon="monitor" class="bar" hidden data-say="bar.monitor"></button><button id="bar-watch" data-icon="watch" class="bar" hidden data-say="watch.title"></button></div><button id="arrange" data-icon="fold" popovertarget="arrangements" aria-haspopup="menu" hidden data-say="arrange.title"></button><button id="menu-button" data-icon="menu" popovertarget="menu" data-say="bar.menu"></button></div>
+    <div id="arrangements" class="menu" role="menu" data-say-aria-label="arrange.title" popover><div></div><p></p></div>
     <div id="boards" class="menu" role="menu" data-say-aria-label="page.board" popover></div>
     <div id="menu" class="menu" popover>
       <button id="menu-verify" data-for="known"><span data-say="menu.verify"></span><kbd data-keys="verify"></kbd></button>
@@ -55,6 +56,9 @@
       <hr data-for="known">
       <p class="group" data-for="plain" data-say="menu.group.board"></p>
       <button id="choose"><span data-say="bar.chooseBoard"></span><small></small></button>
+      <button id="menu-again" data-say="talk.again"></button>
+      <button id="menu-watch" data-say="watch.title"></button>
+      <button id="menu-swap" hidden data-say="arrange.swap"></button>
       <button id="menu-monitor" data-for="known"><span data-say="bar.monitor"></span><kbd data-keys="monitor"></kbd></button>
       <hr data-for="known">
       <p class="group" data-for="plain" data-say="menu.group.settings"></p>
@@ -64,6 +68,9 @@
       <button id="open-settings"><span data-say="menu.settings"></span><small></small><kbd data-keys="settings"></kbd></button>
       <button id="own-window" hidden><span data-say="menu.window"></span><small></small></button>
       <hr>
+      <button id="menu-help"><span data-say="report.title"></span></button>
+      <a data-say-href="menu.videoPage" target="_blank" rel="noopener noreferrer"><span data-say="menu.video"></span><small>YouTube</small></a>
+      <a data-say-href="menu.playPage" target="_blank" rel="noopener noreferrer"><span data-say="menu.play"></span><small>MCX Playground</small></a>
       <a data-say-href="menu.howPage" data-say="menu.how"></a>
       <a data-say-href="menu.licensesPage" data-say="menu.licenses"></a>
       <p data-say="page.notice"></p>
@@ -71,7 +78,7 @@
     </div>
   </header>
   <div id="tabs" role="tablist" data-say-aria-label="page.files" hidden></div>
-  <div id="agent" hidden><button id="agent-state" data-say="agent.state"></button><span id="agent-text" role="status"></span><button id="agent-does" hidden></button></div>
+  <div id="agent" hidden><button id="agent-state" data-say="agent.state"></button><span id="agent-text" role="status"></span><button id="agent-does" hidden></button><label data-say-title="agent.mayAbout"><input id="agent-may" type="checkbox"> <span data-say="agent.may"></span></label></div>
   <form id="find" data-say-aria-label="find.title" hidden>
     <input name="query" data-say-placeholder="find.query" data-say-aria-label="find.queryLabel" autocomplete="off" spellcheck="false">
     <button type="button" name="previous" data-say-aria-label="find.previous">↑</button>
@@ -104,17 +111,29 @@
       <p id="guide-detail" role="status"></p>
       <p id="part" hidden></p>
       <button id="verbose" data-icon="verbose" hidden data-say="guide.messages"></button>
+      <button id="again" data-icon="again" class="bar" hidden data-say="talk.again"></button>
+      <button id="fold" data-icon="fold" aria-controls="guide" hidden></button>
     </div>
     <p id="try" hidden></p>
     <div id="ways"></div>
+    <p id="no-board" hidden><span data-say="guide.noBoard"></span> <a data-say-href="menu.playPage" target="_blank" rel="noopener noreferrer" data-say="guide.noBoardPlay"></a></p>
     <details id="log-box" hidden><summary data-say="guide.output"></summary><pre id="log" tabindex="0" data-say-aria-label="guide.output"></pre></details>
   </section>
   <div id="board-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.board" tabindex="0" hidden></div>
+  <div id="panes" hidden>
   <section id="talk" aria-labelledby="talk-title" hidden>
     <header>
       <h2 id="talk-title"><span data-say="bar.monitor"></span> <small data-say="bar.monitorToo"></small></h2>
       <button id="graph" data-icon="graph" hidden></button>
+      <span id="talk-does">
+      <button id="record" data-icon="save" popovertarget="records" aria-haspopup="menu" hidden data-say="talk.record"></button>
       <button id="clear" data-icon="clear" hidden data-say="talk.clear"></button>
+      </span>
+      <div id="records" class="menu" popover>
+        <button id="record-table"><span><strong data-say="record.table"></strong><small></small></span></button>
+        <button id="record-text"><span><strong data-say="record.text"></strong><small></small></span></button>
+        <p id="record-cut" hidden data-say="record.cut"></p>
+      </div>
     </header>
     <div id="talk-tools" hidden>
       <select id="talk-speed" data-say-aria-label="talk.speed"></select>
@@ -131,10 +150,24 @@
       <div id="plot-area"><canvas id="plot-canvas" role="img" data-say-aria-label="plot.picture"></canvas><div id="plot-tip" hidden></div></div>
     </div>
     <div id="monitor" role="group" data-say-aria-label="talk.heard" tabindex="0"><pre id="heard"></pre></div>
-    <div id="talk-note"><p></p><button id="listen" hidden data-say="talk.choose"></button></div>
+    <div id="talk-note"><p></p><p id="port-name" hidden></p><button id="listen" hidden data-say="talk.choose"></button></div>
     <p id="garbled" hidden><span></span> <select id="baud" data-say-aria-label="talk.speed"></select></p>
     <form id="send" hidden><input id="input" data-say-aria-label="talk.input" data-say-placeholder="talk.input" autocomplete="off"><button data-icon="send" data-say="talk.send"></button></form>
   </section>
+  <div id="watch-grip" class="grip" role="separator" aria-orientation="horizontal" data-say-aria-label="grip.watch" tabindex="0" hidden></div>
+  <section id="watch" aria-labelledby="watch-title" hidden>
+    <div id="watch-head"><h2 id="watch-title" data-say="watch.heading"></h2><button id="watch-clear" data-say="watch.clear"></button><span id="watch-pace" data-say-title="watch.pace"></span><button id="watch-apart"></button><select id="watch-span" data-say-aria-label="watch.span"><option value="5"></option><option value="10" selected></option><option value="30"></option><option value="60"></option><option value="300"></option></select><button id="watch-pause"></button><button id="watch-wipe" data-say="watch.wipeIt" data-say-title="watch.wipe"></button><label><input id="watch-more" type="checkbox"> <span data-say="watch.more"></span></label><button id="watch-graph"></button><button id="watch-close" data-say="page.close"></button></div>
+    <div id="watch-plot" hidden>
+      <div id="watch-legend" role="group" data-say-aria-label="watch.pick"></div>
+      <div id="watch-area"><canvas id="watch-canvas" role="img" data-say-aria-label="watch.picture"></canvas><div id="watch-tip" hidden></div></div>
+    </div>
+    <div id="watch-list" tabindex="0" aria-labelledby="watch-title">
+      <p id="watch-says" role="status"></p><button id="watch-again" hidden data-say="watch.again"></button>
+      <table></table>
+      <p id="watch-locals" hidden data-say="watch.locals"></p>
+    </div>
+  </section>
+  </div>
 </aside>
 <dialog id="shelf" aria-labelledby="shelf-title">
   <header><h2 id="shelf-title" data-say="bar.open"></h2><button id="new" data-say="shelf.new"></button><button id="open-folder" data-say="shelf.openFolder"></button><button class="close" data-say-aria-label="page.close">×</button></header>
@@ -143,6 +176,7 @@
   <section id="github-sketches" hidden><h3></h3><div class="list"></div></section>
   <section id="mine"><h3 data-say="shelf.mine"></h3><div class="cards"></div></section>
   <p id="none" class="quiet" hidden data-say="shelf.none"></p>
+  <div id="all-mine"><button id="pack" data-say="backup.pack"></button><label class="file"><input id="unpack" type="file" accept=".zip,application/zip"><span data-say="backup.unpack"></span></label><p id="pack-note" role="status"></p></div>
   <section id="first-examples"><h3><span data-say="shelf.examples"></span> <small data-say="shelf.examplesNote"></small></h3><div class="cards" id="lessons"></div>
   <button id="more-examples" data-say="shelf.more"></button></section>
 </dialog>
@@ -208,11 +242,59 @@
     <p class="quiet" data-say="agent.save"></p>
     <div id="agent-on" hidden>
       <p id="agent-first"></p>
+      <p class="quiet" data-say="agent.which"></p>
       <div class="does"><button id="agent-copy" class="primary" data-say="agent.copy"></button><button id="agent-cut" data-say="agent.cut"></button><p id="agent-copied" role="status"></p></div>
+      <p class="quiet" data-say="agent.mayAbout"></p>
+      <details id="agent-log"><summary data-say="agent.log"></summary><ol id="agent-done"></ol></details>
     </div>
     <div class="does"><button id="agent-connect" class="primary"></button><p id="agent-wrong" class="wrong" role="alert"></p></div>
+    <details id="desk-about">
+      <summary data-say="desk.title"></summary>
+      <p class="quiet" data-say="desk.about"></p>
+      <ol><li><span data-say="desk.first"></span> <button id="desk-get" data-say="desk.get"></button></li><li><span data-say="desk.second"></span><pre>python3 desk.py <span data-say="desk.folder"></span></pre></li><li data-say="desk.third"></li></ol>
+      <form id="desk-form" class="does"><label><span data-say="desk.address"></span> <input id="desk-address" list="desk-known" required autocomplete="off" spellcheck="false" placeholder="192.168.1.20"></label><label><span data-say="desk.code"></span> <input id="desk-code" autocomplete="off" spellcheck="false" autocapitalize="characters"></label><button id="desk-go" class="primary" data-say="agent.connect"></button></form>
+      <datalist id="desk-known"></datalist>
+      <p id="desk-ok" role="status"></p>
+      <p id="desk-wrong" class="wrong" role="alert"></p>
+      <p class="quiet" data-say="desk.care"></p>
+      <button id="desk-forget" data-say="desk.forget" hidden></button>
+    </details>
   </details>
 </dialog>
+<dialog id="report" aria-labelledby="report-title">
+  <header><h2 id="report-title" data-say="report.title"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
+  <ul id="report-first"><li data-say="report.cable"></li><li data-say="report.reload"></li><li data-say="report.ai"></li></ul>
+  <h3 data-say="report.tell"></h3>
+  <p class="quiet" data-say="report.about"></p>
+  <textarea id="report-what" rows="3" data-say-aria-label="report.what" data-say-placeholder="report.whatHint"></textarea>
+  <label><input id="report-heard" type="checkbox" checked> <span data-say="ai.heardToo"></span></label>
+  <label><input id="report-code" type="checkbox"> <span data-say="report.code"></span></label>
+  <details id="report-text"></details>
+  <div class="does"><button id="report-copy" class="primary" data-say="ai.copy"></button><a href="https://github.com/teddokano/mcx-web-ide/issues/new" target="_blank" rel="noopener noreferrer" data-say="report.place"></a></div>
+  <p id="report-copied" role="status"></p>
+</dialog>
+<div id="invite" popover role="dialog" aria-labelledby="invite-title" aria-describedby="invite-about">
+  <h2 id="invite-title"></h2>
+  <p id="invite-about"></p>
+  <p id="invite-name"></p>
+  <div class="does"><button id="invite-later" data-say="talk.inviteLater"></button><button id="invite-choose" class="primary" data-say="talk.choose"></button></div>
+</div>
+<div id="slow" popover role="dialog" aria-labelledby="slow-title" aria-describedby="slow-about">
+  <h2 id="slow-title" data-say="slow.title"></h2>
+  <p id="slow-about" data-say="slow.about"></p>
+  <details>
+    <summary data-say="slow.how"></summary>
+    <ol><li><span data-say="slow.open"></span> <code>edge://settings/privacy/security/secureModeSites</code></li><li><span data-say="slow.add"></span> <code id="slow-site"></code></li><li data-say="slow.reload"></li></ol>
+    <p data-say="slow.care"></p>
+  </details>
+  <div class="does"><button id="slow-close" class="primary" data-say="slow.close"></button></div>
+</div>
+<div id="allow" popover="manual" role="alertdialog" aria-labelledby="allow-title" aria-describedby="allow-about">
+  <h2 id="allow-title"></h2>
+  <p id="allow-about"></p>
+  <p class="quiet" data-say="agent.asksHow"></p>
+  <div class="does"><button id="allow-no" data-say="agent.allowNo"></button><button id="allow-this" class="primary" data-say="agent.allowThis"></button><button id="allow-all"></button></div>
+</div>
 <dialog id="both" aria-labelledby="both-title">
   <header><h2 id="both-title" data-say="agent.bothTitle"></h2><button class="close" data-say-aria-label="page.close">×</button></header>
   <p class="quiet" data-say="agent.bothAbout"></p>
