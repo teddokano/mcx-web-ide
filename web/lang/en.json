@@ -799,7 +799,7 @@
   },
 
   "desk": {
-    "title": "The AI is on another computer (experimental)",
+    "title": "The AI is on another computer",
     "about": "From this computer, which has the board, the page connects to a folder on another computer in the same network. The AI can use the usual commands in the folder there.",
     "first": "On the computer with the AI, open this page and get the program that waits for the connection.",
     "get": "Download desk.py",

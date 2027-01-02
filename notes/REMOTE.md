@@ -72,7 +72,7 @@
 
 2時間続けて動かした（2027-01-02、このMacの中、ボードはシミュレーション）: 見えているページと隠れたページで、`status` `serial` `view`を約490回と約460回、6回に1回は`build`と`upload`も。20分ごとに受付を止めて20秒後に動かし直し（5回）、毎回ひとりでにつながり直した。失敗0。受付のメモリーは26 MBのまま、フォルダーにファイルは増えない。いちばん長くかかったのは、見えているとき`build` 0.8秒、`upload` 2.6秒、隠れているとき10.3秒、9.0秒。
 
-確かめていないこと: 上の「確かめていないこと」に加えて、受付をWindowsで動かすこと。0.2.0に入れるか、どちらの画面の人にも見せるかは、試してから決める。
+確かめていないこと: 上の「確かめていないこと」に加えて、受付をWindowsで動かすこと。**決めたこと（ユーザー、2027-01-02）: 0.2.0に入れ、「試作」の文字は付けない。** Windows機との間がまだなことは、READMEの「試したもの」に書く。
 
 資料: [Local Network Access](https://developer.chrome.com/blog/local-network-access)、[GitHub Pagesの上限](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
 

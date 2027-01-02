@@ -52,7 +52,7 @@ Arduino API of [mcx-arduino-core](https://github.com/teddokano/mcx-arduino-core)
   into the folder only when you save them
 - **Commands for that AI**: in the connected folder it can run `sh .mcx-web-ide/ide build` and the like (`ide.ps1` on Windows) to build,
   upload, reset, read and send serial text, and look up examples and pins. The open page does the work. What moves the board needs your
-  approval once for each board, and you can take it back at any time. *Experimental:* the AI may also be on another computer of the same
+  approval once for each board, and you can take it back at any time. The AI may also be on another computer of the same
   network. Run `desk.py` there (the page has it to download; Python 3.9 or later), and enter the address and the code that it shows in the page
 - **Auto format**, from the menu or with a key, puts the indents and spaces in order
 - **Keys** are those of the Arduino IDE in the view for those who know it. A browser keeps a few, such as Ctrl/⌘+T, for
@@ -89,7 +89,7 @@ The page itself tells it in full, under “Menu → How this page works” ([web
 - A connection to the internet. The first build downloads about 22.5 MB; after that, what the browser has kept is used
 - On Linux, also the settings that let a browser use a USB device (udev rules): [how to set them](LINUX.md)
 
-Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, building, writing and the graph of variables have been tried; the settings of Edge on that computer blocked the use of folders.
+Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, building, writing and the graph of variables have been tried; the settings of Edge on that computer blocked the use of folders. The commands over the network have been tried between a Linux PC with the board and a Mac with `desk.py`, not yet with Windows on either side.
 
 > **Writing a sketch replaces the one on the board.**
 
