@@ -3,7 +3,7 @@ export const LIBRARY_LIST = false;
 export const SIGN_IN = null;
 export const RELEASE = '0.2.0';
 export const SITE = '../../../';
-export const TRIAL = "582578b";
+export const TRIAL = "a42cdb7";
 export const ASSETS = {
  "format/clang-format.wasm": {
   "file": "../../../parts/907488798def-clang-format.wasm.gz",

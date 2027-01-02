@@ -38,6 +38,15 @@ const supported = () => {
   if (!('showDirectoryPicker' in window)) throw new Error(say('folder.notHere'));
 };
 
+/** Has somebody choose a folder. @throws in words when the browser is not allowed to let them, by its settings or by those who manage the computer */
+export async function chooseFolder(options) {
+  try {
+    return await window.showDirectoryPicker({ mode: 'readwrite', ...options });
+  } catch (error) {
+    throw error.name === 'NotAllowedError' && !/activation/i.test(error.message) ? new Error(say('folder.refused')) : error;
+  }
+}
+
 /**
  * Reads a sketch's folder. project: the text of its sketch.yaml, or null; left: the files that it is better not to
  * touch, as saving would spoil them (they are not UTF-8), as they are too much for the browser to keep, or for their names
@@ -112,7 +121,7 @@ export async function readFolder(parent, path) {
 /** @param {FileSystemDirectoryHandle | null} [place] where to begin to look for it */
 export async function openSketch(place = null) {
   supported();
-  return readSketch(await window.showDirectoryPicker({ id: 'sketch', mode: 'readwrite', ...(place ? { startIn: place } : {}) }));
+  return readSketch(await chooseFolder({ id: 'sketch', ...(place ? { startIn: place } : {}) }));
 }
 
 export async function writeFiles(folder, files) {
@@ -137,7 +146,7 @@ export async function writeFiles(folder, files) {
 export async function saveSketch({ name, files, folder }, mayReplace, { place = null, chosen } = {}) {
   if (folder?.name !== name) {
     supported();
-    const parent = place ?? await window.showDirectoryPicker({ id: 'sketchbook', mode: 'readwrite' });
+    const parent = place ?? await chooseFolder({ id: 'sketchbook' });
     const exists = await parent.getDirectoryHandle(name).then(() => true, (e) => {
       if (e.name === 'NotFoundError') return false;
       throw e;

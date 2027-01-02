@@ -6,9 +6,11 @@
 A page cannot be called from outside, so it comes here: on the computer with the board, open mcx-web-ide, then
 its dialog for an AI > "The AI is on another computer", and type the address and the code that are shown here. From then on
 the commands work in the folder as if the page were on this computer: sh .mcx-web-ide/ide help
+The code is needed only the first time: this computer keeps it (~/.config/mcx-web-ide/desk.json), and the page a key
+made from it. --new-code makes another one, and no page that has been connected before can come in any more.
 
 What the page may do: read and write the files of this one folder, and nothing that begins with a dot except
-.mcx-web-ide. Each message is signed with a key made from the code, which is another one each time this is started.
+.mcx-web-ide. Each message is signed with a key made from the code.
 It is NOT encrypted: somebody in the same network could read the sketch on its way, but not change it.
 Ctrl+C ends it. Python 3.9 or later, nothing to install. notes/REMOTE.md
 """
@@ -224,9 +226,10 @@ class Folder:
 class Desk(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, folder, code):
+    def __init__(self, address, folder, code, salt):
         self.folder = folder
-        self.salt = secrets.token_bytes(16)
+        self.salt = salt
+        self.run = secrets.token_hex(8)  # of this start: what somebody has recorded of an earlier one is not done again
         self.key = hashlib.pbkdf2_hmac('sha256', code.replace('-', '').encode(), self.salt, ROUNDS)
         self.lock = threading.Lock()
         self.page = None  # the one that has come last: there is one at a time
@@ -238,22 +241,27 @@ class Desk(ThreadingHTTPServer):
 
     def answer(self, asked, sender):
         page, n, what = str(asked['page'])[:64], int(asked['n']), asked['op']
+        if asked.get('run') != self.run:
+            raise Refused('InvalidStateError', 'started again')
+        shown = self.sign(b'folder', str(self.folder.root).encode())[:16]
         with self.lock:
             if n in self.seen[page]:
                 raise Refused('SecurityError', 'again')  # somebody has recorded it
             self.seen[page].add(n)
+            if what == 'open' and asked.get('folder', shown) != shown:  # it wants the folder of an earlier start: whoever is connected now stays so
+                return {'name': self.folder.root.name, 'folder': shown}
             if what == 'open':
                 if self.page != page:
                     browser = re.sub(r'[^\x20-\x7e]', '', str(asked.get('browser') or ''))[:150]
                     tell(f'connected: {sender}{browser and ", " + browser}')
                 self.page = page
                 system = {'darwin': 'mac', 'win32': 'windows'}.get(sys.platform, 'linux')
-                return {'name': self.folder.root.name, 'platform': system, 'now': time.time() * 1000}
+                return {'name': self.folder.root.name, 'folder': shown, 'platform': system, 'now': time.time() * 1000}
             if self.page != page:
                 raise Refused('SecurityError', 'taken')
         if what not in ('list', 'have', 'read', 'write', 'remove', 'watch'):
             raise Refused('TypeError', f'not known here: {what}')
-        return getattr(self.folder, what)(**{k: v for k, v in asked.items() if k not in ('page', 'n', 'op')})
+        return getattr(self.folder, what)(**{k: v for k, v in asked.items() if k not in ('page', 'n', 'op', 'run')})
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -271,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
         text = self.rfile.read(size)
         desk = self.server
         if text == b'hello':
-            return self.give(200, json.dumps({'salt': desk.salt.hex()}).encode(), origin)
+            return self.give(200, json.dumps({'salt': desk.salt.hex(), 'run': desk.run}).encode(), origin)
         mark, _, text = text.partition(b'\n')
         if not hmac.compare_digest(mark, desk.sign(b'ask', text).encode()):
             tell(f'refused, the code is wrong: {self.client_address[0]}')
@@ -334,24 +342,48 @@ def own_addresses():
     return [a for a in dict.fromkeys([first, *found]) if OWN.fullmatch(a) and not a.startswith('127.')]
 
 
+def own_code(new):
+    """The code of this computer and its salt, by which a page knows it again: the same each time"""
+    place = Path.home() / '.config/mcx-web-ide/desk.json'
+    if not new:
+        try:
+            kept = json.loads(place.read_text())
+            code, salt = kept['code'], bytes.fromhex(kept['salt'])
+            if re.fullmatch(f'[{LETTERS}]{{5}}-[{LETTERS}]{{5}}', code) and len(salt) == 16:
+                return code, salt
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    code, salt = '-'.join(''.join(secrets.choice(LETTERS) for _ in range(5)) for _ in range(2)), secrets.token_bytes(16)
+    try:
+        place.parent.mkdir(parents=True, exist_ok=True)
+        part = place.with_name(f'desk-{secrets.token_hex(4)}')
+        with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as out:  # for nobody else here
+            json.dump({'code': code, 'salt': salt.hex()}, out)
+        os.replace(part, place)
+    except OSError as error:
+        print(f'The code cannot be kept, and is for this time only: {error}')
+    return code, salt
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('folder', type=Path)
     ap.add_argument('--address', default=None, help='only at this one of the addresses of this computer')
     ap.add_argument('--port', type=int, default=PORT)
+    ap.add_argument('--new-code', action='store_true', help='shut out all pages that have been connected before')
     opt = ap.parse_args()
     if not SCRIPTS:
         raise SystemExit('The commands are not in this file. Download it from the page: its dialog for an AI > "The AI is on another computer"')
     if not (opt.folder.resolve() / f'{opt.folder.resolve().name}.ino').is_file():
         raise SystemExit(f'{opt.folder} is not the folder of a sketch: there is no {opt.folder.resolve().name}.ino in it')
-    code = '-'.join(''.join(secrets.choice(LETTERS) for _ in range(5)) for _ in range(2))
     if opt.address and not OWN.fullmatch(opt.address):
         raise SystemExit(f'{opt.address} is not an address of a local network: this is for use within one only')
     addresses = [opt.address] if opt.address else own_addresses()
     if not addresses:
         raise SystemExit('This computer is in no local network now')
-    desk = Desk((opt.address or '', opt.port), Folder(opt.folder), code)
-    print(f'Folder:   {desk.folder.root}\nAddress:  {" or ".join(a + ("" if opt.port == PORT else f":{opt.port}") for a in addresses)}\nCode:     {code}\n\n'
+    code, salt = own_code(opt.new_code)
+    desk = Desk((opt.address or '', opt.port), Folder(opt.folder), code, salt)
+    print(f'Folder:   {desk.folder.root}\nAddress:  {" or ".join(a + ("" if opt.port == PORT else f":{opt.port}") for a in addresses)}\nCode:     {code}   (only the first time with each computer)\n\n'
           f'Type {"the address" if len(addresses) == 1 else "one of the addresses (the one of the network that the other computer is in)"} and the code in mcx-web-ide on the other computer. Leave this open; Ctrl+C ends it.', flush=True)
     try:
         desk.serve_forever()

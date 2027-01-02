@@ -7,7 +7,7 @@ import { merge } from './answer.js';
 import { CALL_ON_WINDOWS, Commands, SCRIPT, SCRIPT_FOR_WINDOWS, Trouble } from './cli.js';
 import { pause } from './clock.js';
 import { readSketch, writeFiles } from './files.js';
-import { folderAt, folderOf } from './desk.js';
+import { folderAt, folderOf, forgetDesks, knownDesks } from './desk.js';
 import { PLACE as OTHER, folders } from './folders.js';
 import { list, say } from './lang.js';
 import { foldersIn } from './project.js';
@@ -98,6 +98,8 @@ export class AgentLink {
     $('agent-may').onchange = () => { this.#commands.may = $('agent-may').checked; };
     $('agent-connect').onclick = () => (this.#state === 'lost' ? this.again() : this.connect());
     $('desk-form').onsubmit = (event) => { event.preventDefault(); this.#far(); };
+    $('desk-about').ontoggle = () => { if ($('desk-about').open) this.#showDesks(); };
+    $('desk-forget').onclick = async () => { await forgetDesks().catch(() => {}); $('desk-address').value = ''; this.#showDesks(); };
     $('desk-get').onclick = () => this.#desk().catch((error) => { $('desk-wrong').textContent = error.message; });
     $('agent-cut').onclick = () => this.cut();
     $('agent-state').onclick = () => page.open();
@@ -159,6 +161,13 @@ export class AgentLink {
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   }
 
+  async #showDesks() {
+    const known = await knownDesks();
+    $('desk-known').replaceChildren(...known.map((value) => element('option', { value })));
+    $('desk-address').value ||= known[0] ?? '';
+    $('desk-forget').hidden = !known.length;
+  }
+
   /** The folder is on another computer */
   async #far() {
     $('desk-wrong').textContent = '';
@@ -167,13 +176,15 @@ export class AgentLink {
       const folder = await folderAt($('desk-address').value, $('desk-code').value);
       const program = this.#page.program();
       // The same one once more, as after a new start there: what somebody has typed here meanwhile is kept
-      if (program.folder?.address === folder.address && program.folder.name === folder.name) program.folder = folder;
+      if (program.folder?.id && program.folder.id === folder.id) program.folder = folder;
       else await this.#page.openFolder(folder);
       $('desk-code').value = '';
+      this.#showDesks();
       if (await this.again()) this.#page.open();
       else $('desk-wrong').textContent = this.#why;
     } catch (error) {
       $('desk-wrong').textContent = error.message;
+      if (error.name === 'NotFoundError') $('desk-code').focus();
     } finally { $('desk-go').disabled = false; }
   }
 
@@ -251,7 +262,9 @@ export class AgentLink {
       for (const old of await folders('readonly', (s) => s.getAllKeys())) if (old !== id && old !== OTHER && !known.includes(old)) await folders('readwrite', (s) => s.delete(old));
       const kept = await folders('readonly', (s) => s.get(id));
       if (!kept || !here()) return;
-      const folder = folderOf(kept.folder);
+      const stored = folderOf(kept.folder);
+      const given = this.#page.program().folder;
+      const folder = stored.id && given?.id === stored.id ? given : stored; // elsewhere, two ways to one folder would shut each other out
       Object.assign(this.#page.program(), { ...kept, folder });
       const may = await folder.queryPermission?.(write) ?? 'granted';
       if (!here()) return;
