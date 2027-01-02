@@ -34,6 +34,7 @@ import { boardOf, coreOf, optionsOf, placesIn, withBoard, withCore, withLibrarie
 import { PublishDialog } from './publish.js';
 import { Record, download } from './record.js';
 import { releaseNow, showRelease, startRelease } from './release.js';
+import { slowEdge } from './slow.js';
 import { ReportDialog } from './report.js';
 import { forgetPort, givePortBack, keepPort, portFor, portsHere, SerialMonitor, someLeft } from './serial.js';
 import { SettingsDialog, unusual } from './settings.js';
@@ -404,9 +405,20 @@ function build() {
     return all;
   })();
   building = { key, result };
-  result.then((r) => { if (building?.key === key) building = null; outcome = r; agent.tell(); });
+  const late = setTimeout(tellSlow, 5000);
+  result.then((r) => { clearTimeout(late); if (building?.key === key) building = null; outcome = r; agent.tell(); });
   return result;
 }
+
+let toldSlow = false;
+/** A build takes long, and somebody can do something about it: told once. The output says it each time */
+function tellSlow() {
+  if (toldSlow || document.querySelector('dialog[open], :popover-open') || !slowEdge()) return;
+  toldSlow = true;
+  $('slow-site').textContent = location.origin;
+  $('slow').showPopover();
+}
+$('slow-close').onclick = () => $('slow').hidePopover();
 
 /** Of the program as it is now, for an AI; null while it is not known */
 function outcomeNow() {
@@ -657,7 +669,7 @@ function reportOf({ result, more }) {
     view.verbose && said ? `${said.trim()}\n` : messagesIn({ log }),
     step === 'prepare' ? says : '', // else it is in the log
     used.length ? say('output.libraries', { names: list(used) }) : '',
-    result?.code === 0 ? `${sizesOf(result)}${times.total ? `\n${say(parts.length ? 'output.builtParts' : 'output.built', { time: seconds(times.total), parts: list(parts) })}` : ''}` : '',
+    result?.code === 0 ? `${sizesOf(result)}${times.total ? `\n${say(parts.length ? 'output.builtParts' : 'output.built', { time: seconds(times.total), parts: list(parts) })}` : ''}${times.total > 5000 && slowEdge() ? `\n${say('output.slow')}` : ''}` : '',
     more,
   ].filter(Boolean).join('\n');
 }

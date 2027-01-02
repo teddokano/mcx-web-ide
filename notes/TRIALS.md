@@ -27,7 +27,7 @@
 
 | | Mac Chrome | Mac Edge | Windows Chrome | Windows Edge | Linux Chrome |
 |---|---|---|---|---|---|
-| 開く、ビルド | ○ | | ○（※） | | ○（★） |
+| 開く、ビルド | ○ | | ○（※） | ○（◆） | ○（★） |
 | 書き込み | ○ | | ○（※） | | ○（★） |
 | シリアルモニター | ○ | | ○（※） | | ○（★） |
 | ボードリセット、記録を保存 | ○ | | | | リセットだけ○（★） |
@@ -42,5 +42,15 @@
 
 ※ 2027-01-01に、Windows 11で、コマンドを通して確かめた（A153）。使ったブラウザーの種類は記録していない
 ☆ 2027-01-02に、WindowsのChromeで、試用版add2375とA153を使って確かめた
-★ 2027-01-02に、試用版add2375とA153を、別のMacからのコマンドを通して確かめた。ブラウザーの種類は記録していない
+◆ 2027-01-02、ビルドだけ。Edgeの「Web上のセキュリティを強化する」が働いていると32.5秒、外すと4秒（下の「Edgeで遅いとき」）
+★ 2027-01-02に、試用版add2375とA153を、別のMacからのコマンドを通して確かめた。次の試用版2527716では、`status`がGoogle Chrome 159.0.8154.112、Linux x86と答え、シリアルは約2分20秒、72行続けて抜けなし
 Linuxは、先に [LINUX.ja.md](../LINUX.ja.md) の設定をする
+
+### Edgeで遅いとき
+
+Edgeの「Web上のセキュリティを強化する」は、あまり開かないサイトで、コードを速い形に直す仕組み（JIT）を止める。コンパイラー（WebAssembly）は1つずつ解釈して動かされ、何倍も遅くなる（[Microsoftの説明](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-browse-safer)）。ユーザーのWindows機で32.5秒 → 4秒（2027-01-02）。
+
+- ブラウザーは、この状態をページに教えない。`web/slow.js`が、小さなくり返しの速さで見分ける（1周6 ns以上なら遅い。このMacのChromeでは約1 ns、最初の段階のコードだけにすると2.1 ns）
+- ビルドが5秒を超え、ブラウザーがEdgeで、くり返しも遅いときだけ、理由と、このサイトだけを外す方法を出す。読みこむたびに1回。出力には毎回1行出す。設定の全部をオフにすることは勧めず、会社や学校のパソコンではChromeを勧める
+- `status`と「困ったとき」の報告に、測った値（`WebAssembly test … ns`）が出る
+- **確かめていないこと**: 本物のEdgeで遅いときの値（境の6 nsが合うか）。遅い場合は、まねて試しただけ。設定の画面のアドレス（`edge://settings/privacy/security/secureModeSites`）は[個人の記事](https://www.meziantou.net/improving-wasm-performance-in-microsoft-edge-by-disabling-enhanced-security.htm)から

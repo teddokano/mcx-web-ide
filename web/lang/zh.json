@@ -238,9 +238,21 @@
     "library": "库",
     "link": "链接",
     "built": "编译和链接：{time}",
+    "slow": "由于Edge的“增强Web上的安全性”设置，编译较慢。用Chrome会更快。",
     "builtParts": "编译和链接：{time}（{parts}）",
     "written": "写入和校验：{time}（{parts}）",
     "partTime": "{part}{n}"
+  },
+
+  "slow": {
+    "title": "Edge的设置使编译变慢",
+    "about": "Edge的“增强Web上的安全性”正在起作用，编译器无法全速运行。需要更长时间，但结果相同。用Chrome打开会更快。",
+    "how": "继续使用Edge并加快速度",
+    "open": "在Edge的地址栏中输入以下内容并打开：",
+    "add": "把本网站添加到不使用增强安全性的网站列表中：",
+    "reload": "重新加载本页面。",
+    "care": "只排除本网站就够了，请不要关闭整个设置。对列表中的网站，Edge的保护会减弱。如果电脑由公司或学校管理，请不要更改设置，改用Chrome。",
+    "close": "关闭"
   },
 
   "trouble": {

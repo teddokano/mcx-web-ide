@@ -2,6 +2,7 @@
 import { element } from './ai.js';
 import { BOARDS } from './boards.js';
 import { amount, language, say } from './lang.js';
+import { roundTime, slowEdge } from './slow.js';
 
 const $ = (id) => document.getElementById(id);
 const MUCH = 6000; // letters of the output, from the start: the first error counts
@@ -11,12 +12,13 @@ const fenced = (text) => { const fence = '`'.repeat(Math.max(3, ...[...text.matc
 /** The browser and the system, as far as it says */
 export async function browser() {
   const data = navigator.userAgentData;
-  if (!data) return navigator.userAgent;
+  const speed = `; WebAssembly test ${roundTime().toFixed(1)} ns${slowEdge() ? ' (slow: the security setting of Edge, builds take long)' : ''}`;
+  if (!data) return navigator.userAgent + speed;
   const { platformVersion = '', architecture, fullVersionList } = await data.getHighEntropyValues(['platformVersion', 'architecture', 'fullVersionList']).catch(() => ({}));
   const all = (fullVersionList ?? data.brands).filter((b) => !/not.?a.?brand/i.test(b.brand));
   const named = all.filter((b) => b.brand !== 'Chromium'); // it is in all of those
   const system = data.platform === 'Windows' && parseInt(platformVersion, 10) > 0 ? [`Windows ${parseInt(platformVersion, 10) >= 13 ? 11 : 10}`] : [data.platform, platformVersion];
-  return `${(named.length ? named : all).map((b) => `${b.brand} ${b.version}`).join(', ')}; ${[...system, architecture].filter(Boolean).join(' ')}`;
+  return `${(named.length ? named : all).map((b) => `${b.brand} ${b.version}`).join(', ')}; ${[...system, architecture].filter(Boolean).join(' ')}${speed}`;
 }
 
 /** In English, but for what the page itself says: whoever reads it may have another language */

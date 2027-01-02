@@ -61,11 +61,11 @@ English version → [README.md](README.md)
 ## 必要なもの
 
 - FRDM-MCXA153、FRDM-MCXA156、FRDM-MCXC444、FRDM-MCXN236、FRDM-MCXN947のどれか。MCU-LinkのUSBポートでつなぎます
-- PCのChromeかEdgeの、バージョン129以上。FirefoxとSafariにはWebUSBがありません
+- PCのChromeかEdgeの、バージョン129以上。FirefoxとSafariにはWebUSBがありません。Edgeで「Web上のセキュリティを強化する」が働いていると、ビルドに何倍もの時間がかかります（32.5秒が4秒になった例があります）。ページがそのことと、このサイトだけを外す方法を知らせます
 - インターネットへの接続。最初のビルドで、約22.5MBを読み込みます。2回目からは、ブラウザーに残したものを使います
 - Linuxでは、USBの機器を使うための設定（udevのルール）も要ります（[手順](LINUX.ja.md)）
 
-試したのは、MacのChrome 159（上の5種類のボード）と、Windows 11（FRDM-MCXA153で、書き込みとシリアルモニター）です。129は、使っている機能から調べた値です。EdgeとLinuxでは、まだ試していません。
+試したのは、MacのChrome 159（上の5種類のボード）と、Windows 11とLinuxのChrome（どちらもFRDM-MCXA153で、書き込みとシリアルモニター）です。129は、使っている機能から調べた値です。WindowsのEdgeは、ビルドだけ試しました。
 
 > **書き込むと、ボードに入っているスケッチは上書きされます。**
 

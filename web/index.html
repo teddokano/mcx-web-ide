@@ -275,6 +275,16 @@
   <p id="invite-name"></p>
   <div class="does"><button id="invite-later" data-say="talk.inviteLater"></button><button id="invite-choose" class="primary" data-say="talk.choose"></button></div>
 </div>
+<div id="slow" popover role="dialog" aria-labelledby="slow-title" aria-describedby="slow-about">
+  <h2 id="slow-title" data-say="slow.title"></h2>
+  <p id="slow-about" data-say="slow.about"></p>
+  <details>
+    <summary data-say="slow.how"></summary>
+    <ol><li><span data-say="slow.open"></span> <code>edge://settings/privacy/security/secureModeSites</code></li><li><span data-say="slow.add"></span> <code id="slow-site"></code></li><li data-say="slow.reload"></li></ol>
+    <p data-say="slow.care"></p>
+  </details>
+  <div class="does"><button id="slow-close" class="primary" data-say="slow.close"></button></div>
+</div>
 <div id="allow" popover="manual" role="alertdialog" aria-labelledby="allow-title" aria-describedby="allow-about">
   <h2 id="allow-title"></h2>
   <p id="allow-about"></p>

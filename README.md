@@ -84,11 +84,11 @@ The page itself tells it in full, under “Menu → How this page works” ([web
 ## What you need
 
 - A FRDM-MCXA153, FRDM-MCXA156, FRDM-MCXC444, FRDM-MCXN236 or FRDM-MCXN947, connected by its MCU-Link USB port
-- Chrome or Edge on a PC, version 129 or later: Firefox and Safari have no WebUSB
+- Chrome or Edge on a PC, version 129 or later: Firefox and Safari have no WebUSB. Where “Enhance your security on the web” is at work in Edge, a build takes many times as long (32.5 s instead of 4 s in one case); the page then says so, and how to exempt this site alone
 - A connection to the internet. The first build downloads about 22.5 MB; after that, what the browser has kept is used
 - On Linux, also the settings that let a browser use a USB device (udev rules): [how to set them](LINUX.md)
 
-Tried on a Mac with Chrome 159 (all five kinds of boards) and on Windows 11 (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. Edge and Linux have not been tried yet.
+Tried on a Mac with Chrome 159 (all five kinds of boards) and with Chrome on Windows 11 and Linux (writing and the serial monitor, with an FRDM-MCXA153). 129 comes from looking up the features that the page uses. With Edge on Windows, only building has been tried.
 
 > **Writing a sketch replaces the one on the board.**
 
